@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { EnergyPicker, NextMove } from "@/components/NextMove";
+import { Companion } from "@/components/companion/Companion";
 import { DateField } from "@/components/fields";
 import { addDays, dayOf, relativeDay, shortDay } from "@/domain/dates";
 import { datePassed, worthReviewing } from "@/domain/next-move";
@@ -52,7 +53,7 @@ function Rescue() {
     <div className="focus rescue">
       {stage !== "next" && <button type="button" className="button quiet focus-close" onClick={leave}><X size={20} aria-hidden /> Salir</button>}
       <div className="focus-body" key={`${stage}-${at}`}>
-        {stage === "energy" && <>
+        {stage === "energy" && <><Companion place="petReturn" moment="rescue" className="rescue-pet" />
           <h1 ref={heading} tabIndex={-1}>{comingBack ? "Vamos a ver qué sigue teniendo sentido." : "Vamos a quitarle peso."}</h1>
           <p className="lead">{tasks.length ? "Todo lo demás queda fuera de la vista. Miramos solo lo que puede importar, de una en una." : "No hay nada que repasar. Podemos ir directamente a algo pequeño."}</p>
           <EnergyPicker />

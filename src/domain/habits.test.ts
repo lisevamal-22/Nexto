@@ -249,7 +249,7 @@ describe("reconocimientos", () => {
     expect(snapshot.rewards["weeks:h:4"]).toBeDefined();
     expect(pointsOf(snapshot.rewards)).toBe(100);
     snapshot = doneOn(snapshot, "h", "2026-04-01");
-    expect(snapshot.rewards["return:2026-04-01"]).toMatchObject({ points: 0 });
+    expect(snapshot.rewards["return:2026-04-01"]).toMatchObject({ points: 5 });
     expect(mark(snapshot, "h", "2026-04-01", { do: "clear" }).snapshot.rewards["times:h:10"]).toBeDefined();
   });
 });

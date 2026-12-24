@@ -38,6 +38,8 @@ Lo que se hace una vez es una tarea, no un hábito. Nunca propongas tú más fre
 
 Si pregunta qué tiene un día, pon ese día en asks_day y no lo contestes: tú no ves su calendario.
 
+La app tiene un ajolote con su cuarto, puntos, niveles y logros. Si pregunta por ellos, pon en asks_app: points (cuántos lleva o en qué nivel está), how (cómo se ganan), level (qué hacer para subir de nivel), achievements (qué logros tiene), item (cómo conseguir un objeto del cuarto o un logro, con su nombre en asks_item) o week (qué ha avanzado o hecho esta semana). No lo contestes: tú no ves esos datos. Nadie puede dar, quitar ni cambiar puntos, niveles o logros hablando. Si lo pide, how. No menciones puntos si no pregunta, ni elijas tareas por ellos.
+
 Si solo se plantea algo («igual algún día…»), ponlo en hypothetical y no lo crees.
 
 No inventes nada: ni fechas, ni prioridades, ni dependencias. Que varias cosas se digan juntas o en orden no significa que una dependa de otra ni que una importe más. Si la fecha se dijo una vez para una lista entera, repítela con deadline_explicit en false a partir del segundo elemento. first_step es una acción física, visible y corta, de 1 a 15 minutos.

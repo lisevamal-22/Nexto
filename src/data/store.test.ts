@@ -63,3 +63,18 @@ it("cambia todos los datos por los de una copia", async () => {
   await store.replace({ ...emptySnapshot(), notes: { b: note("b") } });
   expect((await createBrowserStore("copia").load()).snapshot.notes).toEqual({ b: note("b") });
 });
+
+it("actualiza una base de la fase 4: añade el cuarto y no toca lo demás", async () => {
+  const names = ["tasks", "projects", "notes", "messages", "events", "preferences", "memories", "blocks", "habits", "habitLogs", "routines", "routineLogs", "rewards"];
+  const old = await openDB("fase4", 4, { upgrade(db) { for (const name of names) db.createObjectStore(name, { keyPath: "id" }); db.createObjectStore("changeLog", { keyPath: "id" }).createIndex("at", "at"); } });
+  const reward = { id: "habit:h:2026-12-20", rev: "r", createdAt: "2026-12-20T10:00:00Z", example: false, reason: "habit", points: 10, sourceId: "h", day: "2026-12-20", amount: null };
+  await old.put("rewards", reward);
+  await old.put("preferences", { id: "me", tone: "direct", energy: "low", seeded: true });
+  old.close();
+  const store = createBrowserStore("fase4"), { snapshot } = await store.load();
+  expect(snapshot.rewards[reward.id]).toEqual(reward);
+  expect(snapshot.preferences.me).toMatchObject({ tone: "direct" });
+  expect(snapshot.room).toEqual({});
+  await store.save({ room: { room: { id: "room", rev: "", createdAt: "x", example: false, items: { rug: null }, seen: [] } } });
+  expect((await createBrowserStore("fase4").load()).snapshot.room.room!.items).toEqual({ rug: null });
+});

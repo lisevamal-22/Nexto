@@ -2,6 +2,7 @@ import { addDays, nextWeekday, weekday } from "@/domain/dates";
 import { nextMonday } from "@/domain/actions";
 import { capitalize, lowerFirst, mentioned, plain } from "@/domain/text";
 import type { Repeat, TaskIntent } from "@/domain/types";
+import { appItem } from "@/domain/converse-progress";
 import type { OrganizedItem, Understood } from "./contract";
 import { habitSentence, habitIdea, type HabitWorld } from "./local-habits";
 import { isInfinitive, organizeLocally, readWhen, splitIdeas } from "./local-parser";
@@ -41,7 +42,7 @@ const MAYBE = /^(igual|quiza|quizas|a lo mejor|tal vez|puede que|y si)\b/;
 const BEFORE = /^(antes de|para) ([a-z]+(?:ar|er|ir)\w* .+?),? (?:primero |antes )?(?:tengo que|necesito|hay que|debo) (.+)$/;
 
 export function understandLocally({ text, today, tasks, projects = [], habits = [], routines = [], focus }: Input): Understood {
-  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], project_actions: [], habit_actions: [], asks_day: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { reminder: false, question: null } };
+  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], project_actions: [], habit_actions: [], asks_day: null, asks_app: null, asks_item: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { reminder: false, question: null } };
   const act = (intent: TaskIntent, phrase: string, date: string | null = null, more: Partial<Understood["task_actions"][number]> = {}) => {
     const found = mentioned(phrase, tasks).map((task) => task.ref);
     // "Ya está" or "me he atascado", with nothing else, talks about the current task.
@@ -62,6 +63,8 @@ export function understandLocally({ text, today, tasks, projects = [], habits = 
     const sentence = raw!.trim().replace(/^[¿¡]+/, "");
     const flat = plain(sentence);
     if (!flat) continue;
+    const about = appQuestion(sentence, flat);
+    if (about) { result.asks_app = about.kind; result.asks_item = about.item; continue; }
     if (habitSentence(sentence, flat, world)) continue;
     if (NEXT.test(flat) && !/no se por donde/.test(flat)) { result.wants_next = true; if (READY.test(flat) && result.emotion === "none") result.emotion = "ready"; continue; }
     const asked = flat.match(WHAT_DAY);
@@ -158,6 +161,21 @@ export function understandLocally({ text, today, tasks, projects = [], habits = 
     }
   }
   return result;
+}
+
+/** Questions about the axolotl's side of the app. Asking to be given points only explains how they arrive. */
+function appQuestion(sentence: string, flat: string): { kind: NonNullable<Understood["asks_app"]>; item: string | null } | null {
+  const is = (kind: NonNullable<Understood["asks_app"]>, item: string | null = null) => ({ kind, item });
+  if (/^(por favor )?(ponme|dame|sumame|anademe|regalame|quitame|subeme|desbloquea(me)?|pon|suma|anade) .*\b(puntos?|(de|el|al) nivel|logros?)\b/.test(flat)) return is("how");
+  if (/\b(subir|subo|pasar|paso) (de|al) (siguiente )?nivel\b/.test(flat) && /^(que|como|cuanto|cuando)\b/.test(flat)) return is("level");
+  if (/^como (se )?(gan|consig|funciona|sum)\w* (los |mas )?(puntos|niveles)\b|^(por|con) que (me )?dan? puntos\b|^para que (sirven|son) los (puntos|niveles)\b/.test(flat)) return is("how");
+  if (/^(cuantos puntos (llevo|tengo|he ganado)|en que nivel (estoy|voy)|que nivel (tengo|soy|llevo)|cuales son mis puntos)\b/.test(flat)) return is("points");
+  if (/^((que|cuantos|cuales) (son )?(mis )?logros\b|(ensename|dime) (mis |los )?logros\b)/.test(flat)) return is("achievements");
+  if (/^(que|cuanto) (es lo que )?(he|llevo) (avanzado|hecho|conseguido|logrado|adelantado|terminado) (en |durante )?(esta semana|estos dias|ultimamente)\b/.test(flat) || /^como (ha ido|va) (la|mi) semana\b/.test(flat)) return is("week");
+  const item = flat.match(/^como (?:consigo|se consigue|puedo conseguir|desbloqueo|obtengo|llega) (?:el logro (?:de )?|el |la |los |las |un |una )?(.+)$/);
+  // Any other "cómo consigo…" is about life, so only what the room really has counts.
+  if (item && appItem(item[1]!)) return is("item", sentence.slice(sentence.length - item[1]!.length));
+  return null;
 }
 
 const WEEK = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];

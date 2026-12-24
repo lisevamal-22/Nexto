@@ -174,7 +174,30 @@ export interface Routine extends Stored {
 /** The habits a routine had on a day, and which were due, so editing it never changes the past. */
 export interface RoutineLog extends Stored { routineId: string; day: string; habitIds: string[]; due: string[]; closed: boolean }
 /** Shared by the whole app. The id says what it is for, so nothing is rewarded twice. */
-export interface Reward extends Stored { reason: "habit" | "routine" | "times" | "weeks" | "return"; points: number; sourceId: string | null; day: string; amount: number | null }
+export const REWARD_REASONS = ["start", "step", "task", "project", "habit", "routine", "return", "times", "weeks", "level", "achievement"] as const;
+export type RewardReason = (typeof REWARD_REASONS)[number];
+export interface Reward extends Stored {
+  reason: RewardReason;
+  points: number;
+  /** What it was for, or null once that is gone. For achievements, which one. */
+  sourceId: string | null;
+  day: string;
+  /** How many times or weeks, or which level. */
+  amount: number | null;
+  /** Kept here so the history still makes sense when its source is deleted. */
+  category?: Category | null;
+  projectId?: string | null;
+}
+
+export const PLACES = ["wall", "bed", "rug", "plant", "object", "toy", "light"] as const;
+export type Place = (typeof PLACES)[number];
+/** The axolotl's room. There is only one record, and nothing in it can get worse. */
+export interface Room extends Stored {
+  /** Only the places the user has touched. The rest keep what they came with. */
+  items: Partial<Record<Place, string | null>>;
+  /** Items already seen in the panel, so new ones can be pointed out once. */
+  seen: string[];
+}
 
 export interface Note extends Stored {
   kind: "intention" | "concern" | "info";
@@ -199,7 +222,9 @@ export interface Message extends Stored {
   taskId: string | null;
 }
 
-export type EventType = "captured" | "started" | "micro_done" | "partial" | "task_done" | "postponed" | "archived" | "energy";
+export type EventType = "captured" | "started" | "micro_done" | "partial" | "task_done" | "postponed" | "archived" | "energy"
+  /** Things that are only recorded to recognize them. */
+  | "organized" | "adapted" | "replanned" | "own_rhythm" | "greeted";
 export interface ActivityEvent extends Stored {
   type: EventType;
   taskId: string | null;
@@ -223,6 +248,16 @@ export interface Preferences extends Stored {
   reminders: boolean;
   systemNotices: boolean;
   noticeNames: boolean;
+  /** What was done before there were points for it has been counted. */
+  pastCounted: boolean;
+  points: boolean;
+  celebrations: boolean;
+  sound: boolean;
+  motion: "all" | "soft" | "none";
+  /** Where the axolotl shows up, besides its own page. */
+  petHome: boolean;
+  petDone: boolean;
+  petReturn: boolean;
 }
 
 /** Something the user said or accepted, or a pattern they rejected (`dismissed`). The id is the key. */
@@ -351,13 +386,14 @@ export interface Collections {
   routines: Routine;
   routineLogs: RoutineLog;
   rewards: Reward;
+  room: Room;
 }
 export type CollectionName = keyof Collections;
-export const COLLECTIONS: CollectionName[] = ["tasks", "projects", "blocks", "notes", "messages", "events", "preferences", "memories", "habits", "habitLogs", "routines", "routineLogs", "rewards"];
+export const COLLECTIONS: CollectionName[] = ["tasks", "projects", "blocks", "notes", "messages", "events", "preferences", "memories", "habits", "habitLogs", "routines", "routineLogs", "rewards", "room"];
 export type Snapshot = { [K in CollectionName]: Record<string, Collections[K]> };
 
 export type ItemType = "task" | "project" | "intention" | "concern" | "info";
 
 export function emptySnapshot(): Snapshot {
-  return { tasks: {}, projects: {}, blocks: {}, notes: {}, messages: {}, events: {}, preferences: {}, memories: {}, habits: {}, habitLogs: {}, routines: {}, routineLogs: {}, rewards: {} };
+  return { tasks: {}, projects: {}, blocks: {}, notes: {}, messages: {}, events: {}, preferences: {}, memories: {}, habits: {}, habitLogs: {}, routines: {}, routineLogs: {}, rewards: {}, room: {} };
 }

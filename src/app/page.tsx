@@ -1,8 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { Axolotl, type Mood } from "@/components/Axolotl";
+import { Companion, useCompanion, useLine, useWriting } from "@/components/companion/Companion";
 import { Composer } from "@/components/Composer";
 import { Welcome } from "@/components/Welcome";
 import { EnergyPicker, NextMove, useMoves } from "@/components/NextMove";
@@ -10,23 +9,18 @@ import { useNow } from "@/components/useNow";
 import { entriesBetween } from "@/domain/calendar";
 import { amountOf } from "@/domain/habits";
 import { dayOf, hourOf, longDay } from "@/domain/dates";
+import { levelOf } from "@/domain/recognition";
 import { capitalize } from "@/domain/text";
-import { hasExamples, useApp } from "@/state/app-store";
-
-const LINES = ["Está contento de verte.", "Mueve las branquias para saludarte.", "Te enseña una piedra que le gusta.", "Se queda contigo un rato."];
+import { hasExamples, preferencesOf, useApp } from "@/state/app-store";
 
 export default function Home() {
   const router = useRouter();
-  const { snapshot, deleteExamples, returning } = useApp();
+  const { snapshot, deleteExamples, returning, moment, greet } = useApp();
   const now = useNow();
   const resting = useMoves().length === 0;
   const hour = hourOf(now), today = dayOf(now);
-  const night = hour >= 23 || hour < 7;
-  const [greetings, setGreetings] = useState(0);
-  const [awake, setAwake] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const mood: Mood = awake ? "celebrate" : night || resting ? "sleep" : "idle";
+  const pet = useCompanion("petHome"), writing = useWriting(), line = useLine(moment);
+  const { points } = preferencesOf(snapshot);
 
   const appointments = entriesBetween(snapshot, today, today, today).filter((entry) => entry.start && entry.open);
   const steps = Object.values(snapshot.events)
@@ -42,9 +36,9 @@ export default function Home() {
         <div><p>{capitalize(longDay(today))}</p><h1>{hour < 6 || hour >= 21 ? "Buenas noches" : hour < 14 ? "Buenos días" : "Buenas tardes"}</h1></div>
         <EnergyPicker />
       </header>
-      <div className="stage">
-        <button type="button" className="pet" aria-label="Saludar al ajolote" onClick={() => { setGreetings(greetings + 1); setAwake(true); clearTimeout(timer.current); timer.current = setTimeout(() => setAwake(false), 2600); }}><Axolotl mood={mood} /></button>
-        <p className="pet-line" role="status">{awake ? LINES[(greetings - 1) % LINES.length] : ""}</p>
+      <div className={pet ? "stage" : "stage stage-alone"}>
+        {pet && <><button type="button" className="pet" aria-label="Saludar al ajolote" onClick={greet}><Companion place="petHome" moment={moment?.what ?? (writing ? "writing" : resting ? "empty" : "nothing")} /></button>
+          <div className="pet-line"><p role="status">{line}</p><Link href="/ajolote">{points ? `Nivel ${levelOf(snapshot.rewards).level}, su cuarto` : "Su cuarto"}</Link></div></>}
         <NextMove />
       </div>
       <p className="rescue-link">¿Hoy es demasiado? <Link href="/rescate">Entrar en modo rescate</Link></p>

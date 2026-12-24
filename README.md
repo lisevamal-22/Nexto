@@ -2,7 +2,7 @@
 
 App de organización personal que propone un solo paso cada vez.
 
-Puedes contarle tu día en una conversación, dividir tareas en pasos, entrar en modo rescate cuando todo es demasiado y ver qué recuerda de ti. Lleva hábitos con frecuencias flexibles y rutinas, sin rachas ni castigos: hacer una parte también cuenta. También organiza tareas y proyectos, reserva ratos en un calendario por día, semana o mes, y guarda copias de seguridad en un archivo.
+Puedes contarle tu día en una conversación, dividir tareas en pasos, entrar en modo rescate cuando todo es demasiado y ver qué recuerda de ti. Lleva hábitos con frecuencias flexibles y rutinas, sin rachas ni castigos: hacer una parte también cuenta. Un ajolote te acompaña y tiene su propio cuarto, que crece con puntos y logros que nunca se pierden y que puedes apagar. También organiza tareas y proyectos, reserva ratos en un calendario por día, semana o mes, y guarda copias de seguridad en un archivo.
 
 Hace falta Node 22 o posterior.
 

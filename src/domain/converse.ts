@@ -3,6 +3,7 @@ import { nextMonday, permissionOf, problemWith, versionOf } from "./actions";
 import { blocksOf, entriesBetween } from "./calendar";
 import { addDays, dayOf, longDay, relativeDay } from "./dates";
 import { isOpen } from "./progress";
+import { aboutProgress } from "./converse-progress";
 import { habitTurn } from "./converse-habits";
 import { capitalize, mentioned, sameTask } from "./text";
 import type { Action, Block, DraftItem, Effect, Level, Option, Project, Repeat, Snapshot, Task, TaskIntent, Tone } from "./types";
@@ -204,7 +205,9 @@ export function converse(understood: Understood, context: Context): TurnResult {
   if (question === "memory") { said.push("Todo lo que recuerdo de ti está en Ajustes. Ahí puedes cambiarlo o borrarlo."); suggestions.push(option("Ver lo que recuerdas", { do: "go", href: "/ajustes#memoria" })); }
   if (question === "unknown" && !pending.length && !said.length) { said.push("En modo demo no sé responder a eso. Puedo ordenar lo que me cuentes o proponerte por dónde empezar."); suggestions.push(option("¿Por dónde empiezo?", { do: "next" })); }
 
-  const wantsNext = understood.wants_next || !!understood.energy_request || overwhelmed || already.length > 0;
+  if (understood.asks_app) { const about = aboutProgress(understood.asks_app, understood.asks_item, snapshot, today); answers.push(about.text); if (about.option) suggestions.push(about.option); }
+
+  const wantsNext = understood.wants_next || understood.asks_app === "level" || !!understood.energy_request || overwhelmed || already.length > 0;
   if (progress && !pending.length) pending.push({ text: AFTER_PROGRESS, block: afterProgress() });
   else if (wantsNext && !decompose.length && !pending.some(({ block }) => block.type !== "review" && block.type !== "confirm")) {
     const lead = understood.energy_request === "low" ? "Con poca energía, algo muy pequeño." : warm && !review ? "No hace falta resolverlo entero ahora. Solo esto:" : understood.emotion === "ready" ? "Vamos." : "Yo empezaría por aquí.";
@@ -226,7 +229,8 @@ export function converse(understood: Understood, context: Context): TurnResult {
   // With AI the model writes the reply, but a question about a specific change is always ours.
   const ours = first && (first.block.type === "confirm" || first.block.type === "choice") ? first.text : "";
   // A model may claim a change is done or already confirmed: next to a confirmation, its words are left out.
-  const text = demo || !understood.reply || first?.block.type === "confirm" ? local.join(" ") : [understood.reply, ...answers, ours && !understood.reply.includes("?") ? ours : ""].filter(Boolean).join(" ");
+  // The same with figures: it does not see them, so it could only make them up.
+  const text = demo || !understood.reply || understood.asks_app || first?.block.type === "confirm" ? local.join(" ") : [understood.reply, ...answers, ours && !understood.reply.includes("?") ? ours : ""].filter(Boolean).join(" ");
   return { reply: [text, ...undone].filter(Boolean).join(" "), actions, block: first?.block ?? null, queue, suggestions: suggestions.slice(0, 3), taskId, decompose };
 }
 

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canUndo } from "@/domain/changes";
 import { useApp } from "@/state/app-store";
+import { CompanionEffects, NewsPanel, useNews } from "./companion/News";
 import { Notices } from "./habits/Notices";
 
 const SECTIONS = [
@@ -40,6 +41,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
       {!focused && <MobileBar path={path} link={link} />}
       {status === "ready" && <Notices />}
+      <CompanionEffects />
       <ToastView />
     </div>
   );
@@ -71,6 +73,7 @@ function ToastView() {
   const dismiss = useApp((state) => state.dismissToast);
   const undo = useApp((state) => state.undo);
   const undoable = useApp((state) => { const entry = state.log.find((item) => item.id === state.toast?.undo); return !!entry && canUndo(state.snapshot, entry); });
+  const news = useNews();
   const [held, setHeld] = useState(false);
   useEffect(() => {
     if (!toast || held) return;
@@ -79,7 +82,7 @@ function ToastView() {
   }, [toast, held, dismiss]);
   return (
     <div className="toast-region" role="status" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-      {toast && <div className="toast" key={toast.id}><span>{toast.text}</span>{undoable && <button type="button" onClick={() => undo(toast.undo!)}>Deshacer</button>}<button type="button" className="icon-only" aria-label="Cerrar aviso" onClick={dismiss}><X size={18} aria-hidden /></button></div>}
+      {news ? <NewsPanel news={news} /> : toast && <div className="toast"><span>{toast.text}</span>{undoable && <button type="button" onClick={() => undo(toast.undo!)}>Deshacer</button>}<button type="button" className="icon-only" aria-label="Cerrar aviso" onClick={dismiss}><X size={18} aria-hidden /></button></div>}
     </div>
   );
 }

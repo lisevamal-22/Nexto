@@ -2,6 +2,7 @@
 import { Phone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BlockView, useChoose } from "@/components/Blocks";
+import { Companion, useWriting } from "@/components/companion/Companion";
 import { Composer } from "@/components/Composer";
 import { ItemCard } from "@/components/ItemCard";
 import { canUndo } from "@/domain/changes";
@@ -12,6 +13,7 @@ const RECENT = 6;
 
 export default function Conversation() {
   const { snapshot, mode } = useApp();
+  const writing = useWriting();
   const [all, setAll] = useState(false);
   const messages = conversationOf(snapshot);
   const shown = all ? messages : messages.slice(-RECENT);
@@ -26,7 +28,7 @@ export default function Conversation() {
   const editing = last?.block?.status === "open" && ["review", "steps"].includes(last.block.type);
   return (
     <div className={`page unload${messages.length ? " talking" : ""}${editing ? " editing" : ""}`}>
-      <header><h1>Desbloquear</h1><p>{mode === "demo" ? <><span className="tag">Asistente en modo demo</span> Entiende frases sencillas con reglas, sin IA. Puede equivocarse más.</> : "Con IA. Recibe lo que escribes y los títulos de las tareas relacionadas."}</p></header>
+      <header><div className="unload-title"><h1>Desbloquear</h1><Companion place="petHome" moment={writing ? "writing" : "nothing"} /></div><p>{mode === "demo" ? <><span className="tag">Asistente en modo demo</span> Entiende frases sencillas con reglas, sin IA. Puede equivocarse más.</> : "Con IA. Recibe lo que escribes y los títulos de las tareas relacionadas."}</p></header>
       {messages.length > shown.length && <button type="button" className="button quiet earlier" onClick={() => setAll(true)}>Ver mensajes anteriores</button>}
       {messages.length > 0 && <ol className="thread" aria-live="polite" aria-relevant="additions">{shown.map((message, index) => (
         <li key={message.id} className={message.role} ref={index === Math.max(0, shown.length - (last?.role === "assistant" && shown.at(-2)?.role === "user" ? 2 : 1)) ? end : undefined}>

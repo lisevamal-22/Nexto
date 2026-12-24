@@ -1,16 +1,15 @@
 import { askAssistant } from "@/ai/client";
 import { normalizeSteps, StepsSchema } from "@/ai/contract";
 import { buildBlock, perform } from "@/domain/actions";
+import type { Moment } from "@/domain/companion";
 import { mergeChanges, type Changes } from "@/domain/changes";
 import { addDays, dayOf, isDay, isTime, longDay, relativeDay } from "@/domain/dates";
 import { buildHabit, buildRoutine, changeRoutineHabits, closeRoutine, countForYesterday, pauseHabit, recordHabit, ruleFromRepeat } from "@/domain/habit-actions";
-import { isSmallHours, isTreatment, measureText, planAt, resumed, ruleOf, ruleText, withPlan } from "@/domain/habits";
-import { withRelations } from "@/domain/relations";
-import { earned, rewardText } from "@/domain/rewards";
+import { fitsRhythm, isSmallHours, isTreatment, measureText, planAt, resumed, routineDay, ruleOf, ruleText, withPlan } from "@/domain/habits";
 import { decomposeLocally } from "@/domain/steps";
 import { lowerFirst, plain } from "@/domain/text";
 import type { Habit, HabitInput, Routine, StepDraft, Versions } from "@/domain/types";
-import type { AppState, Core } from "./types";
+import type { AppState, Core, Meta } from "./types";
 
 type Habits = Pick<AppState, "addHabit" | "logHabit" | "countForYesterday" | "editHabit" | "setHabitPlan" | "setVersions" | "suggestVersions" | "pauseHabit" | "resumeHabit" | "archiveHabit" | "restoreHabit" | "reserveHabit" | "taskToHabit" | "addRoutine" | "editRoutine" | "setRoutineHabits" | "addRoutineStep" | "setRoutineDays" | "finishRoutine">;
 
@@ -21,19 +20,15 @@ function fromSteps(steps: StepDraft[]): Versions | null {
   return min && mid && full ? { min, mid, full } : null;
 }
 
-export function habitsSlice({ set, get, tools, commit }: Core): Habits {
+export function habitsSlice({ set, get, tools, commit, event }: Core): Habits {
   const today = () => dayOf(new Date());
   function withHabit(id: string, action: (habit: Habit) => void) { const habit = get().snapshot.habits[id]; if (habit) action(habit); }
   function withRoutine(id: string, action: (routine: Routine) => void) { const routine = get().snapshot.routines[id]; if (routine) action(routine); }
-  const save = (habit: Habit, summary: string, toast?: string) => { commit({ habits: { [habit.id]: habit } }, { summary, why: "Lo cambiaste tú.", toast }); };
+  const save = (habit: Habit, summary: string, toast?: string, events?: Changes["events"]) => { commit({ habits: { [habit.id]: habit }, ...(events ? { events } : {}) }, { summary, why: "Lo cambiaste tú.", toast }); };
 
-  /** Saves what happened with a habit and says, in a few words, what it has meant. */
-  function saveRecord(habit: Habit, changes: Changes | null, text: string, summary: string) {
+  function saveRecord(changes: Changes | null, text: string, summary: string, moment: Moment | undefined) {
     if (!changes) return;
-    const { snapshot } = get();
-    const complete = withRelations(snapshot, changes), won = earned(snapshot, complete);
-    const extra = won.milestone ? `Y además: ${lowerFirst(rewardText(won.milestone, snapshot))}.` : won.full ? "Rutina completa." : "";
-    commit(complete, { summary, why: "Lo apuntaste tú.", toast: [text, extra, won.points > 0 && !habit.example && `+${won.points}`].filter(Boolean).join(" ") });
+    commit(changes, { summary, why: "Lo apuntaste tú.", toast: text, moment });
     set({ rejections: 0 });
   }
   const words = (input: HabitInput, name: string, day: string) => {
@@ -65,17 +60,18 @@ export function habitsSlice({ set, get, tools, commit }: Core): Habits {
     logHabit: (habitId, input, day = today()) => withHabit(habitId, (habit) => {
       if (day > today()) return get().notify("Ese día todavía no ha llegado.");
       const [text, summary] = words(input, habit.name, day);
-      saveRecord(habit, recordHabit(habit, day, input, get().snapshot, tools()), text, summary);
+      saveRecord(recordHabit(habit, day, input, get().snapshot, tools()), text, summary, input.do === "clear" ? undefined : input.do === "skip" ? "skipped" : input.do === "partial" ? "partial" : "habit");
     }),
     countForYesterday: (habitId) => withHabit(habitId, (habit) => {
-      if (isSmallHours(new Date())) saveRecord(habit, countForYesterday(habit, get().snapshot, tools()), "Cuenta para ayer.", `Hiciste «${habit.name}» ayer`);
+      if (isSmallHours(new Date())) saveRecord(countForYesterday(habit, get().snapshot, tools()), "Cuenta para ayer.", `Hiciste «${habit.name}» ayer`, "habit");
     }),
     editHabit: (habitId, patch, summary) => withHabit(habitId, (habit) => save({ ...habit, ...patch }, `${summary} en «${habit.name}»`)),
     setHabitPlan: (habitId, patch) => withHabit(habitId, (habit) => {
       if (patch.rule?.kind === "weekdays" && !patch.rule.days.length) return get().notify("Elige al menos un día.");
       const plan = { ...planAt(habit, today()), ...patch };
       const next = withPlan(habit, patch, today());
-      save(patch.measure ? { ...next, versions: null } : next, `Cambiaste «${habit.name}»: ${lowerFirst(patch.rule ? ruleText(plan.rule) : plan.measure ? measureText(plan.measure) : "sí o no")}`, "Desde hoy. Lo anterior no cambia.");
+      const own = patch.rule && fitsRhythm(habit, get().snapshot, patch.rule, today()) ? event("own_rhythm", null) : undefined;
+      save(patch.measure ? { ...next, versions: null } : next, `Cambiaste «${habit.name}»: ${lowerFirst(patch.rule ? ruleText(plan.rule) : plan.measure ? measureText(plan.measure) : "sí o no")}`, "Desde hoy. Lo anterior no cambia.", own);
     }),
     setVersions: (habitId, versions) => withHabit(habitId, (habit) => {
       save({ ...(versions && planAt(habit, today()).measure ? withPlan(habit, { measure: null }, today()) : habit), versions }, versions ? `Cambiaste las versiones de «${habit.name}»` : `«${habit.name}» ya no tiene versiones`);
@@ -105,7 +101,7 @@ export function habitsSlice({ set, get, tools, commit }: Core): Habits {
       const minutes = Math.min(720, Math.max(5, Math.round(when.minutes) || 30));
       const block = old ? { ...old, ...when, minutes } : { ...buildBlock("", when.day, when.start, minutes, tools(), habit.example), taskId: null, habitId };
       const say = `${longDay(when.day)}${when.start ? ` a las ${when.start}` : ""}`;
-      commit({ blocks: { [block.id]: block } }, { summary: `Reservaste un rato para «${habit.name}», el ${say}`, why: "Lo planeaste tú.", toast: `Rato reservado: ${say}.` });
+      commit({ blocks: { [block.id]: block }, ...(old && old.day !== block.day ? { events: event("replanned", null) } : {}) }, { summary: `Reservaste un rato para «${habit.name}», el ${say}`, why: "Lo planeaste tú.", toast: `Rato reservado: ${say}.` });
     }),
     taskToHabit(taskId) {
       const { snapshot } = get(), task = snapshot.tasks[taskId];
@@ -137,9 +133,11 @@ export function habitsSlice({ set, get, tools, commit }: Core): Habits {
       const habits = alsoHabits ? followers(routine, snapshot.habits, today()) : [];
       commit({ routines: { [routineId]: { ...routine, days } }, ...(habits.length ? { habits: Object.fromEntries(habits.map((habit) => [habit.id, withPlan(habit, { rule: ruleOf({ kind: "weekdays", days }) }, today())])) } : {}) }, { summary: `Cambiaste los días de «${routine.name}»`, why: alsoHabits ? "Sus hábitos cambian con ella." : "Sus hábitos siguen como estaban.", toast: "Desde hoy. Lo anterior no cambia." });
     }),
-    finishRoutine: (routineId, day = today()) => withRoutine(routineId, (routine) => { commit(closeRoutine(routine, day, get().snapshot, tools()), { summary: `Terminaste «${routine.name}» por hoy`, why: "Lo decidiste tú." }); }),
+    finishRoutine: (routineId, day = today(), seen = false) => withRoutine(routineId, (routine) => { commit(closeRoutine(routine, day, get().snapshot, tools()), { summary: `Terminaste «${routine.name}» por hoy`, why: "Lo decidiste tú.", ...(seen ? { toast: "Cerrada por hoy." } : partly(routineDay(routine, get().snapshot, day))) }); }),
   };
 }
+/** Part of a routine is told by what was done. */
+const partly = ({ done, total }: { done: number; total: number }): Partial<Meta> => (done > 0 && done < total ? { toast: `Has hecho ${done} de ${total} pasos. Eso también cuenta.`, moment: "partial" } : {});
 /** The habits of a routine that share its days, and so may want to change with it. */
 export const followers = (routine: Routine, habits: Record<string, Habit>, day: string) => routine.habitIds.flatMap((id) => habits[id] ?? []).filter((habit) => { const { rule } = planAt(habit, day); return rule.kind === "weekdays" && [...rule.days].sort().join() === [...routine.days].sort().join(); });
 export const untilDays = (amount: number) => addDays(dayOf(new Date()), amount);

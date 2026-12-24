@@ -5,7 +5,7 @@ import { COLLECTIONS, type ItemType, type Note, type Preferences, type Project, 
 import type { AppState } from "./types";
 
 export const PREFERENCES = "me";
-export const DEFAULT_PREFERENCES: Preferences = { id: PREFERENCES, rev: "", createdAt: "", example: false, tone: "adaptive", energy: "medium", seeded: false, lastActiveDay: null, detectPatterns: true, dayStart: "09:00", dayEnd: "21:00", habitsInCalendar: true, reminders: true, systemNotices: false, noticeNames: false };
+export const DEFAULT_PREFERENCES: Preferences = { id: PREFERENCES, rev: "", createdAt: "", example: false, tone: "adaptive", energy: "medium", seeded: false, lastActiveDay: null, detectPatterns: true, dayStart: "09:00", dayEnd: "21:00", habitsInCalendar: true, reminders: true, systemNotices: false, noticeNames: false, pastCounted: false, points: true, celebrations: true, sound: false, motion: "all", petHome: true, petDone: true, petReturn: true };
 /** Older data lacks the newest fields, so the defaults fill them in. */
 export const preferencesOf = (snapshot: Snapshot): Preferences => {
   const stored = snapshot.preferences[PREFERENCES];

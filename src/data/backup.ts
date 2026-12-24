@@ -2,10 +2,10 @@ import { z } from "zod";
 import { isDay, isTime } from "@/domain/dates";
 import { overlay } from "@/domain/changes";
 import { withRelations } from "@/domain/relations";
-import { CATEGORIES, COLLECTIONS, emptySnapshot, SHAPES, TONES, type Snapshot } from "@/domain/types";
+import { CATEGORIES, COLLECTIONS, emptySnapshot, PLACES, REWARD_REASONS, SHAPES, TONES, type Snapshot } from "@/domain/types";
 
 /** A copy of everything the user has, as a file they keep. */
-const APP = "nexto", VERSION = 4, READABLE = [3, 4];
+const APP = "nexto", VERSION = 5, READABLE = [3, 4, 5];
 export const writeCopy = (snapshot: Snapshot, now: Date) => JSON.stringify({ app: APP, version: VERSION, savedAt: now.toISOString(), data: snapshot }, null, 1);
 
 const id = z.string().min(1).max(100);
@@ -30,13 +30,14 @@ const SCHEMAS = {
   notes: z.looseObject({ ...stored, kind: z.enum(["intention", "concern", "info"]), text: z.string(), firstStep: z.string().nullable() }),
   messages: z.looseObject({ ...stored, role: z.enum(["user", "assistant"]), text: z.string(), itemIds: z.array(z.string()), block: z.looseObject({ type: z.enum(["review", "confirm", "choice", "steps", "next"]), status: z.string() }).nullable(), queue: z.array(z.looseObject({ text: z.string() })), suggestions: z.array(z.looseObject({ label: z.string() })) }),
   events: z.looseObject({ ...stored, type: z.string(), taskId: z.string().nullable(), energy }),
-  preferences: z.looseObject({ ...stored, tone: z.enum(["adaptive", "supportive", "direct"]), energy, seeded: z.boolean() }),
+  preferences: z.looseObject({ ...stored, tone: z.enum(["adaptive", "supportive", "direct"]), energy, seeded: z.boolean(), motion: z.enum(["all", "soft", "none"]).optional() }),
   memories: z.looseObject({ ...stored, status: z.enum(["accepted", "dismissed"]) }),
   habits: z.looseObject({ ...stored, name: z.string().min(1), description: z.string(), notes: z.string(), category: z.enum(CATEGORIES), shape: z.enum(SHAPES), tone: z.enum(TONES), effort: energy, time: time.nullable(), startDay: day, plans: z.array(z.object({ from: day, rule, measure: measure.nullable() })).min(1), versions: versions.nullable(), pauses: z.array(z.object({ from: day, to: day.nullable() })), reminder, status: z.enum(["active", "archived"]) }),
   habitLogs: z.looseObject({ ...stored, habitId: id, day, state: z.enum(["done", "partial", "skipped"]), entries: z.array(z.object({ at: instant, amount: amount.nullable(), level: z.enum(["min", "mid", "full"]).nullable(), energy })), target: measure.nullable() }).refine((log) => log.id === `${log.habitId}@${log.day}`),
   routines: z.looseObject({ ...stored, name: z.string().min(1), part, time: time.nullable(), days: weekdays, habitIds: z.array(id), reminder, status: z.enum(["active", "paused", "archived"]) }),
   routineLogs: z.looseObject({ ...stored, routineId: id, day, habitIds: z.array(id), due: z.array(id), closed: z.boolean() }).refine((log) => log.id === `${log.routineId}@${log.day}`),
-  rewards: z.looseObject({ ...stored, reason: z.enum(["habit", "routine", "times", "weeks", "return"]), points: amount, sourceId: id.nullable(), day, amount: amount.nullable() }),
+  rewards: z.looseObject({ ...stored, reason: z.enum(REWARD_REASONS), points: amount, sourceId: id.nullable(), day, amount: amount.nullable(), category: z.enum(CATEGORIES).nullish(), projectId: id.nullish() }),
+  room: z.looseObject({ ...stored, items: z.partialRecord(z.enum(PLACES), z.string().max(40).nullable()), seen: z.array(z.string()) }),
 } satisfies Record<keyof Snapshot, z.ZodType>;
 
 /** Null when the file is not a valid copy. It is all or nothing: a half copy would lose things without saying so. */

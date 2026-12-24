@@ -18,7 +18,7 @@ import { SILENT, type AppState, type Core } from "./types";
 type Conversation = Pick<AppState, "send" | "cancel" | "choose" | "answerConfirm" | "updateReview" | "saveReview" | "dismissReview" | "discuss" | "deleteHistory" | "split">;
 let request: AbortController | null = null;
 
-export function conversationSlice({ set, get, uid, tools, base, commit, persist, withTask }: Core): Conversation {
+export function conversationSlice({ set, get, uid, tools, base, commit, persist, event, withTask }: Core): Conversation {
   const tone = () => get().sessionTone ?? preferencesOf(get().snapshot).tone;
   const context = (refs: ReadonlyMap<string, string> = new Map(), source: Context["source"] = "demo"): Context => ({ snapshot: get().snapshot, tone: tone(), now: new Date(), refs, source, rescueOffered: get().rescueOffered, newId: uid });
 
@@ -206,7 +206,7 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
       const result = perform(action, get().snapshot, tools());
       // Saving and closing the list are one change, so undoing it brings the list back.
       const id = uid();
-      commit(mergeChanges(result.changes, patchMessage(messageId, { block: { ...block, items: drafts, status: "done" }, queue: [] })), { ...result, id, actor: "assistant" });
+      commit(mergeChanges(result.changes, { events: event("organized", null) }, patchMessage(messageId, { block: { ...block, items: drafts, status: "done" }, queue: [] })), { ...result, id, actor: "assistant" });
       const actionable = drafts.some((draft) => draft.type === "task");
       post(actionable ? "Guardado. De todo eso, ahora solo esto:" : "Guardado.", { changeId: id, block: actionable && !message.queue.length ? nextBlock() : null, queue: message.queue });
     },

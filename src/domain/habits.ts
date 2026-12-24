@@ -235,3 +235,9 @@ export function rhythmOf(habit: Habit, history: HabitLog[], today: string): Rhyt
   }
   return { total: done.length, weeks: weeks.size, perWeek, interval, part: top && timed >= 10 && top[1] / timed >= 0.5 ? top[0] : null, ready, offer };
 }
+
+/** Whether a frequency is the one the user's own rhythm suggests. */
+export function fitsRhythm(habit: Habit, snapshot: Pick<Snapshot, "habitLogs">, rule: HabitRule, today: string): boolean {
+  const { offer } = rhythmOf(habit, historyOf(snapshot.habitLogs, habit.id), today);
+  return !!offer && !habit.example && offer.kind === rule.kind && offer.every === rule.every && offer.times === rule.times;
+}

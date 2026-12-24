@@ -5,7 +5,7 @@ import { rankHabits } from "@/domain/habit-moves";
 import { rankTasks } from "@/domain/next-move";
 import { currentStep } from "@/domain/steps";
 import { useApp } from "@/state/app-store";
-import { Axolotl } from "./Axolotl";
+import { Companion } from "./companion/Companion";
 
 /** Shown once after a break. No counts, no days, one easy thing. */
 export function Welcome() {
@@ -16,7 +16,7 @@ export function Welcome() {
   const habit = rankHabits({ snapshot, events: [], energy: "low", now: new Date() }).find((move) => !move.routine);
   return (
     <div className="page welcome">
-      <Axolotl mood="celebrate" />
+      <Companion place="petReturn" moment="returned" />
       <h1>¡Qué bien que estés por aquí!</h1>
       <p>No hace falta recuperar todo lo pendiente. Vamos a ver qué sigue teniendo sentido.</p>
       {easy && step ? <div className="welcome-step"><p>Si te apetece algo fácil:</p><strong>{step.title}</strong><small>{step.microId ? `Para ${easy.title}, ` : ""}{step.minutes} min</small>

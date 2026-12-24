@@ -8,8 +8,12 @@ import { applyChanges, undoChange, type ChangeEntry, type Changes } from "@/doma
 import { isReturning } from "@/domain/converse";
 import { dayOf } from "@/domain/dates";
 import { withRelations } from "@/domain/relations";
+import { earned, pointsOf, rewardPast, rewardText, type Won } from "@/domain/rewards";
+import { isSensitive } from "@/domain/safety";
+import { lowerFirst } from "@/domain/text";
 import { guessCategory } from "@/domain/steps";
 import { COLLECTIONS, emptySnapshot, type EventType, type Preferences, type Task } from "@/domain/types";
+import { companionSlice } from "./companion";
 import { conversationSlice } from "./conversation";
 import { habitsSlice } from "./habits";
 import { planningSlice } from "./planning";
@@ -31,12 +35,24 @@ export const useApp = create<AppState>((set, get) => {
 
   function commit(changes: Changes, meta: Meta): string {
     const id = meta.id ?? uid();
-    const result = applyChanges(get().snapshot, withRelations(get().snapshot, changes), { id, at: new Date().toISOString(), actor: meta.actor ?? "user", summary: meta.summary, why: meta.why });
+    const before = get().snapshot, complete = withRelations(before, changes);
+    const result = applyChanges(before, complete, { id, at: new Date().toISOString(), actor: meta.actor ?? "user", summary: meta.summary, why: meta.why });
     const logged = meta.log !== false;
     set((state) => ({ snapshot: result.snapshot, log: logged ? [result.entry, ...state.log] : state.log }));
-    if (meta.toast) get().notify(meta.toast, id);
+    recognize(earned(before, complete), meta, logged ? id : null);
     persist(result.written, logged ? [result.entry] : undefined);
     return id;
+  }
+  /** Says what a change has meant, all in one message: the figure in the toast, or a small panel for the big things. */
+  function recognize(won: Won, meta: Meta, id: string | null) {
+    const { snapshot } = get(), { points: shown, celebrations } = preferencesOf(snapshot);
+    const extra = shown && won.milestone ? `Y además: ${lowerFirst(rewardText(won.milestone, snapshot))}.` : won.full ? "Rutina completa." : "";
+    const text = meta.toast ? [meta.toast, extra, shown && won.points > 0 && !isSensitive(snapshot, new Date()) && `+${won.points}`].filter(Boolean).join(" ") : "";
+    if (text) get().notify(text, id);
+    const big = shown && (won.level !== null || won.achievements.length > 0);
+    if (celebrations && (big || won.project)) set(({ news }) => ({ news: { id: uid(), undo: text ? id : null, text, project: won.project || !!news?.project, level: shown ? Math.max(won.level ?? 0, news?.level ?? 0) || null : null, achievements: shown ? [...(news?.achievements ?? []), ...won.achievements] : [] } }));
+    const what = won.level ? "level" : won.achievements.length ? "achievement" : won.project ? "project" : won.full ? "routine" : meta.moment;
+    if (what && (shown || (what !== "level" && what !== "achievement"))) get().react(what); else if (meta.moment) get().react(meta.moment);
   }
   function persist(changes: Changes, entries?: ChangeEntry[]) {
     store.save(changes, entries).catch(() => get().notify("No se ha podido guardar en este navegador. Puede que no quede espacio."));
@@ -53,7 +69,7 @@ export const useApp = create<AppState>((set, get) => {
   const core: Core = { set, get, uid, store: () => store, tools, base, commit, persist, event, withTask, newTask, savePreferences };
 
   return {
-    status: "loading", mode: "demo", snapshot: emptySnapshot(), log: [], toast: null, thinking: false,
+    status: "loading", mode: "demo", snapshot: emptySnapshot(), log: [], toast: null, news: null, moment: null, thinking: false,
     skipped: new Set(), rejections: 0, situation: {}, sessionTone: null, rescueOffered: false, returning: false,
 
     async start() {
@@ -64,8 +80,9 @@ export const useApp = create<AppState>((set, get) => {
         const skipped = new Set<string>(JSON.parse(sessionStorage.getItem(SKIPPED) ?? "[]"));
         set({ ...loaded, skipped });
         if (!preferencesOf(loaded.snapshot).seeded) {
-          commit({ ...exampleData(new Date()), preferences: { [PREFERENCES]: { ...DEFAULT_PREFERENCES, createdAt: new Date().toISOString(), seeded: true } } }, SILENT);
+          commit({ ...exampleData(new Date()), preferences: { [PREFERENCES]: { ...DEFAULT_PREFERENCES, createdAt: new Date().toISOString(), seeded: true, pastCounted: true } } }, SILENT);
         }
+        countPast();
         checkReturn();
         set({ status: "ready" });
         store.onExternalChange(() => void store.load().then((fresh) => set(fresh)).catch(() => {}));
@@ -86,6 +103,7 @@ export const useApp = create<AppState>((set, get) => {
       const result = entry && undoChange(get().snapshot, entry);
       if (!result) return get().notify("Esto ha cambiado después. Deshaz primero lo más reciente.");
       set((state) => ({ snapshot: result.snapshot, log: state.log.map((item) => (item.id === id ? result.entry : item)) }));
+      if (get().news?.undo === id) set({ news: null });
       persist(result.written, [result.entry]);
       get().notify("Hecho, como estaba antes.");
     },
@@ -96,6 +114,7 @@ export const useApp = create<AppState>((set, get) => {
     ...projectsSlice(core),
     ...planningSlice(core),
     ...habitsSlice(core),
+    ...companionSlice(core),
 
     endReturn() { set({ returning: false }); savePreferences({ lastActiveDay: dayOf(new Date()) }); },
 
@@ -110,11 +129,25 @@ export const useApp = create<AppState>((set, get) => {
       if (!snapshot) { get().notify("Ese archivo no es una copia de Nexto, o está dañado. No he cambiado nada."); return false; }
       try { await store.replace(snapshot); } catch { get().notify("No se ha podido guardar la copia. Tus datos siguen como estaban."); return false; }
       sessionStorage.removeItem(SKIPPED);
-      set({ snapshot, log: [], skipped: new Set(), rejections: 0, situation: {} });
-      get().notify("Copia recuperada.");
+      set({ snapshot, log: [], news: null, skipped: new Set(), rejections: 0, situation: {} });
+      if (!countPast("Copia recuperada. ")) get().notify("Copia recuperada.");
       return true;
     },
   };
+
+  /** What was finished before there were points for it counts once, and is said once. */
+  function countPast(said = ""): boolean {
+    const { snapshot } = get();
+    if (preferencesOf(snapshot).pastCounted) return false;
+    const before = pointsOf(snapshot.rewards);
+    const past = rewardPast(snapshot, new Date());
+    const result = applyChanges(snapshot, { ...past, preferences: { [PREFERENCES]: { ...preferencesOf(snapshot), pastCounted: true } } }, { id: uid(), at: "", actor: "user", summary: "", why: "" });
+    set({ snapshot: result.snapshot });
+    persist(result.written);
+    const more = pointsOf(result.snapshot.rewards) > before;
+    if (more) get().notify(`${said}Lo que ya habías hecho también cuenta: está en Ajolote.`);
+    return more;
+  }
 
   /** Notices a return after a break. The last active day moves on only when there is none to show. */
   function checkReturn() {

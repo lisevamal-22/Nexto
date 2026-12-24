@@ -1,9 +1,10 @@
 import type { DataStore } from "@/data/store";
 import type { Tools } from "@/domain/actions";
 import type { ChangeEntry, Changes } from "@/domain/changes";
+import type { Moment } from "@/domain/companion";
 import type { Obstacle, Situation } from "@/domain/next-move";
 import type { Pattern } from "@/domain/patterns";
-import type { DayPart, DraftItem, Energy, EventType, Habit, HabitInput, HabitPlan, HabitRule, ItemType, Measure, Microaction, OpenTasks, Option, Preferences, Project, ProjectStatus, Repeat, Routine, Snapshot, Stored, Task, Tone, Versions } from "@/domain/types";
+import type { DayPart, DraftItem, Energy, EventType, Habit, HabitInput, HabitPlan, HabitRule, ItemType, Measure, Microaction, OpenTasks, Option, Place, Preferences, Project, ProjectStatus, Repeat, Routine, Snapshot, Stored, Task, Tone, Versions } from "@/domain/types";
 
 export type Delay = "later" | "tomorrow" | "week";
 export type Decision = "keep" | "later" | "smaller" | "drop" | `date:${string}`;
@@ -12,6 +13,8 @@ export type Scope = "one" | "all";
 export interface When { day: string; start: string | null; minutes: number }
 export interface NewTask { title: string; deadline?: string | null; plan?: { day: string; start: string | null } | null; appointment?: boolean; projectId?: string | null; inbox?: boolean }
 export interface Toast { id: string; text: string; undo: string | null }
+/** Something worth a small panel. Several at once are only one, and it waits while the user is busy. */
+export interface News { id: string; /** The change that brought it, while it can still be undone. */ undo: string | null; text: string; project: boolean; level: number | null; achievements: string[] }
 export type Outcome = { ok: true } | { ok: false; message: string; canGoOffline?: boolean };
 
 export interface AppState {
@@ -20,6 +23,9 @@ export interface AppState {
   snapshot: Snapshot;
   log: ChangeEntry[];
   toast: Toast | null;
+  news: News | null;
+  /** What has just happened, for the axolotl. It lasts a few seconds. */
+  moment: { what: Moment; id: string } | null;
   thinking: boolean;
   /** Session only: nothing here is stored. */
   skipped: ReadonlySet<string>;
@@ -31,6 +37,9 @@ export interface AppState {
   start(): Promise<void>;
   notify(text: string, undo?: string | null): void;
   dismissToast(): void;
+  dismissNews(): void;
+  react(what: Moment): void;
+  greet(): void;
   undo(id: string): void;
   // Conversation
   send(text: string, offline?: boolean): Promise<Outcome>;
@@ -113,7 +122,11 @@ export interface AppState {
   setRoutineHabits(routineId: string, habitIds: string[], summary: string): void;
   addRoutineStep(routineId: string, step: { id: string } | { name: string }): void;
   setRoutineDays(routineId: string, days: number[], alsoHabits: boolean): void;
-  finishRoutine(routineId: string, day?: string): void;
+  /** `seen`: the screen already says how far it went. */
+  finishRoutine(routineId: string, day?: string, seen?: boolean): void;
+  setCompanion(patch: Partial<Pick<Preferences, "points" | "celebrations" | "sound" | "motion" | "petHome" | "petDone" | "petReturn">>): void;
+  decorate(place: Place, item: string | null): void;
+  seenItems(ids: string[]): void;
   setNotices(patch: Partial<Pick<Preferences, "habitsInCalendar" | "reminders" | "systemNotices" | "noticeNames">>): void;
   // Projects
   addProject(name: string): string | null;
@@ -130,7 +143,7 @@ export interface AppState {
 }
 
 export type SetState = (patch: Partial<AppState> | ((state: AppState) => Partial<AppState>)) => void;
-export interface Meta { summary: string; why: string; actor?: ChangeEntry["actor"]; log?: boolean; toast?: string; id?: string }
+export interface Meta { summary: string; why: string; actor?: ChangeEntry["actor"]; log?: boolean; toast?: string; id?: string; /** What the axolotl reacts to. */ moment?: Moment }
 /** What every part of the state shares. All writes go through `commit`. */
 export interface Core {
   set: SetState;

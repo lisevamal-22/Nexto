@@ -2,8 +2,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { Axolotl } from "@/components/Axolotl";
+import { useRef } from "react";
 import { DeleteForever } from "@/components/DeleteForever";
 import { DateField, TextField } from "@/components/fields";
 import { NextMove } from "@/components/NextMove";
@@ -26,8 +25,6 @@ export default function ProjectPage() {
   const { snapshot, editProject, changeProject, acceptProject, editTask } = useApp();
   const now = useNow();
   const closing = useRef<HTMLDialogElement>(null);
-  const [celebrate, setCelebrate] = useState(false);
-  useEffect(() => { if (!celebrate) return; const timer = setTimeout(() => setCelebrate(false), 4000); return () => clearTimeout(timer); }, [celebrate]);
   const project = snapshot.projects[id];
   if (!project) return <div className="page notice"><h1>Este proyecto ya no existe.</h1><p><Link href="/tareas?vista=proyectos">Volver a Proyectos</Link></p></div>;
   const today = dayOf(now);
@@ -40,7 +37,7 @@ export default function ProjectPage() {
   ].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 6);
   const ids = new Set(tasks.map((task) => task.id));
   const activity = Object.values(snapshot.events).filter((event) => event.taskId && ids.has(event.taskId) && ACTIVITY[event.type]).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
-  const change = (status: ProjectStatus, what?: OpenTasks) => { closing.current?.close(); changeProject(id, status, what); if (status === "done") setCelebrate(true); };
+  const change = (status: ProjectStatus, what?: OpenTasks) => { closing.current?.close(); changeProject(id, status, what); };
   const asks = (status: string) => { if (status === "done" && open.length) closing.current?.showModal(); else change(status as ProjectStatus); };
   return (
     <div className="page sheet project">
@@ -51,7 +48,6 @@ export default function ProjectPage() {
         : <label className="select"><span className="sr-only">Estado del proyecto</span><select value={project.status} onChange={(event) => asks(event.target.value)}>{(["active", "paused", "done", "archived"] as const).map((status) => <option key={status} value={status}>{PROJECT_STATUS_TEXT[status]}</option>)}</select></label>}</div>
       <dialog ref={closing} className="dialog" aria-label="Tareas pendientes"><h2>Quedan tareas sin terminar.</h2><p>¿Qué hacemos con ellas al cerrar «{project.name}»?</p>
         <div className="choices stacked"><button type="button" className="button" onClick={() => change("done", "release")}>Sacarlas y seguir con ellas</button><button type="button" className="button" onClick={() => change("done", "archive")}>Archivarlas</button><button type="button" className="button" onClick={() => change("done", "keep")}>Dejarlas dentro, sin proponerlas</button><button type="button" className="button quiet" autoFocus onClick={() => closing.current?.close()}>No cerrarlo todavía</button></div></dialog>
-      {celebrate && <div className="cheer" role="status"><Axolotl mood="celebrate" /><p>Proyecto terminado. Lo has llevado hasta el final.</p></div>}
       {project.status === "active" && <NextMove projectId={id} quiet />}
       {project.status === "paused" && <p className="item-ask">En pausa. Sus tareas siguen aquí tal cual, pero no te las propongo.</p>}
       {progress && <section><div className="section-head"><h2>Progreso</h2><p>{progressText(progress, "tareas")}</p></div><div className="bar" aria-hidden="true"><span style={{ width: `${progress.percent}%` }} /></div>

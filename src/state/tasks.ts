@@ -4,7 +4,7 @@ import { buildBlock, buildProject, buildTask, finishTask, halfDone, nextMonday, 
 import { pauseHabit } from "@/domain/habit-actions";
 import { applyChanges, mergeChanges, type ChangeEntry, type Changes } from "@/domain/changes";
 import { addDays, dayOf, instantAt, isDay, longDay } from "@/domain/dates";
-import { allStepsDone, isOpen } from "@/domain/progress";
+import { allStepsDone, isOpen, taskProgress } from "@/domain/progress";
 import { withRelations, wouldLoop } from "@/domain/relations";
 import { currentStep, guessCategory, insertStep, shorterStep, smallerStep } from "@/domain/steps";
 import { capitalize } from "@/domain/text";
@@ -14,11 +14,13 @@ import { SILENT, type AppState, type Core } from "./types";
 
 type Tasks = Pick<AppState, "makeSmaller" | "editSteps" | "shortenStep" | "begin" | "completeStep" | "enoughForToday" | "finish" | "postpone" | "postponeUntil" | "archive" | "restore" | "addTask" | "setStatus" | "toggleStep" | "toggleHalf" | "stepToTask" | "addDependency" | "removeDependency" | "deleteForever" | "editTask" | "rename" | "reclassify" | "removeItem" | "applyRescue">;
 const STATUS_TEXT = { inbox: "la Bandeja", todo: "pendiente", doing: "en marcha" };
+/** Part of a task is told by what was done, when there is something to count. */
+const partly = (task: Task) => { const progress = taskProgress(task); return progress?.done ? `Has hecho ${progress.done} de ${progress.total} pasos. Eso también cuenta.` : "Avance apuntado. Eso también cuenta."; };
 const addMinutes = (task: Task, minutes: number | null) => (minutes === null ? task.actualMin : (task.actualMin ?? 0) + minutes);
 
 export function tasksSlice({ set, get, uid, tools, base, commit, persist, event, withTask, newTask }: Core): Tasks {
   function finish(task: Task, minutes: number | null) {
-    commit(finishTask({ ...task, actualMin: addMinutes(task, minutes) }, get().snapshot, tools(), minutes), { summary: `Terminaste «${task.title}»`, why: "La diste por terminada.", toast: task.repeat ? "Hecha. La siguiente ya está en su día." : "Tarea terminada." });
+    commit(finishTask({ ...task, actualMin: addMinutes(task, minutes) }, get().snapshot, tools(), minutes), { summary: `Terminaste «${task.title}»`, why: "La diste por terminada.", toast: task.repeat ? "Hecha. La siguiente ya está en su día." : "Tarea terminada.", moment: "task" });
   }
   return {
     async makeSmaller(taskId) {
@@ -51,10 +53,10 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
     completeStep: (taskId, minutes) => withTask(taskId, (task) => {
       const { microId, title } = currentStep(task);
       if (!microId) return finish(task, minutes);
-      commit(stepDone(task, microId, minutes, tools()), { summary: `Hiciste «${title}»`, why: "Marcaste el paso como hecho.", toast: "Paso apuntado." });
+      commit(stepDone(task, microId, minutes, tools()), { summary: `Hiciste «${title}»`, why: "Marcaste el paso como hecho.", toast: "Paso apuntado.", moment: "step" });
     }),
     enoughForToday: (taskId, minutes) => withTask(taskId, (task) => {
-      commit({ tasks: { [taskId]: { ...task, ...halfDone(task), actualMin: addMinutes(task, minutes), postponedUntil: instantAt(addDays(dayOf(new Date()), 1), 6) } }, events: event("partial", task, minutes) }, { summary: `Avanzaste en «${task.title}»`, why: "Dijiste que con eso te valía por hoy.", toast: "Avance apuntado." });
+      commit({ tasks: { [taskId]: { ...task, ...halfDone(task), actualMin: addMinutes(task, minutes), postponedUntil: instantAt(addDays(dayOf(new Date()), 1), 6) } }, events: event("partial", task, minutes) }, { summary: `Avanzaste en «${task.title}»`, why: "Dijiste que con eso te valía por hoy.", toast: partly(task), moment: "partial" });
     }),
     finish: (taskId) => withTask(taskId, (task) => finish(task, null)),
     postpone: (taskId, delay) => withTask(taskId, (task) => {
@@ -91,7 +93,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
       const step = task.microactions.find((item) => item.id === stepId);
       if (!step) return;
       if (step.doneAt) return void commit({ tasks: { [taskId]: { ...task, microactions: task.microactions.map((item) => (item === step ? { ...item, doneAt: null } : item)) } } }, { summary: `«${step.title}» vuelve a estar pendiente`, why: "Lo cambiaste tú." });
-      commit(stepDone(task, stepId, null, tools()), { summary: `Hiciste «${step.title}»`, why: "Marcaste el paso como hecho.", toast: "Paso apuntado." });
+      commit(stepDone(task, stepId, null, tools()), { summary: `Hiciste «${step.title}»`, why: "Marcaste el paso como hecho.", toast: "Paso apuntado.", moment: "step" });
     }),
     toggleHalf: (taskId, stepId) => withTask(taskId, (task) => {
       const step = task.microactions.find((item) => item.id === stepId);
@@ -184,7 +186,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
         else if (step) { count.smaller++; changes.push({ tasks: { [id]: insertStep(task, step, uid()) } }); }
       }
       const words = [count.later && `${count.later} para más adelante`, count.smaller && `${count.smaller} más pequeñas`, count.date && `${count.date} con otra fecha`, count.drop && `${count.drop} archivadas`, count.rest && `${count.rest} ${count.rest === 1 ? "hábito descansa" : "hábitos descansan"} una semana`].filter(Boolean).join(", ");
-      if (changes.length) commit(mergeChanges(...changes), { summary: `Repasaste lo pendiente: ${words}`, why: "Lo decidiste en el repaso.", toast: "Hecho. Todo se puede deshacer." });
+      if (changes.length) commit(mergeChanges(...changes, { events: event("adapted", null) }), { summary: `Repasaste lo pendiente: ${words}`, why: "Lo decidiste en el repaso.", toast: "Hecho. Todo se puede deshacer." });
       set((state) => ({ rejections: 0, situation: { ...state.situation, obstacle: "motivation" } }));
     },
   };

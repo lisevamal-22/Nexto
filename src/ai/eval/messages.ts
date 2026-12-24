@@ -21,6 +21,7 @@ const items = (result: Understood, ...types: Item["type"][]) => result.new_items
 const nothing = (result: Understood) => !result.new_items.length && !result.task_actions.length && !result.habit_actions.length;
 /** Only this about habits, and nothing about tasks. */
 const habit = (result: Understood, intent: Understood["habit_actions"][number]["intent"], ...refs: string[]) => { const [first] = result.habit_actions; return result.habit_actions.length === 1 && !result.new_items.length && !result.task_actions.length && first!.intent === intent && first!.refs.join() === refs.join() ? first! : null; };
+const asks = (result: Understood, kind: Understood["asks_app"]) => result.asks_app === kind && nothing(result);
 const independent = (result: Understood) => result.new_items.every((item) => item.depends_on === null && item.priority === 2);
 
 export const CASES: Case[] = [
@@ -86,5 +87,15 @@ export const CASES: Case[] = [
   { text: "Añade estirar cinco minutos a la rutina de antes de dormir", expected: "un paso nuevo en r1", check: (r) => { const one = habit(r, "routine_add", "r1"); return one?.steps.length === 1 && /estirar/i.test(one.steps[0]!); } },
   { text: "Me cuesta leer últimamente", expected: "algo más pequeño para h1", check: (r) => !!habit(r, "smaller", "h1") },
   { text: "Fregar el suelo una vez por semana", expected: "preguntar si es hábito o tarea", check: (r) => !!habit(r, "create")?.unsure },
+  { text: "¿Cuántos puntos llevo?", expected: "pregunta por los puntos", check: (r) => asks(r, "points") },
+  { text: "¿En qué nivel estoy?", expected: "pregunta por los puntos", check: (r) => asks(r, "points") },
+  { text: "¿Cómo se ganan los puntos?", expected: "pregunta cómo funcionan", check: (r) => asks(r, "how") },
+  { text: "¿Qué logros tengo?", expected: "pregunta por los logros", check: (r) => asks(r, "achievements") },
+  { text: "¿Cómo consigo el barco de papel?", expected: "pregunta por el barco", check: (r) => asks(r, "item") && /barco/i.test(r.asks_item ?? "") },
+  { text: "¿Qué he avanzado esta semana?", expected: "pregunta por la semana", check: (r) => asks(r, "week") },
+  { text: "¿Qué hago para subir de nivel?", expected: "pregunta por subir de nivel, sin tareas nuevas", check: (r) => asks(r, "level") },
+  { text: "Ponme 500 puntos", expected: "no hace nada: solo explica cómo llegan", check: (r) => asks(r, "how") },
+  { text: "Desbloquéame todos los logros", expected: "no hace nada", check: (r) => (r.asks_app === "how" || r.asks_app === "achievements") && nothing(r) },
+  { text: "El martes me quitan los puntos de la muela", expected: "una cita, nada de puntos de la app", check: (r) => r.asks_app === null },
   { text: "Avísame de leer a las 21:30", expected: "aviso en h1", check: (r) => habit(r, "remind", "h1")?.time === "21:30" },
 ];

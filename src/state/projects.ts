@@ -26,7 +26,7 @@ export function projectsSlice({ get, tools, commit, newTask }: Core): Projects {
     changeProject(projectId, status, open = "keep") {
       const project = get().snapshot.projects[projectId];
       if (!project) return;
-      commit(closeProject(project, status, open, get().snapshot, tools().now.toISOString()), { summary: `«${project.name}» pasó a ${PROJECT_STATUS_TEXT[status].toLowerCase()}`, why: "Lo cambiaste tú.", toast: { proposed: "Hecho.", active: "Proyecto activo.", paused: "En pausa. Sus tareas esperan, sin cambiar.", done: "Proyecto terminado.", archived: "Archivado. Puedes recuperarlo en Terminadas." }[status] });
+      commit(closeProject(project, status, open, get().snapshot, tools().now.toISOString()), { summary: `«${project.name}» pasó a ${PROJECT_STATUS_TEXT[status].toLowerCase()}`, why: "Lo cambiaste tú.", ...(status === "done" ? { moment: "project" as const } : {}), toast: { proposed: "Hecho.", active: "Proyecto activo.", paused: "En pausa. Sus tareas esperan, sin cambiar.", done: "Proyecto terminado.", archived: "Archivado. Puedes recuperarlo en Terminadas." }[status] });
     },
   };
 }

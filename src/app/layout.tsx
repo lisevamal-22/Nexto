@@ -1,6 +1,7 @@
 import "@fontsource-variable/bricolage-grotesque/standard.css";
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./globals.css";
+import "./companion.css";
 import type { Metadata, Viewport } from "next";
 import { Shell } from "@/components/Shell";
 

@@ -20,7 +20,7 @@ const LOG_LIMIT = 200;
 
 export function createBrowserStore(name = "organizacion-personal"): DataStore {
   let connection: Promise<IDBPDatabase> | null = null;
-  const db = () => (connection ??= openDB(name, 4, {
+  const db = () => (connection ??= openDB(name, 5, {
     async upgrade(database, from, _to, tx) {
       if (from < 1) {
         for (const collection of FIRST_COLLECTIONS) database.createObjectStore(collection, { keyPath: "id" });
@@ -46,8 +46,9 @@ export function createBrowserStore(name = "organizacion-personal"): DataStore {
         for (let cursor = await tx.objectStore("messages").openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(upgradeMessage(cursor.value));
         for (let cursor = await tx.objectStore(LOG).openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(upgradeEntry(cursor.value, appointments));
       }
-      // Version 4 only adds: nothing saved before changes.
+      // Versions 4 and 5 only add: nothing saved before changes.
       if (from < 4) for (const collection of ["habits", "habitLogs", "routines", "routineLogs", "rewards"]) database.createObjectStore(collection, { keyPath: "id" });
+      if (from < 5) database.createObjectStore("room", { keyPath: "id" });
     },
     // Another tab needs a newer version: let go so it can continue.
     blocking(_current, _blocked, event) { (event.target as IDBDatabase).close(); connection = null; },

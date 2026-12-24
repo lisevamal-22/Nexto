@@ -68,10 +68,27 @@ Decisions taken where the specification left room.
 | Browser database version 4 adds habits, records, routines and rewards; older backups are still read | Nothing saved before may be lost |
 | Each save is sealed at once and the log is trimmed apart | On a busy machine, reloading right after creating something could lose it |
 
+## Phase 5
+
+| Decision | Reason |
+|---|---|
+| Levels start at 0, 60, 150, 280, 560, 900, 1400 and 2100 points | Simulated: with modest use the first four arrive in about a month, and later ones take longer without stopping |
+| A level or achievement reached is saved with its date, so changing a threshold never removes it | What is given is not taken back |
+| Steps give points up to six per task, and starting, once | Splitting a task finely should help, not pay |
+| What was done before this phase counts once, except "empezar", and is said in one sentence | Recognized without a shower of messages |
+| Deleting something keeps its points; undoing removes them, with the level or achievement they brought | Undoing says it did not happen, deleting does not |
+| Coming back gives five points once there have been more than seven days without records | A weekly habit should not trigger it every week |
+| One message per action. A level or achievement uses a small panel that takes the place of the usual message | A finished task can bring four good news at once |
+| Something already placed in the room stays there even if its level is undone | Its room never changes by surprise |
+| The room is redrawn for phones, not shrunk, and trying something does not save it | Everything must be recognizable at 360 px |
+| With AI, answers about points use only our text | The model does not see those figures and could make them up |
+| Everything is drawn in code, and the sound is three generated notes, off by default | No downloads, no licences, nothing external |
+| Browser database version 5 adds `room`; backups from versions 3 and 4 are still read | Nothing saved before may be lost |
+
 ## Before putting it online
 
 `/api/assistant` has no login or usage limit yet. With an API key configured, anyone who can open the site can spend it. Keep it local or behind a password until accounts arrive.
 
 ## Measuring the real AI
 
-`src/ai/eval/messages.ts` holds 63 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.
+`src/ai/eval/messages.ts` holds 73 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

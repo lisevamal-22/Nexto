@@ -3,7 +3,7 @@ import { Pause, Play, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Axolotl } from "@/components/Axolotl";
+import { Companion } from "@/components/companion/Companion";
 import { useTimer } from "@/components/useTimer";
 import { allStepsDone, isOpen } from "@/domain/progress";
 import { currentStep } from "@/domain/steps";
@@ -32,7 +32,7 @@ export default function Focus() {
     const complete = !finished && celebrating === "step" && allStepsDone(task);
     return (
       <div className="focus focus-celebrate"><div className="focus-body">
-        <Axolotl mood="celebrate" />
+        <Companion place="petDone" moment={finished ? "task" : celebrating === "enough" ? "partial" : "step"} />
         <h1 ref={heading} tabIndex={-1}>{finished ? "Terminada." : celebrating === "enough" ? "Eso cuenta." : level ? `Versión ${{ min: "mínima", mid: "intermedia", full: "completa" }[level]} hecha.` : "¡Bien! Ya has avanzado un paso."}</h1>
         <p>{finished ? `«${task.title}» ya no ocupa sitio en tu cabeza.` : celebrating === "enough" ? "Lo que has hecho queda apuntado. Mañana será más fácil retomarlo." : complete ? "Has hecho todos los pasos. ¿La damos por terminada?" : level ? "Ya es un logro de hoy. ¿Quieres continuar o prefieres dejarlo aquí?" : "¿Quieres continuar o prefieres dejarlo aquí?"}</p>
         <div className="focus-actions">
@@ -57,6 +57,7 @@ export default function Focus() {
           <button type="button" className="button" onClick={timer.toggle}>{timer.running ? <><Pause size={18} aria-hidden /> Pausar</> : <><Play size={18} aria-hidden /> {timer.used ? "Continuar" : "Poner temporizador"}</>}</button>
           <p role="status">{timer.used && left <= 0 ? "Ya ha pasado el rato. Seguir y parar están igual de bien." : ""}</p>
         </div>
+        <Companion place="petDone" moment="starting" className="focus-pet" />
         <div className="focus-actions">
           <button type="button" className="button primary large" onClick={() => { setLevel(task.microactions.find((micro) => micro.id === step.microId)?.level ?? null); app.completeStep(task.id, timer.take()); setCelebrating(step.microId ? "step" : "done"); }}>Hecho</button>
           <button type="button" className="button large" onClick={() => { app.enoughForToday(task.id, timer.take()); setCelebrating("enough"); }}>Con esto me vale por hoy</button>

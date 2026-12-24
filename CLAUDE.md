@@ -113,7 +113,7 @@ A routine is a set of steps tracked separately. Three of five is recognized as m
 
 **Records.** One per habit and day: done, partly done or skipped. A partial record always counts. Any of the three versions (Mínimo, Intermedio, Completo) is a full "hecho". Changing the frequency applies from that day on and never rewrites the past. A paused habit is not expected, suggested or reminded.
 
-**Recognition** is computed by code from the records, once per achievement, and is only ever taken back by undoing. No streaks, no levels, no penalties.
+**Recognition** is one system for the whole app (`recognition.ts`, `rewards.ts`, `achievements.ts`), computed by code from the records, once each, and only ever taken back by undoing. Levels say how far the room has grown, never anything about the person. No streaks, no currency, no penalties, no deadlines and nothing random. The assistant can explain points, never give or change them. Points can be turned off: then no figure appears anywhere and everything in the room is available.
 
 **Reminders** are off until the user sets one, only work while the app is open, and the screen says so. Never repeated, never about something already done.
 
@@ -143,9 +143,9 @@ Compute everything from a log of real events, recorded from the first version. S
 
 **Anatomy:** large rounded head, compact slightly chubby body, four short legs, six external gill branches (three on each side), short curved tail, large dark expressive eyes, small mouth, subtle rosy cheeks. Organic and creature-like. Not gelatinous, translucent, plastic or candy-like.
 
-**Behavior:** idles, sleeps, plays, celebrates completed actions and reacts to progress. It interacts occasionally and never interrupts.
+**Behavior:** eight moods, decided by `moodOf` from what is happening now and the time of day. That function receives nothing about absence or productivity, on purpose. Each action gives one single reaction. Big things wait while the user writes, during "Empezar" and in rescue mode. With serious distress there is no axolotl, points or celebration. Its movement, celebrations, sound and each of its places can be turned off; the system setting for reduced motion always wins.
 
-**Room:** a bed, a rug, toys and a few decorations, coordinated with the app palette, with limited personalization. It creates no chores or obligations.
+**Room:** a bed, a rug, toys and a few decorations, coordinated with the app palette, with limited personalization. Seven places, one item in each, always one of ours. Every item not yet available says how it arrives. It creates no chores or obligations.
 
 ## A10. Visual design
 

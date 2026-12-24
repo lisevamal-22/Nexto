@@ -13,7 +13,7 @@ function movedRepeat(repeat: Repeat, from: string, to: string): Repeat {
   return repeat.kind === "monthly" ? { ...repeat, monthDay: Number(to.slice(8)) } : repeat;
 }
 
-export function planningSlice({ get, tools, commit, withTask }: Core): Planning {
+export function planningSlice({ get, tools, commit, event, withTask }: Core): Planning {
   const say = (when: Pick<When, "day" | "start">) => `${longDay(when.day)}${when.start ? ` a las ${when.start}` : ""}`;
   const withBlock = (id: string, action: (block: ScheduledBlock, task: Task) => void) => { const block = get().snapshot.blocks[id]; if (block?.taskId) withTask(block.taskId, (task) => action(block, task)); };
   const unscheduleTask = (blockId: string) => withBlock(blockId, (_, task) => {
@@ -39,7 +39,7 @@ export function planningSlice({ get, tools, commit, withTask }: Core): Planning 
       }
       // Planning says when, never by when: the deadline is left alone.
       const settled = task.status === "inbox" || (task.postponedUntil && dayOf(new Date(task.postponedUntil)) > when.day) || repeat !== task.repeat;
-      commit({ blocks: { [block.id]: block }, ...(settled ? { tasks: { [taskId]: { ...task, repeat, status: task.status === "inbox" ? "todo" : task.status, postponedUntil: null } } } : {}) },
+      commit({ blocks: { [block.id]: block }, ...(old && old.day !== block.day ? { events: event("replanned", task) } : {}), ...(settled ? { tasks: { [taskId]: { ...task, repeat, status: task.status === "inbox" ? "todo" : task.status, postponedUntil: null } } } : {}) },
         { summary: `${old ? "Moviste" : "Pusiste"} «${task.title}» al ${say(when)}`, why: "Lo planeaste tú. La fecha límite no cambia.", toast: `Apuntada: ${say(when)}.` });
     }),
     splitBlock: (blockId, second) => withBlock(blockId, (block, task) => {

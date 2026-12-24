@@ -1,8 +1,7 @@
 import type { Permission, Performed, Tools } from "./actions";
 import { mergeChanges, overlay, type Changes } from "./changes";
-import { addDays, dayOf, daysBetween, isDay, isTime, longDay, relativeDay } from "./dates";
-import { dueIn, isRoutineDay, isTreatment, logId, logOn, measureText, nextLog, number, PART_TEXT, paused, pausedOn, planAt, resumed, ruleOf, ruleText, sameRule, withPlan } from "./habits";
-import { REWARDS } from "./rewards";
+import { addDays, dayOf, isDay, isTime, longDay, relativeDay } from "./dates";
+import { dueIn, fitsRhythm, isRoutineDay, isTreatment, logId, logOn, measureText, nextLog, number, PART_TEXT, paused, pausedOn, planAt, resumed, ruleOf, ruleText, sameRule, withPlan } from "./habits";
 import { estimate, guessCategory } from "./steps";
 import { capitalize, lowerFirst, plain } from "./text";
 import { SHAPES, TONES, type Action, type Habit, type HabitInput, type HabitLog, type HabitRule, type Repeat, type Routine, type RoutineLog, type Snapshot, type Task } from "./types";
@@ -11,6 +10,9 @@ import { SHAPES, TONES, type Action, type Habit, type HabitInput, type HabitLog,
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const record = (tools: Tools, example = false) => ({ id: tools.id(), rev: "", createdAt: tools.now.toISOString(), example });
+
+/** Written when a frequency follows the rhythm that was really there. */
+const ownRhythm = (tools: Tools) => { const event = { ...record(tools), type: "own_rhythm" as const, taskId: null, category: null, energy: tools.energy, minutes: null }; return { [event.id]: event }; };
 
 export function buildHabit(name: string, rule: HabitRule, over: Partial<Habit> & { measure?: Habit["plans"][number]["measure"] }, snapshot: Pick<Snapshot, "habits">, tools: Tools): Habit {
   const { measure = null, ...rest } = over;
@@ -37,14 +39,7 @@ export function recordHabit(habit: Habit, day: string, input: HabitInput, snapsh
   const log = nextLog(habit, before, day, input, tools);
   if (log === undefined) return null;
   const changes: Changes = { habitLogs: { [logId(habit.id, day)]: log } };
-  if (!log) return changes;
-  const merged = mergeChanges(changes, openRoutineDays(habit.id, day, snapshot, tools));
-  if (!before && log.state !== "skipped" && !habit.example) {
-    let last = "";
-    for (const other of Object.values(snapshot.habitLogs)) if (!other.example && other.state !== "skipped" && other.day > last) last = other.day;
-    if (last && daysBetween(last, day) > REWARDS.returnAfter) merged.rewards = { [`return:${day}`]: { ...record(tools), id: `return:${day}`, reason: "return", points: 0, sourceId: null, day, amount: null } };
-  }
-  return merged;
+  return log ? mergeChanges(changes, openRoutineDays(habit.id, day, snapshot, tools)) : changes;
 }
 /** Moves what was just recorded today to yesterday, for nights that end late. */
 export function countForYesterday(habit: Habit, snapshot: Snapshot, tools: Tools): Changes | null {
@@ -180,7 +175,7 @@ export function performHabit(action: HabitAction, snapshot: Snapshot, tools: Too
   const save = (next: Habit) => ({ habits: { [habit.id]: next } });
   switch (action.type) {
     case "habit_log": return done(recordHabit(habit, action.day, action.what, snapshot, tools) ?? {}, `Apunté ${name}, ${when(action.day, tools)}: ${inputText(action.what, habit, action.day)}`, "Me lo contaste.");
-    case "habit_plan": return done(save(withPlan(habit, { ...(action.rule ? { rule: action.rule } : {}), ...(action.measure ? { measure: action.measure } : {}) }, today)), `Cambié ${name}: ${lowerFirst(planText(habit, action))}`, `${confirmed} Lo anterior se queda como estaba.`);
+    case "habit_plan": return done({ ...save(withPlan(habit, { ...(action.rule ? { rule: action.rule } : {}), ...(action.measure ? { measure: action.measure } : {}) }, today)), ...(action.rule && fitsRhythm(habit, snapshot, action.rule, today) ? { events: ownRhythm(tools) } : {}) }, `Cambié ${name}: ${lowerFirst(planText(habit, action))}`, `${confirmed} Lo anterior se queda como estaba.`);
     case "habit_pause": return done(pauseHabit(habit, action.until, today), `Puse ${name} en pausa${action.until ? ` hasta el ${longDay(action.until)}` : ""}`, confirmed);
     case "habit_resume": return done(save(resumed(habit, today)), `${name} vuelve a estar activo`, confirmed);
     case "habit_archive": return done(save({ ...habit, status: "archived" }), `Archivé ${name}`, `${confirmed} Su historial se conserva.`);
