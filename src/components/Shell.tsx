@@ -26,7 +26,7 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => void start(), [start]);
   const focused = path.startsWith("/empezar") || path === "/rescate";
   const link = ({ href, label, icon: Icon }: (typeof SECTIONS)[number], onClick?: () => void) => (
-    <Link key={href} href={href} onClick={onClick} aria-current={path === href ? "page" : undefined}><Icon size={20} strokeWidth={1.75} aria-hidden /><span>{label}</span></Link>
+    <Link key={href} href={href} onClick={onClick} aria-current={path === href ? "page" : href !== "/" && path.startsWith(`${href}/`) ? "true" : undefined}><Icon size={20} strokeWidth={1.75} aria-hidden /><span>{label}</span></Link>
   );
   return (
     <div className={focused ? "shell shell-focused" : "shell"}>
@@ -52,7 +52,7 @@ function MobileBar({ path, link }: { path: string; link: (section: (typeof SECTI
     addEventListener("keydown", close);
     return () => removeEventListener("keydown", close);
   }, [open]);
-  const inMore = MORE.some((section) => section.href === path);
+  const inMore = MORE.some((section) => section.href === path || path.startsWith(`${section.href}/`));
   return (
     <>
       {open && <><div className="scrim" onClick={() => setOpen(false)} /><nav className="more-sheet" id="mas" aria-label="Más secciones">{MORE.map((section) => link(section, () => setOpen(false)))}</nav></>}

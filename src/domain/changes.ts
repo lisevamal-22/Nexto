@@ -1,3 +1,4 @@
+import { withRelations } from "./relations";
 import type { CollectionName, Collections, Snapshot, Stored } from "./types";
 
 /** `null` deletes the record. */
@@ -67,11 +68,20 @@ export function canUndo(snapshot: Snapshot, entry: ChangeEntry): boolean {
   each(entry.before, (name, id, previous) => {
     const current = snapshot[name][id] as Stored | undefined;
     if (current ? current.rev !== entry.id : previous === null) ok = false;
+    // Taking back a creation must not leave anything pointing to it.
+    if (previous !== null || !ok) return;
+    const covered = (collection: CollectionName, other: string) => !!entry.before[collection] && other in entry.before[collection];
+    if (name === "tasks") {
+      if (Object.values(snapshot.blocks).some((block) => block.taskId === id && !covered("blocks", block.id))) ok = false;
+      if (Object.values(snapshot.tasks).some((task) => task.dependsOn.some((link) => link.taskId === id) && !covered("tasks", task.id))) ok = false;
+    }
+    if (name === "projects" && Object.values(snapshot.tasks).some((task) => task.projectId === id && !covered("tasks", task.id))) ok = false;
   });
   return ok;
 }
 
 export function undoChange(snapshot: Snapshot, entry: ChangeEntry): { snapshot: Snapshot; written: Changes; entry: ChangeEntry } | null {
   if (!canUndo(snapshot, entry)) return null;
-  return { snapshot: overlay(snapshot, entry.before), written: entry.before, entry: { ...entry, undone: true } };
+  const written = withRelations(snapshot, entry.before);
+  return { snapshot: overlay(snapshot, written), written, entry: { ...entry, undone: true } };
 }

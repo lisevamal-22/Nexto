@@ -9,7 +9,11 @@ export const SCORING = {
     { withinDays: 3, points: 22 },
     { withinDays: 7, points: 10 },
   ],
-  priority: { 1: 0, 2: 9, 3: 20 },
+  priority: { none: 9, 1: 0, 2: 12, 3: 20 },
+  /** Planned for right now, or for some moment today. */
+  plan: { now: 34, today: 16 },
+  /** The step does not fit before the next appointment, or fits in the short time left. */
+  gap: { tooLong: -30, fits: 6, shortMinutes: 45 },
   /** energyFit[declared][required] */
   energyFit: {
     low: { low: 26, medium: 0, high: -30 },

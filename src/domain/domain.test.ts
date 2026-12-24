@@ -12,9 +12,9 @@ import { emptySnapshot, type ActivityEvent, type Task } from "./types";
 const TODAY = "2026-12-24"; // jueves
 const NOW = new Date("2026-12-24T09:00:00Z");
 const task = (over: Partial<Task>): Task => ({
-  id: "t", rev: "", createdAt: "2026-12-20T09:00:00Z", example: false, title: "Tarea", description: "", category: "Personal", projectId: null, priority: 2,
-  deadline: null, deadlineConfirmed: false, time: null, estimateMin: 20, actualMin: null, energy: "medium", startDifficulty: 2, status: "open", postponedUntil: null,
-  microactions: [], dependsOn: null, completedAt: null, ...over });
+  id: "t", rev: "", createdAt: "2026-12-20T09:00:00Z", example: false, title: "Tarea", description: "", category: "Personal", projectId: null, tags: [], notes: "", priority: null, prioritySource: null,
+  deadline: null, deadlineConfirmed: false, appointment: false, estimateMin: 20, actualMin: null, energy: "medium", startDifficulty: 2, status: "todo", postponedUntil: null,
+  microactions: [], dependsOn: [], repeat: null, completedAt: null, ...over });
 const rank = (tasks: Task[], energy: "low" | "medium" | "high" = "medium", extra: { events?: ActivityEvent[]; skipped?: Set<string> } = {}) =>
   rankTasks({ tasks: Object.fromEntries(tasks.map((item) => [item.id, item])), events: extra.events ?? [], energy, now: NOW, skipped: extra.skipped });
 const types = (text: string) => organizeLocally(text, TODAY, "adaptive").items.map((item) => item.type);
@@ -40,7 +40,7 @@ describe("clasificación en modo demo", () => {
     expect(organizeLocally(text, TODAY, "adaptive").items[0]!.title).toBe(title));
   it("no parte enumeraciones", () => expect(splitIdeas("comprar pan, leche y huevos")).toEqual(["comprar pan, leche y huevos"]));
   it.each([
-    ["informe para el lunes", "2026-12-28", null], ["cita el jueves", "2026-12-31", null], ["pagar antes del 5 de enero", "2027-01-05", null],
+    ["informe para el lunes", "2026-12-28", null], ["cita el jueves", "2026-12-31", null], ["pasarla al viernes", "2026-12-25", null], ["pagar antes del 5 de enero", "2027-01-05", null],
     ["reunión a las 5 de la tarde", TODAY, "17:00"], ["correr por la mañana", null, null], ["yoga pasado mañana a las 9 y media", "2026-12-26", "09:30"],
   ])("fecha: %s", (text, day, time) => expect(readWhen(text, TODAY)).toMatchObject({ day, time }));
 });
@@ -58,7 +58,7 @@ describe("siguiente paso", () => {
   it("excluye lo hecho, archivado, pospuesto, bloqueado y las citas", () => {
     const ids = rank([
       task({ id: "ok" }), task({ id: "done", status: "done" }), task({ id: "gone", status: "archived" }), task({ id: "later", postponedUntil: "2026-12-25T08:00:00Z" }),
-      task({ id: "blocked", dependsOn: { taskId: "ok", confirmed: true } }), task({ id: "maybe", dependsOn: { taskId: "ok", confirmed: false } }), task({ id: "cita", time: "17:00", deadline: TODAY }),
+      task({ id: "blocked", dependsOn: [{ taskId: "ok", confirmed: true }] }), task({ id: "maybe", dependsOn: [{ taskId: "ok", confirmed: false }] }), task({ id: "cita", appointment: true }),
     ]).map((candidate) => candidate.task.id);
     expect(ids.sort()).toEqual(["maybe", "ok"]);
   });

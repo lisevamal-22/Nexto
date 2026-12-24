@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { normalizeUnderstood, type Understood } from "../contract";
 import { understandLocally } from "../local-understanding";
-import { CASES, TASKS, TODAY } from "./messages";
+import { CASES, PROJECTS, TASKS, TODAY } from "./messages";
 
-const refs = new Set(TASKS.map((task) => task.ref));
+const refs = new Set([...TASKS, ...PROJECTS].map((item) => item.ref));
 function report(name: string, results: { text: string; expected: string; ok: boolean }[]) {
   const failed = results.filter((result) => !result.ok);
   console.log([`${name}: ${results.length - failed.length} de ${results.length}`, ...failed.map((result) => `  ✗ ${result.text} (se esperaba: ${result.expected})`)].join("\n"));
@@ -12,7 +12,7 @@ function report(name: string, results: { text: string; expected: string; ok: boo
 
 describe("mensajes de evaluación", () => {
   it("el modo demo los entiende todos", () => {
-    const results = CASES.map(({ text, expected, check }) => ({ text, expected, ok: check(understandLocally({ text, today: TODAY, focus: null, tasks: TASKS })) }));
+    const results = CASES.map(({ text, expected, check }) => ({ text, expected, ok: check(understandLocally({ text, today: TODAY, focus: null, tasks: TASKS, projects: PROJECTS })) }));
     expect(report("Modo demo", results)).toBe(CASES.length);
   });
   // Costs money: only with `npm run eval` and a key.
@@ -22,7 +22,7 @@ describe("mensajes de evaluación", () => {
     const results: { text: string; expected: string; ok: boolean }[] = [];
     for (let at = 0; at < CASES.length; at += 5) {
       results.push(...await Promise.all(CASES.slice(at, at + 5).map(async ({ text, expected, check }) => {
-        const answer = await provider.converse({ action: "converse", text, tone: "adaptive", energy: "medium", today: TODAY, turns: [], tasks: TASKS, preferences: [] }).catch((): Understood | null => null);
+        const answer = await provider.converse({ action: "converse", text, tone: "adaptive", energy: "medium", today: TODAY, turns: [], tasks: TASKS, projects: PROJECTS, preferences: [] }).catch((): Understood | null => null);
         return { text, expected, ok: !!answer && check(normalizeUnderstood(answer, refs)) };
       })));
     }

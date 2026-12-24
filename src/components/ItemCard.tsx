@@ -1,9 +1,12 @@
 "use client";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
+import Link from "next/link";
+import { upcomingBlock } from "@/domain/calendar";
 import { dayOf, relativeDay } from "@/domain/dates";
 import { currentStep } from "@/domain/steps";
 import { CATEGORIES, type Category, type ItemType, type Task } from "@/domain/types";
+import { DateField } from "./fields";
 import { StepsEditor } from "./StepsEditor";
 import { duplicateOf, useApp, type Item } from "@/state/app-store";
 
@@ -27,7 +30,7 @@ export function ItemCard({ item }: { item: Item }) {
       {item.type === "concern" && <p className="item-note">Anotado. No tienes que hacer nada con esto ahora.</p>}
       {item.type === "project" && (item.record.status === "proposed"
         ? <div className="item-note"><p>Podría empezar así:</p><ul>{item.record.firstSteps.map((step) => <li key={step}>{step}</li>)}</ul><button type="button" className="button" onClick={() => acceptProject(id)}>Crear proyecto con estas tareas</button></div>
-        : <p className="item-note">Proyecto creado.</p>)}
+        : <p className="item-note"><Link href={`/tareas/proyecto/${id}`}>Abrir el proyecto</Link></p>)}
     </li>
   );
 }
@@ -36,17 +39,22 @@ function TaskDetails({ task }: { task: Task }) {
   const { editTask, removeItem, snapshot } = useApp();
   const twin = duplicateOf(snapshot, task);
   const step = currentStep(task);
-  const dependency = task.dependsOn && !task.dependsOn.confirmed ? snapshot.tasks[task.dependsOn.taskId] : null;
+  const doubt = task.dependsOn.find((link) => !link.confirmed);
+  const dependency = doubt ? snapshot.tasks[doubt.taskId] : null;
+  const today = dayOf(new Date());
+  const block = upcomingBlock(snapshot, task, today);
+  const others = task.dependsOn.filter((link) => link !== doubt);
   return (
     <>
       <div className="item-fields">
         <label>Área <span className="select"><select value={task.category} onChange={(event) => editTask(task.id, { category: event.target.value as Category }, "Cambiaste el área")}>{CATEGORIES.map((name) => <option key={name}>{name}</option>)}</select></span></label>
-        <label>Fecha <input type="date" value={task.deadline ?? ""} onChange={(event) => editTask(task.id, { deadline: event.target.value || null, deadlineConfirmed: !!event.target.value, ...(event.target.value ? {} : { time: null }) }, "Cambiaste la fecha")} /></label>
-        <span>{task.time ? `A las ${task.time}` : `Unos ${task.estimateMin} min`}</span>
+        {!task.appointment && <label>Fecha límite <DateField value={task.deadline} onChange={(deadline) => editTask(task.id, { deadline, deadlineConfirmed: !!deadline }, "Cambiaste la fecha límite")} /></label>}
+        <span>{block ? `${task.appointment ? "Cita" : "En el calendario"}: ${relativeDay(block.day, today)}${block.start ? ` a las ${block.start}` : ""}` : `Unos ${task.estimateMin} min`}</span>
+        <Link href={`/tareas/${task.id}`}>Abrir</Link>
       </div>
-      <StepsEditor taskId={task.id} summary={step.microId ? `Primer paso: ${step.title}, ${step.minutes} min` : "Sin pasos todavía"} />
+      {!task.appointment && <StepsEditor taskId={task.id} summary={step.microId ? `Primer paso: ${step.title}, ${step.minutes} min` : "Sin pasos todavía"} />}
       {task.deadline && !task.deadlineConfirmed && <p className="item-ask">He entendido que es para {relativeDay(task.deadline, dayOf(new Date()))}. ¿Es así? <button type="button" className="text-button" onClick={() => editTask(task.id, { deadlineConfirmed: true }, "Confirmaste la fecha")}>Sí</button> <button type="button" className="text-button" onClick={() => editTask(task.id, { deadline: null }, "Quitaste la fecha")}>No tiene fecha</button></p>}
-      {dependency && <p className="item-ask">¿Necesitas antes «{dependency.title}»? <button type="button" className="text-button" onClick={() => editTask(task.id, { dependsOn: { ...task.dependsOn!, confirmed: true } }, "Confirmaste una dependencia")}>Sí</button> <button type="button" className="text-button" onClick={() => editTask(task.id, { dependsOn: null }, "Descartaste una dependencia")}>No</button></p>}
+      {dependency && <p className="item-ask">¿Necesitas antes «{dependency.title}»? <button type="button" className="text-button" onClick={() => editTask(task.id, { dependsOn: [...others, { ...doubt!, confirmed: true }] }, "Confirmaste una dependencia")}>Sí</button> <button type="button" className="text-button" onClick={() => editTask(task.id, { dependsOn: others }, "Descartaste una dependencia")}>No</button></p>}
       {twin && <p className="item-ask">Se parece a «{twin.title}», que ya tenías. <button type="button" className="text-button" onClick={() => removeItem(task.id)}>Quitar esta</button></p>}
     </>
   );

@@ -1,25 +1,24 @@
 import { addDays, dayOf } from "@/domain/dates";
-import type { Changes } from "@/domain/changes";
 import { estimate, guessCategory } from "@/domain/steps";
-import type { ActivityEvent, Note, Task } from "@/domain/types";
+import { emptySnapshot, type ActivityEvent, type Note, type Project, type ScheduledBlock, type Snapshot, type Task } from "@/domain/types";
 
 /** A believable week. Everything is flagged `example` and can be deleted in one action. */
-export function exampleData(now: Date): Changes {
+export function exampleData(now: Date): Snapshot {
   const today = dayOf(now);
   const created = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
   const base = (id: string, days: number) => ({ id: `ejemplo-${id}`, rev: "", createdAt: created(days), example: true });
   const task = (id: string, title: string, days: number, over: Partial<Task> = {}): Task => {
     const guess = estimate(title);
     return {
-      ...base(id, days), title, description: "", category: guessCategory(title), projectId: null, priority: 2, deadline: null, deadlineConfirmed: false, time: null,
-      estimateMin: guess.minutes, actualMin: null, energy: guess.energy, startDifficulty: guess.difficulty, status: "open", postponedUntil: null,
-      microactions: [{ id: `ejemplo-${id}-1`, title: guess.first.title, minutes: guess.first.minutes, doneAt: null }], dependsOn: null, completedAt: null, ...over,
+      ...base(id, days), title, description: "", category: guessCategory(title), projectId: null, tags: [], notes: "", priority: null, prioritySource: over.priority ? "user" : null, deadline: null, deadlineConfirmed: false, appointment: false,
+      estimateMin: guess.minutes, actualMin: null, energy: guess.energy, startDifficulty: guess.difficulty, status: "todo", postponedUntil: null,
+      microactions: [{ id: `ejemplo-${id}-1`, title: guess.first.title, minutes: guess.first.minutes, doneAt: null, auto: true }], dependsOn: [], repeat: null, completedAt: null, ...over,
     };
   };
   const micro = (id: string, title: string, minutes: number, doneAt: string | null = null) => ({ id: `ejemplo-${id}`, title, minutes, doneAt });
   const hourAgo = new Date(now.getTime() - 3_600_000).toISOString();
   const tasks = [
-    task("presentacion", "Preparar la presentación de resultados", 5, { category: "Trabajo", projectId: "ejemplo-trimestre", priority: 3, deadline: addDays(today, 2), deadlineConfirmed: true, estimateMin: 90,
+    task("presentacion", "Preparar la presentación de resultados", 5, { category: "Trabajo", projectId: "ejemplo-trimestre", status: "doing", priority: 3, deadline: addDays(today, 2), deadlineConfirmed: true, estimateMin: 90,
       microactions: [micro("p1", "Reunir los datos en una carpeta", 10, created(1)), micro("p2", "Escribe los tres puntos que no pueden faltar", 10), micro("p3", "Haz la primera diapositiva, fea está bien", 15)] }),
     task("itv", "Llamar al taller por la ITV", 9, { category: "Gestiones", deadline: addDays(today, -2), deadlineConfirmed: true }),
     task("lavadora", "Poner una lavadora", 2, { priority: 1 }),
@@ -28,10 +27,18 @@ export function exampleData(now: Date): Changes {
     task("tarjeta", "Renovar la tarjeta sanitaria", 12, { category: "Gestiones" }),
     task("marta", "Responder a Marta sobre la cena", 1, { deadline: addDays(today, 1), deadlineConfirmed: true, energy: "low", category: "Personal", estimateMin: 5 }),
     task("caminar", "Salir a caminar un rato", 3, { priority: 1 }),
-    task("equipo", "Reunión con el equipo", 4, { category: "Trabajo", deadline: today, deadlineConfirmed: true, time: "10:00", estimateMin: 45, microactions: [] }),
-    task("fisio", "Fisioterapeuta", 8, { category: "Salud", deadline: today, deadlineConfirmed: true, time: "17:30", estimateMin: 60, microactions: [] }),
+    task("equipo", "Reunión con el equipo", 4, { category: "Trabajo", appointment: true, estimateMin: 45, microactions: [] }),
+    task("fisio", "Fisioterapeuta", 8, { category: "Salud", appointment: true, estimateMin: 60, microactions: [] }),
     task("plantas", "Regar las plantas", 1, { category: "Casa", status: "done", completedAt: hourAgo, microactions: [] }),
+    task("numeros", "Enviar los números a contabilidad", 6, { category: "Trabajo", projectId: "ejemplo-trimestre", status: "done", completedAt: created(1), estimateMin: 30, microactions: [] }),
+    task("maletas", "Comparar dos trenes a Valencia", 3, { category: "Personal", projectId: "ejemplo-viaje", tags: ["viaje"], estimateMin: 20, microactions: [micro("v1", "Mira los horarios del viernes por la tarde", 5)] }),
+    task("hotel", "Reservar el alojamiento", 3, { category: "Personal", projectId: "ejemplo-viaje", tags: ["viaje"], estimateMin: 30, dependsOn: [{ taskId: "ejemplo-maletas", confirmed: true }], microactions: [micro("v2", "Guarda dos opciones que te gusten", 10)] }),
+    task("basura", "Sacar el reciclaje", 4, { category: "Casa", repeat: { kind: "every", days: [], every: 3, monthDay: 1 }, energy: "low", startDifficulty: 1, estimateMin: 10 }),
+    task("gimnasio", "Lo de la cuota del gimnasio", 1, { status: "inbox" }),
   ];
+  const block = (id: string, taskId: string, day: string, start: string | null, minutes: number): ScheduledBlock => ({ ...base(`b-${id}`, 1), taskId: `ejemplo-${taskId}`, day, start, minutes });
+  const blocks = [block("equipo", "equipo", today, "10:00", 45), block("fisio", "fisio", today, "17:30", 60), block("ingles", "ingles", addDays(today, 1), "19:00", 30), block("basura", "basura", addDays(today, 1), null, 10), block("caminar", "caminar", today, null, 30)];
+  const project = (id: string, name: string, days: number, over: Partial<Project>): Project => ({ ...base(id, days), name, description: "", category: null, shape: "circle", tone: "blue", startDate: null, targetDate: null, status: "active", statusBefore: null, notes: "", completedAt: null, firstSteps: [], ...over });
   const notes: Note[] = [
     { ...base("piscina", 4), kind: "intention", text: "Me gustaría volver a la piscina", firstStep: "Mira qué día de esta semana tienes 20 minutos libres" },
     { ...base("justo", 2), kind: "concern", text: "Me preocupa ir con el tiempo justo en el trabajo", firstStep: null },
@@ -42,5 +49,8 @@ export function exampleData(now: Date): Changes {
     { ...base("e2", 0), createdAt: hourAgo, type: "task_done", taskId: "ejemplo-plantas", category: "Casa", energy: "medium", minutes: null },
   ];
   const index = <T extends { id: string }>(items: T[]) => Object.fromEntries(items.map((item) => [item.id, item]));
-  return { tasks: index(tasks), notes: index(notes), events: index(events), projects: index([{ ...base("trimestre", 10), id: "ejemplo-trimestre", name: "Cierre del trimestre", status: "active" as const, firstSteps: [] }]) };
+  return { ...emptySnapshot(), tasks: index(tasks), blocks: index(blocks), notes: index(notes), events: index(events), projects: index([
+    project("trimestre", "Cierre del trimestre", 10, { category: "Trabajo", targetDate: addDays(today, 7) }),
+    project("viaje", "Fin de semana en Valencia", 5, { category: "Personal", shape: "triangle", tone: "sage" }),
+  ]) };
 }

@@ -1,7 +1,7 @@
 import { addDays, nextWeekday } from "@/domain/dates";
 import { estimate, guessCategory } from "@/domain/steps";
 import { capitalize, plain } from "@/domain/text";
-import type { ItemType, Tone } from "@/domain/types";
+import type { DateKind, ItemType, Tone } from "@/domain/types";
 import type { Organized, OrganizedItem } from "./contract";
 
 /** Rule-based organizer for demo mode. Not AI, and the interface says so. */
@@ -46,6 +46,15 @@ function startsIdea(flat: string): boolean {
   return /^(ya |tambien |por fin |todavia no |aun no |no )?(lo |la )?(he|hemos|sigo sin) /.test(flat) || /^(no consigo|me cuesta|igual |quiza)/.test(flat) || isInfinitive(rest.match(/^[a-z]+/)?.[0]) || opens(CONCERN) || opens(OBLIGATION) || opens(INTENTION) || /^(la |el |un |una |mi )?(mudanza|cita|reunion|dentista|medico)\b/.test(rest);
 }
 
+/** Things that happen at a fixed time, whatever the user does. */
+const FIXED = /^(?:ir (?:al?|a la) )?(?:tengo )?(?:la |el |una? |mi )?(?:cita|reunion|medic|dentista|fisio|psicolog|consulta|clase|entrevista|comida|cena|quedada|quedar|vuelo|tren|concierto|revision|analisis|boda|funeral|examen)/;
+/** What a date means: "para el jueves" is a limit, "el jueves a las 10" is a plan. A bare day stays as a limit. */
+export function dateKind(idea: string, title: string, time: string | null): DateKind {
+  if (!time) return "deadline";
+  if (FIXED.test(plain(title))) return "appointment";
+  return /\b(antes del?|hasta|para) (el|las?|hoy|manana|pasado)\b/.test(plain(idea)) ? "deadline" : "plan";
+}
+
 interface When { day: string | null; time: string | null; rest: string }
 export function readWhen(idea: string, today: string): When {
   let rest = idea;
@@ -68,9 +77,9 @@ export function readWhen(idea: string, today: string): When {
   else if (take(new RegExp(`(?<!\\b(?:la|de|por|cada|una) )\\b${lead}manana\\b(?: por la (?:manana|tarde|noche))?`))) day = addDays(today, 1);
   else if (take(new RegExp(`\\b${lead}(?:hoy(?: mismo)?|esta (?:tarde|noche|manana))\\b`))) day = today;
   else {
-    const dated = take(new RegExp(`\\b(?:(?:para|antes|hasta) )?(?:el|del) (?:dia )?(\\d{1,2}) de (${MONTHS.join("|")})\\b`));
-    const numbered = !dated && take(/\b(?:(?:para|antes|hasta) )?(?:el|del) dia (\d{1,2})\b/);
-    const named = !dated && !numbered && take(new RegExp(`\\b(?:(?:para|antes de?|hasta) ?)?(?:el |l )(?:proximo )?(${DAYS.join("|")})(?: que viene)?(?: por la (?:manana|tarde|noche))?\\b`));
+    const dated = take(new RegExp(`\\b(?:(?:para|antes|hasta) )?(?:el|del|al) (?:dia )?(\\d{1,2}) de (${MONTHS.join("|")})\\b`));
+    const numbered = !dated && take(/\b(?:(?:para|antes|hasta) )?(?:el|del|al) dia (\d{1,2})\b/);
+    const named = !dated && !numbered && take(new RegExp(`\\b(?:(?:para|antes de?|hasta) ?)?(?:el |l |al )(?:proximo )?(${DAYS.join("|")})(?: que viene)?(?: por la (?:manana|tarde|noche))?\\b`));
     if (dated) day = futureDate(today, Number(dated[1]), MONTHS.indexOf(dated[2]!));
     else if (numbered) day = futureDate(today, Number(numbered[1]), null);
     else if (named) day = nextWeekday(today, DAYS.indexOf(named[1]!));
@@ -145,6 +154,8 @@ export function organizeLocally(text: string, today: string, tone: Tone): Organi
       priority: /\b(urgente|importante|sin falta|cuanto antes)\b/.test(plain(idea)) ? 3 : 2,
       deadline: type === "task" ? when.day : null,
       deadline_explicit: !!when.day,
+      date_kind: dateKind(idea, title, when.time),
+      project: null, unclear: false,
       time: type === "task" ? when.time : null,
       estimate_min: guess.minutes, energy: guess.energy, start_difficulty: guess.difficulty,
       first_step: type === "task" ? guess.first.title : type === "intention" ? intentionStep(idea) : null,

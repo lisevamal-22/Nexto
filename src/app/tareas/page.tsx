@@ -1,20 +1,24 @@
 "use client";
-import { Soon } from "@/components/Soon";
-import { StepsEditor } from "@/components/StepsEditor";
-import { dayOf, relativeDay } from "@/domain/dates";
-import type { Task } from "@/domain/types";
-import { useApp } from "@/state/app-store";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { QuickAdd } from "@/components/QuickAdd";
+import { useNow } from "@/components/useNow";
+import { AllView, DoneView, InboxView, ProjectsView, TodayView, UpcomingView } from "./views";
 
-export default function Tasks() {
-  const { snapshot, restore } = useApp();
-  const today = dayOf(new Date());
-  const list = (status: Task["status"]) => Object.values(snapshot.tasks).filter((task) => task.status === status).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const open = list("open"), archived = list("archived");
+const VIEWS = [["hoy", "Hoy", TodayView], ["proximas", "Próximas", UpcomingView], ["bandeja", "Bandeja", InboxView], ["proyectos", "Proyectos", ProjectsView], ["todas", "Todas", AllView], ["terminadas", "Terminadas", DoneView]] as const;
+
+function Tasks() {
+  const asked = useSearchParams().get("vista");
+  const [key, , View] = VIEWS.find(([name]) => name === asked) ?? VIEWS[0];
+  const now = useNow();
   return (
-    <Soon title="Tareas">
-      <p>Aquí podrás crear y editar tareas y proyectos a mano. De momento puedes ver lo guardado y trabajar sus pasos.</p>
-      <section><h2>Guardadas</h2>{open.length ? <ul className="rows">{open.map((task) => { const steps = task.microactions.filter((micro) => micro.doneAt).length; return <li key={task.id} className="with-steps"><div><span>{task.title}{task.example && <small className="tag">Ejemplo</small>}</span><small>{[task.category, task.deadline && task.deadline >= today && relativeDay(task.deadline, today), task.time, steps > 0 && `${steps} ${steps === 1 ? "paso hecho" : "pasos hechos"}`].filter(Boolean).join(", ")}</small></div>{!task.time && <StepsEditor taskId={task.id} summary="Pasos" />}</li>; })}</ul> : <p className="muted">Nada pendiente.</p>}</section>
-      {archived.length > 0 && <section><h2>Descartadas</h2><ul className="rows">{archived.map((task) => <li key={task.id}><span>{task.title}</span><button type="button" className="button" onClick={() => restore(task.id)}>Recuperar</button></li>)}</ul></section>}
-    </Soon>
+    <div className="page tasks">
+      <h1>Tareas</h1>
+      <nav className="views" aria-label="Vistas de tareas">{VIEWS.map(([name, label]) => <Link key={name} href={name === "hoy" ? "/tareas" : `/tareas?vista=${name}`} aria-current={name === key ? "page" : undefined}>{label}</Link>)}</nav>
+      {key !== "proyectos" && key !== "terminadas" && <QuickAdd key={key} label={key === "bandeja" ? "Apuntar algo sin ordenar" : "Tarea nueva"} inbox={key === "bandeja"} />}
+      <View now={now} />
+    </div>
   );
 }
+export default function Page() { return <Suspense><Tasks /></Suspense>; }

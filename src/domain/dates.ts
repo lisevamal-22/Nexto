@@ -36,6 +36,26 @@ export function relativeDay(day: string, today: string): string {
   const diff = daysBetween(today, day);
   if (diff === 0) return "hoy";
   if (diff === 1) return "mañana";
+  if (diff === -1) return "ayer";
   if (diff > 1 && diff < 7) return `el ${new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "long" }).format(new Date(`${day}T00:00:00Z`))}`;
   return `el ${new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${day}T00:00:00Z`))}`;
+}
+/** HH:mm in the user's time zone. */
+export function timeOf(instant: Date, timeZone = TIME_ZONE): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(instant);
+}
+export const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+export const toTime = (minutes: number) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+export const isDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+export const isTime = (value: unknown): value is string => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+export const mondayOf = (day: string) => addDays(day, -((weekday(day) + 6) % 7));
+export function addMonths(day: string, amount: number, monthDay = Number(day.slice(8))): string {
+  const month = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + amount;
+  const last = new Date(Date.UTC(Math.floor(month / 12), (month % 12) + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(Math.floor(month / 12), month % 12, Math.min(monthDay, last))).toISOString().slice(0, 10);
+}
+export const shortDay = (day: string) => new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${day}T00:00:00Z`));
+export function duration(minutes: number): string {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return [hours && `${hours} h`, (rest || !hours) && `${rest} min`].filter(Boolean).join(" ");
 }

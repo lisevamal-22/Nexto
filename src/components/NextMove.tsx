@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { rankTasks } from "@/domain/next-move";
 import { SCORING } from "@/domain/scoring-config";
+import { allStepsDone, isOpen } from "@/domain/progress";
 import { currentStep, effortOf } from "@/domain/steps";
 import type { Energy } from "@/domain/types";
 import { preferencesOf, situationOf, useApp } from "@/state/app-store";
@@ -24,19 +25,20 @@ export function EnergyPicker() {
   );
 }
 
-export function useRanking() {
+export function useRanking({ projectId = null, includeLater = false }: { projectId?: string | null; includeLater?: boolean } = {}) {
   const { snapshot, skipped, situation } = useApp();
   const now = useNow();
-  return useMemo(() => rankTasks({ tasks: snapshot.tasks, events: preferencesOf(snapshot).detectPatterns ? Object.values(snapshot.events) : [], situation: situationOf({ snapshot, situation }), energy: preferencesOf(snapshot).energy, now: new Date(Math.max(now.getTime(), Date.now())), skipped }), [snapshot, skipped, situation, now]);
+  return useMemo(() => rankTasks({ tasks: snapshot.tasks, projects: snapshot.projects, blocks: snapshot.blocks, includeLater, events: preferencesOf(snapshot).detectPatterns ? Object.values(snapshot.events) : [], situation: situationOf({ snapshot, situation }), energy: preferencesOf(snapshot).energy, now: new Date(Math.max(now.getTime(), Date.now())), skipped }).filter((candidate) => !projectId || candidate.task.projectId === projectId), [snapshot, skipped, situation, now, projectId, includeLater]);
 }
 
-export function NextMove({ taskId = null }: { taskId?: string | null }) {
+export function NextMove({ taskId = null, projectId = null, quiet = false }: { taskId?: string | null; projectId?: string | null; /** Smaller, for pages where it is not the only thing. */ quiet?: boolean }) {
   const app = useApp();
   const router = useRouter();
   const [pinned, setPinned] = useState<string | null>(taskId);
   const [showMore, setShowMore] = useState(false);
-  const ranking = useRanking();
-  const best = ranking.find((candidate) => candidate.task.id === pinned) ?? ranking[0];
+  const ranking = useRanking({ projectId });
+  const wider = useRanking({ projectId, includeLater: true });
+  const best = (pinned ? wider.find((candidate) => candidate.task.id === pinned) : undefined) ?? ranking[0];
   const energy = preferencesOf(app.snapshot).energy;
   // A change of energy asks for a fresh recommendation.
   const lastEnergy = useRef(energy);
@@ -52,8 +54,9 @@ export function NextMove({ taskId = null }: { taskId?: string | null }) {
     );
   }
 
+  if (!best && projectId) return null;
   if (!best) {
-    const passed = [...app.skipped].some((id) => app.snapshot.tasks[id]?.status === "open");
+    const passed = [...app.skipped].some((id) => !!app.snapshot.tasks[id] && isOpen(app.snapshot.tasks[id]));
     return (
       <section className="move move-empty" aria-labelledby="siguiente">
         <div className="move-main"><p className="move-label" id="siguiente">Siguiente paso</p><h2>{passed ? "Eso era todo lo que tenía." : "No hay nada esperando."}</h2>
@@ -65,26 +68,27 @@ export function NextMove({ taskId = null }: { taskId?: string | null }) {
   const { task } = best;
   const step = currentStep(task);
   const done = task.microactions.filter((micro) => micro.doneAt).length;
-  const others = ranking.filter((candidate) => candidate !== best).slice(0, 3);
+  const complete = allStepsDone(task);
+  const others = wider.filter((candidate) => candidate.task.id !== task.id).slice(0, 3);
   const leave = (action: () => void) => () => { setPinned(null); setShowMore(false); action(); };
   return (
-    <section className="move" aria-labelledby="siguiente">
+    <section className={quiet ? "move move-quiet" : "move"} aria-labelledby="siguiente">
       <div className="move-main" key={`${task.id}-${step.title}`}>
         <p className="move-label" id="siguiente">Siguiente paso</p>
         <h2>{step.title}</h2>
         {step.microId && <p className="move-task">Para <strong>{task.title}</strong>{done > 0 && <span>. Ya llevas {done === 1 ? "un paso hecho" : `${done} pasos hechos`}</span>}</p>}
       </div>
       <p className="move-time"><strong>{step.minutes}</strong><span>min</span><small>{effortOf(task)}</small></p>
-      <p className="move-reason">{best.reason}</p>
+      <p className="move-reason">{complete ? "Has hecho todos sus pasos. Quizá ya esté terminada." : best.reason}</p>
       <div className="move-actions">
-        <button type="button" className="button primary large" onClick={() => { app.begin(task.id); router.push(`/empezar/${task.id}`); }}>Empezar</button>
+        {complete ? <button type="button" className="button primary large" onClick={leave(() => app.finish(task.id))}>Darla por terminada</button> : <button type="button" className="button primary large" onClick={() => { app.begin(task.id); router.push(`/empezar/${task.id}`); }}>Empezar</button>}
         <button type="button" className="button" disabled={app.thinking} onClick={() => { setPinned(task.id); void app.makeSmaller(task.id); }}>{app.thinking ? "Pensando…" : "Hazlo más pequeño"}</button>
         <button type="button" className="button" onClick={leave(() => app.skip(task.id))}>Otra sugerencia</button>
         <MoreMenu items={[
           ...(others.length ? [["Ver más opciones", () => setShowMore(true)] as const] : []),
           ...(energy !== "low" ? [["Tengo poca energía", () => app.setEnergy("low")] as const] : []),
           ["Ahora no, en unas horas", leave(() => app.postpone(task.id, "later"))], ["Ahora no, mañana", leave(() => app.postpone(task.id, "tomorrow"))],
-          ["Ahora no, la semana que viene", leave(() => app.postpone(task.id, "week"))], ["Descartar", leave(() => app.archive(task.id))],
+          ["Ahora no, la semana que viene", leave(() => app.postpone(task.id, "week"))], ["Abrir la tarea", () => router.push(`/tareas/${task.id}`)], ["Descartar", leave(() => app.archive(task.id))],
         ]} />
       </div>
       {showMore && others.length > 0 && <div className="move-others"><p>También podrías:</p><ul>{others.map((candidate) => { const other = currentStep(candidate.task); return (

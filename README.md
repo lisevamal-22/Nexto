@@ -2,7 +2,7 @@
 
 App de organización personal que propone un solo paso cada vez.
 
-Puedes contarle tu día en una conversación, dividir tareas en pasos, entrar en modo rescate cuando todo es demasiado y ver qué recuerda de ti.
+Puedes contarle tu día en una conversación, dividir tareas en pasos, entrar en modo rescate cuando todo es demasiado y ver qué recuerda de ti. También organiza tareas y proyectos, reserva ratos en un calendario por día, semana o mes, y guarda copias de seguridad en un archivo.
 
 Hace falta Node 22 o posterior.
 

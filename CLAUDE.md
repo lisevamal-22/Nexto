@@ -55,6 +55,8 @@ Possible dependencies between items are detected as suggestions and are not acti
 | Suggest time estimates | Make a dependency mandatory |
 | Flag possible duplicates | Merge duplicates |
 | Record progress the user confirmed | Restructure a project |
+| Plan a task for a day or time the user named | Move an appointment |
+| Tag, prioritize or start a task when asked | Create, pause, finish or archive a project; put a task in one; set a repetition |
 
 Every automatic change is written to an activity log with what changed, why and how to undo it. If it is unclear which column applies, ask first.
 
@@ -79,7 +81,15 @@ Actions: Empezar, Hazlo más pequeño, Otra sugerencia, Ver más opciones (up to
 
 ## A5. Tasks
 
-Fields: title, description, category, project, priority, deadline, estimated duration, actual duration, energy requirement (low, medium, high), difficulty of starting, status, subtasks and microactions.
+Fields: title, description, notes, tags, category, project, priority (none unless someone chose it), deadline, estimated duration, actual duration, energy requirement (low, medium, high), difficulty of starting, status, dependencies, repetition and microactions.
+
+Status: Bandeja, Pendiente, En marcha, Terminada, Archivada. "Bandeja" holds what is not organized yet; organizing it is optional.
+
+**Three kinds of date, never mixed.** A *deadline* is when it must be done. A *plan* is when the user means to do it, and moving it never touches the deadline. An *appointment* happens at a fixed time and is attended, not started. Plans and appointments are scheduled blocks; the deadline belongs to the task.
+
+**Progress** is computed by code and never goes down because a step was made smaller. No percentage is shown when it would be invented (fewer than two steps, or effort levels). A project weighs its tasks by estimated time. Finishing all the steps offers to close the task and never closes it alone.
+
+**Projects** are Propuesto, Activo, En pausa, Terminado or Archivado. The tasks of a paused or closed project rest with it, unchanged, and are not recommended. Closing a project with open tasks asks what to do with them.
 
 A task can have three effort levels. Example, "Estudiar inglés": **Mínimo** open the app, **Intermedio** learn five words, **Completo** a full lesson. Any level reached counts as an achievement for that day. A task with progress shows what was done, never what is missing. The user decides whether a lower level closes the task or leaves it open.
 
@@ -91,6 +101,8 @@ A task can have three effort levels. Example, "Estudiar inglés": **Mínimo** op
 | Every X days | Actual completion date + X days | Stays available today; nothing accumulates |
 | X times per week | Any day until the weekly count is met | Count resets on Monday, with no debt |
 | Approximate frequency | A window, e.g. every 5 to 8 days after completion | Shown as "buen momento", never as late |
+
+Repeating tasks already use the first two rows. Only one real occurrence exists at a time; the following ones are drawn as "Previsto" and never accumulate.
 
 Example: washing hair every 2 days, planned for Monday and done on Tuesday, is next due on Thursday. Recurrence works on calendar dates in the user's time zone. Default zone: Europe/Madrid.
 
@@ -164,7 +176,7 @@ The modules form one system: completing something updates the task, the event lo
 - TypeScript, React and Next.js, with server routes for AI. If the project already uses another stack, keep it and tell me.
 - Domain logic (scoring, recurrence, rewards, analytics) in pure functions, separate from the interface and covered by tests.
 - Storage behind a single data-access layer, so it can change without touching screens. First version: persistent in the browser (IndexedDB). Later: PostgreSQL with user accounts.
-- Core entities: User, Preferences, Project, Task, Microaction, Habit, HabitLog, Routine, RoutineStep, EnergyLog, ConversationMessage, ActivityEvent, Memory, Reward, PetState.
+- Core entities: User, Preferences, Project, Task, Microaction, Habit, HabitLog, Routine, RoutineStep, EnergyLog, ScheduledBlock, ConversationMessage, ActivityEvent, Memory, Reward, PetState.
 - AI provider behind an interface, with the model name in an environment variable. Check the provider's current documentation before integrating it.
 - Without a key, the assistant uses a simple local parser and the interface says "Asistente en modo demo". Never pass this off as AI.
 - Private content is not written to server logs or analytics services.

@@ -1,0 +1,148 @@
+import { addDays, addMonths, dayOf, daysBetween, mondayOf, timeOf, toMinutes, toTime, weekday } from "./dates";
+import { isOpen } from "./progress";
+import type { Repeat, ScheduledBlock, Snapshot, Task } from "./types";
+
+// --- Repetition ------------------------------------------------------------
+
+/** First occurrence strictly after `from`. */
+export function nextOccurrence(repeat: Repeat, from: string): string {
+  if (repeat.kind === "every") return addDays(from, Math.max(1, repeat.every));
+  if (repeat.kind === "monthly") {
+    const here = addMonths(from, 0, repeat.monthDay);
+    return here > from ? here : addMonths(from, 1, repeat.monthDay);
+  }
+  for (let ahead = 1; ahead <= 7; ahead++) if (repeat.days.includes(weekday(addDays(from, ahead)))) return addDays(from, ahead);
+  return addDays(from, 7);
+}
+/** Where a missed occurrence stands today. Nothing accumulates: there is always just one. */
+export function currentDay(repeat: Repeat | null, day: string, today: string): string {
+  if (!repeat || day >= today) return day;
+  return repeat.kind === "every" ? today : nextOccurrence(repeat, addDays(today, -1));
+}
+/** The day of the occurrence that follows one finished on `doneOn`. */
+export function followingDay(repeat: Repeat, planned: string | null, doneOn: string): string {
+  return repeat.kind === "every" || !planned || planned < doneOn ? nextOccurrence(repeat, doneOn) : nextOccurrence(repeat, planned);
+}
+const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+export function repeatText(repeat: Repeat): string {
+  if (repeat.kind === "every") return repeat.every === 1 ? "Cada día" : `Cada ${repeat.every} días desde que la terminas`;
+  if (repeat.kind === "monthly") return `El día ${repeat.monthDay} de cada mes`;
+  const days = [...repeat.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((day) => WEEKDAYS[day]!);
+  return days.length === 7 ? "Cada día" : `Cada ${new Intl.ListFormat("es-ES").format(days)}`;
+}
+
+// --- What is on each day -----------------------------------------------------
+
+export interface Entry {
+  key: string;
+  kind: "appointment" | "plan" | "deadline" | "forecast";
+  task: Task;
+  block: ScheduledBlock | null;
+  day: string;
+  start: string | null;
+  minutes: number;
+}
+export const blocksOf = (snapshot: Pick<Snapshot, "blocks">, taskId: string) => Object.values(snapshot.blocks).filter((block) => block.taskId === taskId).sort(byWhen);
+const byWhen = (a: { day: string; start: string | null }, b: { day: string; start: string | null }) => a.day.localeCompare(b.day) || (a.start ?? "").localeCompare(b.start ?? "");
+
+/** The next time a task is planned, or null. */
+export function upcomingBlock(snapshot: Pick<Snapshot, "blocks">, task: Task, today: string): ScheduledBlock | null {
+  const block = blocksOf(snapshot, task.id).find((item) => currentDay(task.repeat, item.day, today) >= today);
+  return block ? { ...block, day: currentDay(task.repeat, block.day, today) } : null;
+}
+
+/** Everything between two days, both included. Forecasts are worked out here and never stored. */
+export function entriesBetween(snapshot: Pick<Snapshot, "tasks" | "blocks">, from: string, to: string, today: string): Entry[] {
+  const entries: Entry[] = [];
+  const inside = (day: string) => day >= from && day <= to;
+  for (const block of Object.values(snapshot.blocks)) {
+    const task = snapshot.tasks[block.taskId];
+    if (!task || task.status === "archived") continue;
+    const open = isOpen(task);
+    const day = open ? currentDay(task.repeat, block.day, today) : block.day;
+    const base = { task, block, start: block.start, minutes: block.minutes };
+    if (inside(day)) entries.push({ ...base, key: block.id, kind: task.appointment ? "appointment" : "plan", day });
+    if (!open || !task.repeat) continue;
+    const slot = block.usual ?? block;
+    const anchor = block.usual && block.usual.day > day ? block.usual.day : day;
+    for (let next = nextOccurrence(task.repeat, anchor), count = 0; next <= to && count < 400; next = nextOccurrence(task.repeat, next), count++) {
+      if (inside(next)) entries.push({ ...base, key: `${block.id}@${next}`, kind: "forecast", day: next, start: slot.start, minutes: slot.minutes });
+    }
+  }
+  for (const task of Object.values(snapshot.tasks)) {
+    if (task.deadline && task.deadlineConfirmed && isOpen(task) && inside(task.deadline)) entries.push({ key: `${task.id}!`, kind: "deadline", task, block: null, day: task.deadline, start: null, minutes: 0 });
+  }
+  return entries.sort((a, b) => byWhen(a, b) || a.task.createdAt.localeCompare(b.task.createdAt) || a.key.localeCompare(b.key));
+}
+
+/** Days with some real progress, for the month view. */
+export function progressDays(snapshot: Pick<Snapshot, "events">): Set<string> {
+  return new Set(Object.values(snapshot.events).filter((event) => event.type === "micro_done" || event.type === "partial" || event.type === "task_done").map((event) => dayOf(new Date(event.createdAt))));
+}
+export const weekDays = (day: string) => Array.from({ length: 7 }, (_, index) => addDays(mondayOf(day), index));
+/** Whole weeks, from Monday, that cover the month. */
+export function monthDays(day: string): string[] {
+  const first = `${day.slice(0, 7)}-01`;
+  const start = mondayOf(first), end = addDays(mondayOf(addDays(addMonths(first, 1), -1)), 6);
+  return Array.from({ length: daysBetween(start, end) + 1 }, (_, index) => addDays(start, index));
+}
+
+// --- Time ----------------------------------------------------------------------
+
+export interface Gap { start: string; minutes: number }
+const timed = (entries: Entry[]) => entries.filter((entry) => entry.start !== null && entry.kind !== "deadline" && isOpen(entry.task)).map((entry) => { const start = toMinutes(entry.start!); return { start, end: start + entry.minutes }; }).sort((a, b) => a.start - b.start);
+/** Free stretches of 15 minutes or more between two hours. */
+export function freeGaps(entries: Entry[], from: string, to: string): Gap[] {
+  const gaps: Gap[] = [];
+  let at = toMinutes(from);
+  const end = toMinutes(to);
+  for (const busy of [...timed(entries), { start: end, end }]) {
+    const until = Math.min(busy.start, end);
+    if (until - at >= 15) gaps.push({ start: toTime(at), minutes: until - at });
+    at = Math.max(at, busy.end);
+  }
+  return gaps;
+}
+export type Load = "free" | "light" | "balanced" | "full" | "over";
+export const LOAD_TEXT: Record<Load, string> = { free: "libre", light: "ligero", balanced: "equilibrado", full: "lleno", over: "lleno" };
+export const plannedMinutes = (entries: Entry[]) => entries.filter((entry) => entry.kind !== "deadline" && isOpen(entry.task)).reduce((sum, entry) => sum + entry.minutes, 0);
+export function loadOf(entries: Entry[], from: string, to: string): Load {
+  const minutes = plannedMinutes(entries), share = minutes / Math.max(60, toMinutes(to) - toMinutes(from));
+  return minutes === 0 ? "free" : share < 0.35 ? "light" : share < 0.75 ? "balanced" : share <= 1 ? "full" : "over";
+}
+/** Timed entries in order, with the ones that overlap together so they can go side by side. */
+export function overlapping(entries: Entry[]): Entry[][] {
+  const groups: Entry[][] = [];
+  let end = -1;
+  for (const entry of entries.filter((item) => item.start !== null && item.kind !== "deadline")) {
+    const start = toMinutes(entry.start!);
+    if (start < end) groups.at(-1)!.push(entry); else groups.push([entry]);
+    end = Math.max(end, start + entry.minutes);
+  }
+  return groups;
+}
+
+/** What Next Move needs to know about the plan of each task today. */
+export type Plan = "now" | "today" | "later" | null;
+export function planOf(task: Task, blocks: ScheduledBlock[], now: Date): Plan {
+  if (!blocks.length) return null;
+  const today = dayOf(now), minute = toMinutes(timeOf(now));
+  let later = false, past = false, todays = false;
+  for (const block of blocks) {
+    const day = currentDay(task.repeat, block.day, today);
+    if (day > today) later = true;
+    else if (day < today) past = true;
+    else { todays = true; if (block.start && minute >= toMinutes(block.start) - 15 && minute < toMinutes(block.start) + block.minutes) return "now"; }
+  }
+  return todays ? "today" : later && !past ? "later" : null;
+}
+/** The next appointment today, if any. */
+export function nextAppointment(snapshot: Pick<Snapshot, "tasks" | "blocks">, now: Date): { title: string; start: string; inMinutes: number } | null {
+  const today = dayOf(now), minute = toMinutes(timeOf(now));
+  const next = entriesBetween(snapshot, today, today, today).find((entry) => entry.kind === "appointment" && isOpen(entry.task) && entry.start && toMinutes(entry.start) >= minute);
+  return next ? { title: next.task.title, start: next.start!, inMinutes: toMinutes(next.start!) - minute } : null;
+}
+/** A single appointment whose moment has gone by. It is not pending work. */
+export function isPastAppointment(task: Task, blocks: ScheduledBlock[], today: string): boolean {
+  return task.appointment && !task.repeat && blocks.length > 0 && blocks.every((block) => block.day < today);
+}

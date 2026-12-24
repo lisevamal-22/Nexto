@@ -20,7 +20,7 @@ const say = (text: string, snapshot = world(), focus: string | null = null) => {
   const understood = understandLocally({ text, today: "2026-12-24", focus, tasks: Object.values(snapshot.tasks).map(({ id, title }) => ({ ref: id, title })) });
   return { understood, turn: converse(understood, context(snapshot)) };
 };
-const model = (over: Partial<Understood>): Understood => ({ urgent_help: false, emotion: "none", reply: "Vale.", new_items: [], task_actions: [], wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, ...over });
+const model = (over: Partial<Understood>): Understood => ({ urgent_help: false, emotion: "none", reply: "Vale.", new_items: [], task_actions: [], project_actions: [], asks_day: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, ...over });
 const LONG = "Mañana tengo que mandar la propuesta a Laura, terminar la presentación, estudiar inglés y ordenar mi cuarto. Estoy agobiada y no sé por dónde empezar";
 
 describe("escenarios en modo demo", () => {
@@ -29,7 +29,7 @@ describe("escenarios en modo demo", () => {
     expect(turn.block?.type).toBe("review");
     const items = turn.block?.type === "review" ? turn.block.items : [];
     expect(items.map((item) => item.title)).toEqual(["Mandar la propuesta a Laura", "Terminar la presentación", "Estudiar inglés", "Ordenar mi cuarto"]);
-    expect(items.every((item) => item.type === "task" && item.priority === 2 && item.dependsOn === null)).toBe(true);
+    expect(items.every((item) => item.type === "task" && item.priority === null && item.dependsOn === null)).toBe(true);
     expect(items.map((item) => item.dateGuessed)).toEqual([false, true, true, true]);
     expect(turn.actions).toEqual([]);
     expect(understood.emotion).toBe("overwhelmed");
@@ -46,8 +46,7 @@ describe("escenarios en modo demo", () => {
     expect(say("He hecho la mitad del informe", snapshot).turn.actions).toEqual([{ type: "progress", taskId: "inf" }]);
     expect(say("Solo he hecho una parte", snapshot, "b").turn.actions).toEqual([{ type: "progress", taskId: "b" }]);
     const result = performAll([{ type: "progress", taskId: "inf" }], snapshot, tools);
-    expect(result.changes.tasks!.inf).toMatchObject({ status: "open" });
-    expect(result.changes.tasks!.inf!.microactions.filter((micro) => micro.doneAt)).toHaveLength(1);
+    expect(result.changes.tasks!.inf).toMatchObject({ status: "doing", microactions: [{ half: true, doneAt: null }] });
     expect(Object.values(result.changes.events!)[0]!.type).toBe("partial");
   });
   it("7. una tarea que ya existe no se duplica", () => {
@@ -71,8 +70,8 @@ describe("escenarios en modo demo", () => {
     expect(items.map((item) => item.title)).toEqual(["Revisar los precios", "Mandar la propuesta"]);
     expect(items[1]).toMatchObject({ dependsOn: items[0]!.id, dependencyConfirmed: false });
     const stored = (confirmed: boolean) => performAll([{ type: "create", reviewed: true, drafts: [items[0]!, { ...items[1]!, dependencyConfirmed: confirmed }] }], world(), tools).changes.tasks![items[1]!.id]!.dependsOn;
-    expect(stored(false)).toBeNull();
-    expect(stored(true)).toEqual({ taskId: items[0]!.id, confirmed: true });
+    expect(stored(false)).toEqual([]);
+    expect(stored(true)).toEqual([{ taskId: items[0]!.id, confirmed: true }]);
   });
   it("11. con dos parecidas, pregunta cuál", () => {
     const { turn } = say("Ya he terminado la presentación", world(task("a", "Presentación de ventas"), task("b", "Presentación de marketing")));
@@ -106,7 +105,7 @@ describe("proveedor de IA simulado", () => {
   const snapshot = world(task("p", "Preparar la presentación", { deadline: "2026-12-26", deadlineConfirmed: true }), task("q", "Comprar pan"));
   const refs = new Map([["t1", "p"], ["t2", "q"]]);
   const run = (over: Partial<Understood>) => converse(normalizeUnderstood(model(over), new Set(refs.keys())), context(snapshot, { source: "ai", refs }));
-  const act = (intent: Understood["task_actions"][number]["intent"], list: string[], date: string | null = null) => ({ intent, refs: list, said: "x", date });
+  const act = (intent: Understood["task_actions"][number]["intent"], list: string[], date: string | null = null) => ({ intent, refs: list, said: "x", date, time: null, project: null, repeat: null, value: null });
 
   it("8. la fecha espera aunque el modelo diga que ya está confirmada", () => {
     const turn = run({ reply: "Ya lo has confirmado, lo cambio.", task_actions: [act("change_date", ["t1"], "2027-01-10")] });
@@ -133,7 +132,7 @@ describe("proveedor de IA simulado", () => {
   it("solo recibe las tareas relacionadas", () => {
     const many = world(...Array.from({ length: 30 }, (_, i) => task(`n${i}`, `Asunto numero${i}`)), task("p", "Preparar la presentación"));
     expect(relatedTasks("Aún no he acabado la presentación", many, null, NOW).map((item) => item.id)).toEqual(["p"]);
-    const today = world(task("c", "Fisioterapeuta", { deadline: "2026-12-24", deadlineConfirmed: true, time: "17:30" }));
+    const today = { ...world(task("c", "Fisioterapeuta", { appointment: true })), blocks: { k: { ...base(tools), id: "k", taskId: "c", day: "2026-12-24", start: "17:30", minutes: 60 } } };
     expect(relatedTasks("Tengo que comprar pan", today, null, NOW)).toEqual([]);
     expect(relatedTasks("¿Qué tengo hoy?", today, null, NOW)).toHaveLength(1);
   });
@@ -143,7 +142,7 @@ describe("acciones", () => {
   it("varias a la vez se deshacen juntas", () => {
     const start = world(task("a", "Una"), task("b", "Dos"));
     const result = performAll([{ type: "archive", taskId: "a" }, { type: "progress", taskId: "b" }, { type: "progress", taskId: "b" }], start, tools);
-    expect(result.changes.tasks!.b!.microactions.filter((micro) => micro.doneAt)).toHaveLength(2);
+    expect(result.changes.tasks!.b!.microactions[0]!.half).toBe(true);
     const applied = applyChanges(start, result.changes, { id: "c", at: "", actor: "assistant", summary: result.summary, why: "" });
     expect(applied.snapshot.tasks.a!.status).toBe("archived");
     expect(undoChange(applied.snapshot, applied.entry)!.snapshot).toEqual(start);
@@ -175,7 +174,7 @@ describe("siguiente paso con contexto", () => {
     expect(best.reason).toMatch(/rato corto/);
   });
   it("12. el rescate revisa siete como mucho, lo urgente primero y sin citas", () => {
-    const list = worthReviewing(world(...Array.from({ length: 9 }, (_, i) => task(`n${i}`, `T${i}`)), task("late", "Pagar", { deadline: "2026-12-20", deadlineConfirmed: true }), task("cita", "Dentista", { deadline: "2026-12-24", time: "17:00" })).tasks, NOW);
+    const list = worthReviewing(world(...Array.from({ length: 9 }, (_, i) => task(`n${i}`, `T${i}`)), task("late", "Pagar", { deadline: "2026-12-20", deadlineConfirmed: true }), task("cita", "Dentista", { appointment: true })).tasks, NOW);
     expect(list).toHaveLength(7);
     expect(list[0]!.id).toBe("late");
     expect(list.some((item) => item.id === "cita")).toBe(false);

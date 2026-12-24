@@ -34,10 +34,27 @@ Decisions taken where the specification left room.
 | Deleting the conversation also removes the copies kept in the change log, and has no undo | Deleting must really delete |
 | Browser database version 2; phase 1 messages gain empty new fields and nothing else changes | Nothing saved in phase 1 may be lost |
 
+## Phase 3
+
+| Decision | Reason |
+|---|---|
+| A day without more context ("el jueves") is taken as a deadline, with one tap to say "No es el límite, lo haré ese día" | Losing a real deadline is worse than an extra tap |
+| Priority is empty unless someone chose it. The old value 2 was the default, so it became "none" | Nobody had decided it |
+| Tasks with a time from phases 1 and 2 became appointments with a block, and lost their deadline | They were already treated as appointments |
+| "Ya no hace falta" archives. Only an archived item can be deleted for good, after a warning and without undo | Nothing disappears by accident, and deleting really deletes: its name also leaves the change log |
+| A finished piece of a step covers half of what was left of that step | Asking for something smaller must never reduce progress |
+| When moving a repeating task the calendar asks "Solo esta vez" or "Esta y las siguientes". The assistant always moves only this one | The narrower change is the safer guess |
+| Every action done by dragging elsewhere is done with buttons and fields here; there is no dragging | Works the same with keyboard, touch and screen readers |
+| Free time is counted from 09:00 to 21:00 until the user changes it, and the calendar says so | It is an assumption and must be visible |
+| How full a day is appears in words (Libre, Ligero...) and never as a score | It informs, it does not judge |
+| Past dates are reviewed one at a time and only when asked, with no count | A2 forbids overdue lists and counts |
+| The backup is a plain file, not encrypted, and restoring replaces everything at once or nothing | Simple and readable; the screen warns about it |
+| Browser database version 3 adds `blocks` and also updates saved messages and the change log | Undo and old conversations must keep working after the update |
+
 ## Before putting it online
 
 `/api/assistant` has no login or usage limit yet. With an API key configured, anyone who can open the site can spend it. Keep it local or behind a password until accounts arrive in phase 4.
 
 ## Measuring the real AI
 
-`src/ai/eval/messages.ts` holds 31 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.
+`src/ai/eval/messages.ts` holds 46 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

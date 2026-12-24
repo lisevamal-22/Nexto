@@ -1,14 +1,14 @@
-import { addDays, weekday } from "@/domain/dates";
+import { addDays, nextWeekday, weekday } from "@/domain/dates";
 import { nextMonday } from "@/domain/actions";
 import { capitalize, lowerFirst, mentioned, plain } from "@/domain/text";
-import type { TaskIntent } from "@/domain/types";
+import type { Repeat, TaskIntent } from "@/domain/types";
 import type { OrganizedItem, Understood } from "./contract";
 import { isInfinitive, organizeLocally, readWhen, splitIdeas } from "./local-parser";
 
 /** Rule-based understanding for demo mode. Handles simple wording and admits when it does not understand. */
 
 export interface KnownTask { ref: string; title: string }
-interface Input { text: string; today: string; tasks: KnownTask[]; /** The task the conversation was about. */ focus: string | null }
+interface Input { text: string; today: string; tasks: KnownTask[]; projects?: { ref: string; name: string }[]; /** The task the conversation was about. */ focus: string | null }
 
 const FEELING = /\b((estoy|ando|voy|me siento|me encuentro) (muy |super |tan |un poco |bastante |fatal|mal|totalmente )*(agobiad|desbordad|saturad|estresad|agotad|cansad|bloquead|abrumad|perdid|triste|nervios|frustrad|desanimad|fatal|mal)\w*|no (puedo mas|puedo con (todo|nada|tanto)|llego a todo|doy abasto|se por donde empezar)|todo me (supera|puede)|me supera todo|(que|menudo) agobio|es demasiado)\b/;
 const READY = /^(vamos|venga|dale|al lio|empecemos|estoy list[oa]|a por ello)\b|\b(con|tengo) (muchas )?ganas\b/;
@@ -23,7 +23,14 @@ const MOVE = /\b(mejor|pasa(r|lo|la)?|muev[eo]\w*|mover\w*|cambi[ae]\w*|cambiar\
 const DROP = /\b(ya no (hace falta|necesito|quiero|tengo que|voy a)|olvidate de|olvida|quita|borra|elimina|cancela|descarta)\b/;
 const SPLIT = /\b(divid[eo]\w*|dividir|divideme|desglosa\w*|descompon\w*|trocea\w*|en pasos|paso a paso)\b/;
 const NEXT = /\b(por donde (empiezo|empezar|sigo)|que (hago|toca|me recomiendas|me propones|deberia hacer)|siguiente paso|que hago (ahora|primero)|ayudame a (priorizar|elegir|decidir)|que es lo mas importante)\b/;
-const TODAY = /\bque (tengo|hay|toca) (para )?hoy\b/;
+const WHAT_DAY = /^(?:y )?que (?:tengo|hay|toca|me espera|planes tengo)\b(?: para)? ?(.*)$/;
+const PLAN = /^(?:pon(?:me|er|lo|la)?|mete(?:me|r|lo|la)?|planifica\w*|programa\w*|agenda\w*|apuntame|reservame|coloca\w*)\b/;
+const OFF_CALENDAR = /\b(quita|saca|borra|elimina)\w* .*\b(del|de el) calendario\b/;
+const START = /^(?:empiezo|me pongo|voy a empezar|estoy) (?:ya )?con\b/;
+const ASSIGN = /^(?:mete|pon|pasa|mueve|anade|incluye|lleva)\w* (.+?) (?:en|a|al|dentro de) (?:el |la )?(?:proyecto )?(?:de |del )?(.+)$/;
+const NEW_PROJECT = /^(?:crea(?:me)?|abre|monta|haz(?:me)?|nuevo|quiero crear) (?:un |el )?(?:nuevo )?proyecto\s*(?:nuevo )?(?:para |de |llamado |que se llame |:)?\s*(.+)$/;
+const PROJECT_VERBS: [RegExp, "pause" | "resume" | "finish" | "archive"][] = [[/^(pausa|para|congela|aparca)\w*\b/, "pause"], [/^(reactiva|retoma|reanuda|activa)\w*\b/, "resume"], [/^(termina|cierra|acaba|finaliza|da por terminado)\w*\b/, "finish"], [/^(archiva)\w*\b/, "archive"]];
+const VAGUE = /^(?:(?:tengo|esta|falta|queda) )?(?:lo de|lo del|el tema de|el tema del|eso de|eso del)\b/;
 const MEMORY = /\bque (recuerdas|sabes|has aprendido) de mi\b/;
 const DIRECT = /\b(mas (direct|breve|clar|concis)\w*|ve al grano|al grano|menos rollo|sin rodeos)\b/;
 const WARM = /\bmas (cercan|carinos|amable|suave|calid)\w*\b/;
@@ -32,14 +39,18 @@ const NOTE_DOWN = /^(?:(?:puedes|podrias) )?(?:apunta(?:r|me)?|anota(?:r|me)?|an
 const MAYBE = /^(igual|quiza|quizas|a lo mejor|tal vez|puede que|y si)\b/;
 const BEFORE = /^(antes de|para) ([a-z]+(?:ar|er|ir)\w* .+?),? (?:primero |antes )?(?:tengo que|necesito|hay que|debo) (.+)$/;
 
-export function understandLocally({ text, today, tasks, focus }: Input): Understood {
-  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { reminder: false, question: null } };
-  const act = (intent: TaskIntent, phrase: string, date: string | null = null) => {
+export function understandLocally({ text, today, tasks, projects = [], focus }: Input): Understood {
+  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], project_actions: [], asks_day: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { reminder: false, question: null } };
+  const act = (intent: TaskIntent, phrase: string, date: string | null = null, more: Partial<Understood["task_actions"][number]> = {}) => {
     const found = mentioned(phrase, tasks).map((task) => task.ref);
     // "Ya está" or "me he atascado", with nothing else, talks about the current task.
     const refs = found.length ? found : focus && !hasSubject(phrase) ? [focus] : [];
-    result.task_actions.push({ intent, refs, said: subject(phrase), date });
+    result.task_actions.push({ intent, refs, said: subject(phrase), date, time: null, project: null, repeat: null, value: null, ...more });
     return true;
+  };
+  const namedProject = (phrase: string) => {
+    const found = mentioned(phrase.replace(/\bproyecto\b/gi, ""), projects.map((project) => ({ ...project, title: project.name })));
+    return found.length === 1 ? found[0]!.ref : null;
   };
   const known = (phrase: string) => mentioned(phrase, tasks).length > 0 || (!!focus && !hasSubject(phrase));
   const addItems = (idea: string) => { for (const item of organizeLocally(idea, today, "adaptive").items) result.new_items.push(item); };
@@ -49,10 +60,40 @@ export function understandLocally({ text, today, tasks, focus }: Input): Underst
     const flat = plain(sentence);
     if (!flat) continue;
     if (NEXT.test(flat) && !/no se por donde/.test(flat)) { result.wants_next = true; if (READY.test(flat) && result.emotion === "none") result.emotion = "ready"; continue; }
-    if (TODAY.test(flat)) { result.local!.question = "today"; continue; }
+    const asked = flat.match(WHAT_DAY);
+    if (asked) {
+      const rest = asked[1]!.trim(), named = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"].indexOf(rest.replace(/^(el|este) /, ""));
+      const day = !rest || /^hoy/.test(rest) ? today : named >= 0 ? nextWeekday(addDays(today, -1), named) : readWhen(rest, today).day;
+      if (day) { result.asks_day = day; continue; }
+    }
     if (MEMORY.test(flat)) { result.local!.question = "memory"; continue; }
     if (DIRECT.test(flat) && flat.length < 60) { result.tone_request = "direct"; continue; }
     if (WARM.test(flat) && flat.length < 60) { result.tone_request = "supportive"; continue; }
+    const fresh = flat.match(NEW_PROJECT);
+    if (fresh) { result.project_actions.push({ intent: "create", ref: null, name: capitalize(sentence.slice(sentence.length - fresh[1]!.length)) }); continue; }
+    const verb = PROJECT_VERBS.find(([re]) => re.test(flat));
+    if (verb) {
+      const rest = sentence.slice(flat.match(verb[0])![0].length), ref = namedProject(rest);
+      if (ref && (verb[1] === "pause" || verb[1] === "resume" || !mentioned(rest, tasks).length) || /\bproyecto\b/.test(flat)) { result.project_actions.push({ intent: verb[1], ref, name: capitalize(rest.replace(/^\s*(?:el |la )?(?:proyecto )?(?:de |del )?/i, "")) }); continue; }
+    }
+    const rule = readRepeat(flat);
+    if (rule && known(sentence.slice(0, rule.at))) { act("repeat", sentence.slice(0, rule.at).replace(/^\s*repite\w*/i, ""), null, { repeat: rule.repeat }); continue; }
+    if (/^(ya no|deja de) repit\w*|^deja de repetir/.test(flat) && known(flat)) { act("repeat", sentence.replace(/^.*?repet?i\w*/i, "")); continue; }
+    if (OFF_CALENDAR.test(flat) && known(sentence)) { act("unplan", sentence.replace(/(del|de el) calendario/i, "").replace(/^\S+/, "")); continue; }
+    const put = flat.match(ASSIGN);
+    const target = put && namedProject(put[2]!);
+    if (put && target) {
+      const from = flat.indexOf(put[1]!), phrase = sentence.slice(from, from + put[1]!.length);
+      if (mentioned(phrase, tasks).length) act("assign", phrase, null, { project: target });
+      else { const start = result.new_items.length; addItems(`tengo que ${phrase.replace(/^\s*lo de (?=\p{L}+(?:ar|er|ir)(?:me|lo|la|se)?\b)/iu, "")}`); for (const item of result.new_items.slice(start)) Object.assign(item, { project: target, unclear: false }); }
+      continue;
+    }
+    if (PLAN.test(flat)) {
+      const phrase = sentence.slice(flat.match(PLAN)![0].length), { day, time, rest } = when(phrase, today);
+      if (day && known(rest)) { act("plan", rest, day, { time }); continue; }
+      if (day) { const start = result.new_items.length; addItems(`tengo que ${rest}`); for (const item of result.new_items.slice(start)) Object.assign(item, { deadline: day, deadline_explicit: true, time, date_kind: item.date_kind === "appointment" ? "appointment" : "plan" }); continue; }
+    }
+    if (START.test(flat) && known(sentence)) { act("start", sentence.replace(/^.*?\bcon\b/i, "")); result.emotion = "ready"; continue; }
     const time = flat.match(/\b(?:trabajo|rindo|me concentro|funciono|me cunde|prefiero trabajar) (?:mucho )?(?:mejor |mas )?(?:por|de) la (manana|tarde|noche)\b/);
     if (time) { result.best_time = ({ manana: "morning", tarde: "afternoon", noche: "evening" } as const)[time[1] as "manana"]; continue; }
     if (/\b(poca|sin|nada de) energia\b|\benergia baja\b/.test(flat)) { result.energy_request = "low"; continue; }
@@ -81,9 +122,16 @@ export function understandLocally({ text, today, tasks, focus }: Input): Underst
       const done = said.match(DONE);
       if ((done && !NOT_DONE_VERBS.test(done[1]!)) || DONE_SHORT.test(said)) { act("complete", idea); continue; }
       if (DROP.test(said) && known(idea)) { act("archive", idea); continue; }
-      if (MOVE.test(said) && !isInfinitive(said.match(/^[a-z]+/)?.[0]) && known(idea)) { act("change_date", when(idea, today).rest, day); continue; }
+      if (MOVE.test(said) && !isInfinitive(said.match(/^[a-z]+/)?.[0]) && known(idea)) { const { rest, time } = when(idea, today); act("change_date", rest, day, { time }); continue; }
       if (SPLIT.test(said) && known(idea)) { act("decompose", idea); continue; }
       if (MAYBE.test(said)) { result.hypothetical = capitalize(idea); continue; }
+
+      if (VAGUE.test(said) && !known(idea)) {
+        const { day, rest } = when(idea, today);
+        const [item] = organizeLocally(`tengo que ${rest}`, today, "adaptive").items;
+        if (item) result.new_items.push({ ...item, title: capitalize(rest.replace(/^(tengo|está|falta|queda) /i, "")), deadline: day, deadline_explicit: true, unclear: true, project: namedProject(rest) });
+        continue;
+      }
 
       const reminder = said.match(REMIND), note = said.match(NOTE_DOWN), pressing = said.match(PRESSING);
       const body = reminder ? idea.slice(reminder[0].length) : note ? idea.slice(note[0].length) : pressing ? idea.slice(pressing[0].length) : idea;
@@ -107,12 +155,28 @@ export function understandLocally({ text, today, tasks, focus }: Input): Underst
   return result;
 }
 
+const WEEK = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
+/** "cada lunes y jueves", "cada 3 días", "el día 5 de cada mes". */
+export function readRepeat(flat: string): { repeat: Repeat; at: number } | null {
+  const none = { days: [], every: 1, monthDay: 1 };
+  const month = flat.match(/\b(?:el )?(?:dia )?(\d{1,2}) de cada mes\b/);
+  if (month && Number(month[1]) >= 1 && Number(month[1]) <= 31) return { at: month.index!, repeat: { ...none, kind: "monthly", monthDay: Number(month[1]) } };
+  const every = flat.match(/\bcada (\d{1,3}) dias\b/);
+  if (every && Number(every[1]) > 0) return { at: every.index!, repeat: { ...none, kind: "every", every: Number(every[1]) } };
+  if (/\b(cada dia|todos los dias)\b/.test(flat)) return { at: flat.search(/\b(cada dia|todos los dias)\b/), repeat: { ...none, kind: "weekdays", days: [0, 1, 2, 3, 4, 5, 6] } };
+  const week = flat.match(/\b(?:cada|todos los|los) ((?:(?:domingo|lunes|martes|miercoles|jueves|viernes|sabado)s?(?:, | y )?)+)/);
+  if (week) return { at: week.index!, repeat: { ...none, kind: "weekdays", days: WEEK.flatMap((name, day) => (week[1]!.includes(name) ? [day] : [])) } };
+  return null;
+}
+
 /** Same as `readWhen`, plus vague references that only make sense when moving something. */
-function when(idea: string, today: string): { day: string | null; rest: string } {
+function when(idea: string, today: string): { day: string | null; time: string | null; rest: string } {
   const flat = plain(idea);
   const vague = flat.match(/\b(?:para |a )?(?:la semana que viene|la proxima semana|(?:este|el) (?:finde|fin de semana))\b/);
   if (!vague) return readWhen(idea, today);
-  return { day: /fin/.test(vague[0]) ? addDays(today, (6 - weekday(today) + 7) % 7 || 7) : nextMonday(today), rest: idea.slice(0, vague.index) + idea.slice(vague.index! + vague[0].length) };
+  const day = /fin/.test(vague[0]) ? addDays(today, (6 - weekday(today) + 7) % 7 || 7) : nextMonday(today);
+  const { time, rest } = readWhen(idea.slice(0, vague.index) + idea.slice(vague.index! + vague[0].length), today);
+  return { day, time, rest };
 }
 const EMPTY = new Set("ya esta lo la los las he hemos hecho hecha listo lista terminado terminada acabado acabada solo una parte la mitad un poco rato algo casi me atascado atascada bloqueado bloqueada estoy no consigo puedo con esto eso se como seguir empezar todavia aun de el todo a medias avanzado empezado adelantado aqui mejor para pasalo pasala dejalo dejamos dejar divide divideme en pasos dividelo dividela por fin tengo termine acabe cuesta".split(" "));
 /** Whether the phrase names something, beyond "ya está" or "solo una parte". */

@@ -119,6 +119,14 @@ export function insertStep(task: Task, step: { title: string; minutes: number },
   const at = task.microactions.findIndex((micro) => !micro.doneAt);
   const index = at === -1 ? task.microactions.length : at;
   const microactions: Microaction[] = [...task.microactions];
-  microactions.splice(index, 0, { id, ...step, doneAt: null });
+  const current = task.microactions[at];
+  const pieceOf = current ? current.pieceOf ?? current.id : null;
+  microactions.splice(index, 0, { id, ...step, doneAt: null, pieceOf });
   return { ...task, microactions };
 }
+/** Marks a step, and any smaller piece of it, as done. */
+export function finishStep(steps: Microaction[], stepId: string, at: string): Microaction[] {
+  return steps.map((step) => (step.id === stepId || (step.pieceOf === stepId && !step.doneAt) ? { ...step, doneAt: at, half: false } : step));
+}
+/** The user's own steps replace the one the app suggested, unless it was already used. */
+export const ownSteps = (steps: Microaction[]) => steps.filter((step) => !step.auto || step.doneAt || step.half);

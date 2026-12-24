@@ -7,6 +7,8 @@ import { Composer } from "@/components/Composer";
 import { Welcome } from "@/components/Welcome";
 import { EnergyPicker, NextMove, useRanking } from "@/components/NextMove";
 import { useNow } from "@/components/useNow";
+import { entriesBetween } from "@/domain/calendar";
+import { isOpen } from "@/domain/progress";
 import { dayOf, hourOf, longDay } from "@/domain/dates";
 import { capitalize } from "@/domain/text";
 import { hasExamples, useApp } from "@/state/app-store";
@@ -26,7 +28,7 @@ export default function Home() {
   useEffect(() => () => clearTimeout(timer.current), []);
   const mood: Mood = awake ? "celebrate" : night || resting ? "sleep" : "idle";
 
-  const appointments = Object.values(snapshot.tasks).filter((task) => task.status === "open" && task.time && task.deadline === today).sort((a, b) => a.time!.localeCompare(b.time!));
+  const appointments = entriesBetween(snapshot, today, today, today).filter((entry) => entry.start && isOpen(entry.task));
   const advances = Object.values(snapshot.events)
     .filter((event) => ["micro_done", "partial", "task_done"].includes(event.type) && dayOf(new Date(event.createdAt)) === today && event.taskId && snapshot.tasks[event.taskId])
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -46,7 +48,7 @@ export default function Home() {
       <div className="floating"><Composer variant="bar" onDone={() => router.push("/desbloquear")} /></div>
       <div className="day">
         <section aria-labelledby="hoy"><h2 id="hoy">Hoy tienes</h2>
-          {appointments.length ? <ul>{appointments.map((task) => <li key={task.id}><time>{task.time}</time><span>{task.title}</span></li>)}</ul> : <p className="muted">Ninguna cita con hora.</p>}</section>
+          {appointments.length ? <ul>{appointments.map((entry) => <li key={entry.key}><time>{entry.start}</time><span>{entry.task.title}{entry.kind === "plan" && <small>Lo planeaste tú</small>}</span></li>)}</ul> : <p className="muted">Nada con hora fija.</p>}</section>
         <section aria-labelledby="avances"><h2 id="avances">Ya has avanzado en</h2>
           {advances.length ? <ul>{advances.map((event) => <li key={event.id}><span className="mark" aria-hidden="true" /><span>{snapshot.tasks[event.taskId!]!.title}<small>{event.type === "task_done" ? "Terminada" : event.type === "partial" ? "Un rato" : "Un paso"}</small></span></li>)}</ul> : <p className="muted">Aquí aparecerá cada paso, por pequeño que sea.</p>}</section>
       </div>
