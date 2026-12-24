@@ -1,5 +1,5 @@
-import { plain } from "./text";
-import type { Category, Energy, Level, Microaction, Task } from "./types";
+import { lowerFirst, plain } from "./text";
+import type { Category, Energy, Level, Microaction, StepDraft, Task } from "./types";
 
 interface Recipe {
   match: RegExp;
@@ -78,6 +78,40 @@ export function smallerStep(task: Task): { title: string; minutes: number } | nu
   const used = new Set(task.microactions.map((micro) => plain(micro.title)));
   const next = ladderFor(task.title).find(([title, minutes]) => minutes < now.minutes && !used.has(plain(title)));
   return next ? { title: next[0], minutes: next[1] } : null;
+}
+/** A shorter go at one specific step, for steps that are not the current one. */
+export function shorterStep(step: { title: string; minutes: number }): { title: string; minutes: number } | null {
+  if (step.minutes < 2) return null;
+  const minutes = Math.max(1, Math.floor(step.minutes / 2));
+  return { title: `Solo ${minutes} min: ${lowerFirst(step.title.replace(/^Solo \d+ min: /, ""))}`, minutes };
+}
+
+/** Effort in words. A five-minute step is little effort even inside a demanding task. */
+export function effortOf(task: Task): string {
+  if (currentStep(task).minutes <= 5) return "Poco esfuerzo";
+  return { low: "Poco esfuerzo", medium: "Esfuerzo medio", high: "Mucho esfuerzo" }[task.energy];
+}
+
+const PLANS: [RegExp, [string, number][]][] = [
+  [/\b(presentacion|diapositivas)\b/, [["Abre el archivo de la presentación", 1], ["Escribe en una frase qué quieres conseguir", 5], ["Haz el guion, una línea por diapositiva", 15], ["Reúne los datos que falten", 20], ["Rellena las diapositivas, sin pulir", 40], ["Repásala de principio a fin", 15]]],
+  [/\b(informe|documento|propuesta|memoria|trabajo|redactar|escribir)\b/, [["Abre el documento", 1], ["Escribe los puntos que no pueden faltar", 10], ["Redacta el primer punto, sin pulir", 20], ["Completa el resto", 40], ["Relee y corrige", 15]]],
+  [/\b(limpiar|recoger|ordenar|habitacion|cuarto|cocina|casa)\b/, [["Recoge lo que hay por el suelo", 5], ["Lleva cada cosa a su sitio", 10], ["Despeja una superficie", 10], ["Pasa un trapo y barre", 15]]],
+  [/\b(renovar|solicitar|tramite|dni|pasaporte|tarjeta|cita)\b/, [["Mira qué te piden", 5], ["Reúne los papeles", 10], ["Pide la cita o rellena la solicitud", 10], ["Apunta el día y lo que tienes que llevar", 2]]],
+  [/\b(viaje|vacaciones)\b/, [["Decide unas fechas aproximadas", 10], ["Pon un presupuesto máximo", 5], ["Compara dos opciones de transporte", 15], ["Compara dos alojamientos", 15], ["Reserva lo primero", 15]]],
+];
+const VERSIONS: [RegExp, [string, number][]][] = [
+  [/\b(ingles|frances|aleman|italiano|idioma)\b/, [["Abre la app o el cuaderno", 1], ["Aprende cinco palabras", 5], ["Haz una lección completa", 20]]],
+  [/\b(estudiar|repasar|examen|apuntes)\b/, [["Abre los apuntes por donde lo dejaste", 1], ["Repasa una página", 10], ["Estudia un tema completo", 45]]],
+  [/\b(leer|libro)\b/, [["Abre el libro", 1], ["Lee dos páginas", 5], ["Lee un capítulo", 30]]],
+  [/\b(caminar|andar|correr|gimnasio|yoga|deporte|entrenar|pasear|piscina|nadar)\b/, [["Ponte la ropa y las zapatillas", 3], ["Muévete diez minutos", 10], ["Haz la sesión completa", 40]]],
+];
+/** Local breakdown for demo mode: effort versions when they fit, steps in order otherwise. */
+export function decomposeLocally(title: string): StepDraft[] {
+  const text = plain(title);
+  const versions = VERSIONS.find(([re]) => re.test(text))?.[1];
+  if (versions) return versions.map(([step, minutes], index) => ({ title: step, minutes, level: (["min", "mid", "full"] as const)[index]! }));
+  const plan = PLANS.find(([re]) => re.test(text))?.[1] ?? [["Escribe qué tendría que pasar para darlo por hecho", 3], ["Deja a mano lo que necesitas", 5], ["Haz la parte más fácil", 15], ["Haz el resto", 30], ["Dale un repaso", 5]] as [string, number][];
+  return plan.map(([step, minutes]) => ({ title: step, minutes, level: null }));
 }
 
 /** Puts a new step right before the current one. */

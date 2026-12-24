@@ -23,6 +23,12 @@ export const SCORING = {
   startDifficulty: { low: 12, medium: 5, high: 1 },
   /** Already started: resuming is easier than starting. */
   inProgress: 8,
+  /** Continuing with what was just touched. */
+  justWorkedOn: 6,
+  /** Weight of what the user says is in the way. Stronger than anything but a close deadline. */
+  obstacle: 30,
+  /** Suggestions turned down in a row before asking what is in the way. */
+  rejectionsBeforeAsking: 3,
   /** Most a habit observed at this time of day can add. */
   preferenceMax: 6,
   preferenceMinEvents: 5,

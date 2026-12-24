@@ -1,10 +1,11 @@
-import type { AssistantRequest, Organized } from "./contract";
+import type { z } from "zod";
+import type { AssistantRequest, StepsSchema, Understood } from "./contract";
 
-type Organize = Extract<AssistantRequest, { action: "organize" }>;
-type Smaller = Extract<AssistantRequest, { action: "smaller" }>;
+type Input<Name extends AssistantRequest["action"]> = Extract<AssistantRequest, { action: Name }>;
 
 /** Any AI vendor fits behind this. Server only. */
 export interface AssistantProvider {
-  organize(input: Organize): Promise<Organized>;
-  smaller(input: Smaller): Promise<{ title: string; minutes: number }>;
+  converse(input: Input<"converse">): Promise<Understood>;
+  smaller(input: Input<"smaller">): Promise<{ title: string; minutes: number }>;
+  decompose(input: Input<"decompose">): Promise<z.infer<typeof StepsSchema>>;
 }

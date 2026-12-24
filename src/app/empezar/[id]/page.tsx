@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Axolotl } from "@/components/Axolotl";
 import { currentStep } from "@/domain/steps";
+import type { EffortLevel } from "@/domain/types";
 import { useApp } from "@/state/app-store";
 
 /** Counts real elapsed time, so it stays right when the tab sleeps. */
@@ -29,6 +30,7 @@ export default function Focus() {
   const task = app.snapshot.tasks[id];
   const timer = useTimer();
   const [celebrating, setCelebrating] = useState<"step" | "enough" | "done" | null>(null);
+  const [level, setLevel] = useState<EffortLevel | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const step = task && currentStep(task);
   useEffect(() => { heading.current?.focus(); }, [celebrating, step?.title]);
@@ -43,12 +45,13 @@ export default function Focus() {
     return (
       <div className="focus focus-celebrate"><div className="focus-body">
         <Axolotl mood="celebrate" />
-        <h1 ref={heading} tabIndex={-1}>{finished ? "Terminada." : celebrating === "enough" ? "Eso cuenta." : "Un paso hecho."}</h1>
-        <p>{finished ? `«${task.title}» ya no ocupa sitio en tu cabeza.` : celebrating === "enough" ? "Lo que has hecho queda apuntado. Mañana será más fácil retomarlo." : "Queda apuntado. Puedes parar aquí o aprovechar el impulso."}</p>
+        <h1 ref={heading} tabIndex={-1}>{finished ? "Terminada." : celebrating === "enough" ? "Eso cuenta." : level ? `Versión ${{ min: "mínima", mid: "intermedia", full: "completa" }[level]} hecha.` : "¡Bien! Ya has avanzado un paso."}</h1>
+        <p>{finished ? `«${task.title}» ya no ocupa sitio en tu cabeza.` : celebrating === "enough" ? "Lo que has hecho queda apuntado. Mañana será más fácil retomarlo." : level ? "Ya es un logro de hoy. ¿Quieres continuar o prefieres dejarlo aquí?" : "¿Quieres continuar o prefieres dejarlo aquí?"}</p>
         <div className="focus-actions">
-          {celebrating === "step" && !finished && <button type="button" className="button primary large" onClick={() => setCelebrating(null)}>Seguir con el siguiente</button>}
-          <button type="button" className={finished || celebrating === "enough" ? "button primary large" : "button large"} onClick={() => router.push("/")}>{celebrating === "step" && !finished ? "Parar aquí" : "Volver a Inicio"}</button>
+          {celebrating === "step" && !finished && <button type="button" className="button primary large" onClick={() => setCelebrating(null)}>Continuar</button>}
+          <button type="button" className={finished || celebrating === "enough" ? "button primary large" : "button large"} onClick={() => router.push("/")}>{celebrating === "step" && !finished ? "Dejarlo aquí" : "Volver a Inicio"}</button>
           {celebrating === "step" && !finished && <button type="button" className="button quiet" onClick={() => { app.finish(task.id); setCelebrating("done"); }}>Dar la tarea por terminada</button>}
+          {celebrating === "step" && !finished && <button type="button" className="button quiet" onClick={() => { app.discuss(task.id, "plan"); router.push("/desbloquear"); }}>Cambio de plan</button>}
         </div>
       </div></div>
     );
@@ -67,9 +70,10 @@ export default function Focus() {
           <p role="status">{timer.used && left <= 0 ? "Ya ha pasado el rato. Seguir y parar están igual de bien." : ""}</p>
         </div>
         <div className="focus-actions">
-          <button type="button" className="button primary large" onClick={() => { app.completeStep(task.id, timer.take()); setCelebrating(step.microId ? "step" : "done"); }}>Hecho</button>
+          <button type="button" className="button primary large" onClick={() => { setLevel(task.microactions.find((micro) => micro.id === step.microId)?.level ?? null); app.completeStep(task.id, timer.take()); setCelebrating(step.microId ? "step" : "done"); }}>Hecho</button>
           <button type="button" className="button large" onClick={() => { app.enoughForToday(task.id, timer.take()); setCelebrating("enough"); }}>Con esto me vale por hoy</button>
           <button type="button" className="button quiet" disabled={app.thinking} onClick={() => void app.makeSmaller(task.id)}>{app.thinking ? "Pensando…" : "Hazlo más pequeño"}</button>
+          <button type="button" className="button quiet" onClick={() => { app.discuss(task.id, "obstacle"); router.push("/desbloquear"); }}>Me he atascado</button>
         </div>
       </div>
     </div>

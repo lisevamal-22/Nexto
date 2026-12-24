@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { rankTasks } from "@/domain/next-move";
-import { currentStep } from "@/domain/steps";
+import { SCORING } from "@/domain/scoring-config";
+import { currentStep, effortOf } from "@/domain/steps";
 import type { Energy } from "@/domain/types";
-import { preferencesOf, useApp } from "@/state/app-store";
+import { preferencesOf, situationOf, useApp } from "@/state/app-store";
 import { useNow } from "./useNow";
 
 const ENERGY: [Energy, string][] = [["low", "Baja"], ["medium", "Media"], ["high", "Alta"]];
@@ -24,21 +25,32 @@ export function EnergyPicker() {
 }
 
 export function useRanking() {
-  const { snapshot, skipped } = useApp();
+  const { snapshot, skipped, situation } = useApp();
   const now = useNow();
-  return useMemo(() => rankTasks({ tasks: snapshot.tasks, events: Object.values(snapshot.events), energy: preferencesOf(snapshot).energy, now: new Date(Math.max(now.getTime(), Date.now())), skipped }), [snapshot, skipped, now]);
+  return useMemo(() => rankTasks({ tasks: snapshot.tasks, events: preferencesOf(snapshot).detectPatterns ? Object.values(snapshot.events) : [], situation: situationOf({ snapshot, situation }), energy: preferencesOf(snapshot).energy, now: new Date(Math.max(now.getTime(), Date.now())), skipped }), [snapshot, skipped, situation, now]);
 }
 
-export function NextMove() {
+export function NextMove({ taskId = null }: { taskId?: string | null }) {
   const app = useApp();
   const router = useRouter();
-  const [pinned, setPinned] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(taskId);
   const [showMore, setShowMore] = useState(false);
   const ranking = useRanking();
   const best = ranking.find((candidate) => candidate.task.id === pinned) ?? ranking[0];
   const energy = preferencesOf(app.snapshot).energy;
   // A change of energy asks for a fresh recommendation.
-  useEffect(() => { setPinned(null); setShowMore(false); }, [energy]);
+  const lastEnergy = useRef(energy);
+  useEffect(() => { if (lastEnergy.current !== energy) { lastEnergy.current = energy; setPinned(null); setShowMore(false); } }, [energy]);
+
+  if (best && app.rejections >= SCORING.rejectionsBeforeAsking) {
+    return (
+      <section className="move move-empty" aria-labelledby="siguiente">
+        <div className="move-main"><p className="move-label" id="siguiente">Siguiente paso</p><h2>¿Qué te frena más ahora?</h2>
+          <p className="move-reason">Con eso busco algo que encaje mejor.</p>
+          <div className="move-actions"><button type="button" className="button" onClick={() => app.answerObstacle("time")}>El tiempo</button><button type="button" className="button" onClick={() => app.answerObstacle("motivation")}>Las ganas</button><button type="button" className="button" onClick={() => app.answerObstacle("clarity")}>No saber cómo empezar</button></div></div>
+      </section>
+    );
+  }
 
   if (!best) {
     const passed = [...app.skipped].some((id) => app.snapshot.tasks[id]?.status === "open");
@@ -62,7 +74,7 @@ export function NextMove() {
         <h2>{step.title}</h2>
         {step.microId && <p className="move-task">Para <strong>{task.title}</strong>{done > 0 && <span>. Ya llevas {done === 1 ? "un paso hecho" : `${done} pasos hechos`}</span>}</p>}
       </div>
-      <p className="move-time"><strong>{step.minutes}</strong><span>min</span></p>
+      <p className="move-time"><strong>{step.minutes}</strong><span>min</span><small>{effortOf(task)}</small></p>
       <p className="move-reason">{best.reason}</p>
       <div className="move-actions">
         <button type="button" className="button primary large" onClick={() => { app.begin(task.id); router.push(`/empezar/${task.id}`); }}>Empezar</button>

@@ -1,8 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Axolotl, type Mood } from "@/components/Axolotl";
 import { Composer } from "@/components/Composer";
+import { Welcome } from "@/components/Welcome";
 import { EnergyPicker, NextMove, useRanking } from "@/components/NextMove";
 import { useNow } from "@/components/useNow";
 import { dayOf, hourOf, longDay } from "@/domain/dates";
@@ -13,7 +15,7 @@ const LINES = ["Está contento de verte.", "Mueve las branquias para saludarte."
 
 export default function Home() {
   const router = useRouter();
-  const { snapshot, deleteExamples } = useApp();
+  const { snapshot, deleteExamples, returning } = useApp();
   const now = useNow();
   const resting = useRanking().length === 0;
   const hour = hourOf(now), today = dayOf(now);
@@ -28,6 +30,7 @@ export default function Home() {
   const advances = Object.values(snapshot.events)
     .filter((event) => ["micro_done", "partial", "task_done"].includes(event.type) && dayOf(new Date(event.createdAt)) === today && event.taskId && snapshot.tasks[event.taskId])
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  if (returning) return <Welcome />;
   return (
     <div className="page home">
       <header className="home-head">
@@ -39,6 +42,7 @@ export default function Home() {
         <p className="pet-line" role="status">{awake ? LINES[(greetings - 1) % LINES.length] : ""}</p>
         <NextMove />
       </div>
+      <p className="rescue-link">¿Hoy es demasiado? <Link href="/rescate">Entrar en modo rescate</Link></p>
       <div className="floating"><Composer variant="bar" onDone={() => router.push("/desbloquear")} /></div>
       <div className="day">
         <section aria-labelledby="hoy"><h2 id="hoy">Hoy tienes</h2>

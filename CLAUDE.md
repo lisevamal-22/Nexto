@@ -58,11 +58,13 @@ Possible dependencies between items are detected as suggestions and are not acti
 
 Every automatic change is written to an activity log with what changed, why and how to undo it. If it is unclear which column applies, ask first.
 
-**Technical contract.** The model returns structured data validated against a schema, and application code applies the changes. The model never writes to the database directly. If the response is invalid or the service fails, the user's text is kept and they can retry. Calls go through the server; the key never reaches the browser.
+**Conversation.** "Desbloquear" is one continuous thread. A reply carries at most one interactive block. One or two clear tasks are saved directly; three or more, or any doubt, go to an editable list first. A completed or pending task the user already has is used, never duplicated. Emotions shape the reply and are never stored as data about the person.
+
+**Technical contract.** The model proposes actions from a closed list and code decides the permission (`src/domain/actions.ts`), whatever the model claims. The model returns structured data validated against a schema, and application code applies the changes. The model never writes to the database directly. If the response is invalid or the service fails, the user's text is kept and they can retry. Calls go through the server; the key never reaches the browser.
 
 ## A4. Next Move ("Siguiente paso")
 
-Application code chooses the task with an explicit, testable scoring function. The AI only writes the explanation and helps break the task down. This makes recommendations consistent and explainable.
+Application code chooses the task with an explicit, testable scoring function and writes the reason from the factor that weighed most. The AI only helps break the task down. This makes recommendations consistent and explainable.
 
 1. **Exclude** tasks that are completed, discarded, postponed to later or blocked by a confirmed dependency.
 2. **Score** the rest on: real deadline proximity, importance, fit with declared energy, estimated duration, difficulty of starting, and observed preferences. Low energy favors short, easy-to-start tasks. Keep the weights in one configuration file.
@@ -72,6 +74,7 @@ Actions: Empezar, Hazlo más pequeño, Otra sugerencia, Ver más opciones (up to
 
 - Rejecting a suggestion is a neutral signal. It is not repeated in that session.
 - An inferred deadline or dependency never counts as real until the user confirms it.
+- After three rejections in a row, ask one question about what is in the way and use the answer.
 - With no candidates, say so calmly and offer to unload thoughts or rest. Do not invent a task.
 
 ## A5. Tasks
@@ -100,6 +103,8 @@ A routine is a set of steps tracked separately. Three of five is recognized as m
 **Rescue mode ("Modo rescate").** The user can start it at any time; the app may offer it but never forces it. Steps: hide everything non-essential, review what is truly pressing, propose what to drop, postpone or shrink, then offer one manageable action. Never move all overdue tasks to tomorrow automatically. Anything dropped is archived after confirmation and can be recovered.
 
 **Return.** After 3 or more inactive days, replace the normal Home with a short welcome and one easy action. Do not mention the number of days or pending tasks. Offer to review the backlog later.
+
+**Memory.** What the user said, what code observed (at least 5 real events, never examples) and the working context are kept apart. "Lo que recuerdo de ti" shows origin and use, and allows editing and deleting. No health data, emotions or personality inferences.
 
 ## A8. Analytics
 
@@ -159,7 +164,7 @@ The modules form one system: completing something updates the task, the event lo
 - TypeScript, React and Next.js, with server routes for AI. If the project already uses another stack, keep it and tell me.
 - Domain logic (scoring, recurrence, rewards, analytics) in pure functions, separate from the interface and covered by tests.
 - Storage behind a single data-access layer, so it can change without touching screens. First version: persistent in the browser (IndexedDB). Later: PostgreSQL with user accounts.
-- Core entities: User, Preferences, Project, Task, Microaction, Habit, HabitLog, Routine, RoutineStep, EnergyLog, ConversationMessage, ActivityEvent, Reward, PetState.
+- Core entities: User, Preferences, Project, Task, Microaction, Habit, HabitLog, Routine, RoutineStep, EnergyLog, ConversationMessage, ActivityEvent, Memory, Reward, PetState.
 - AI provider behind an interface, with the model name in an environment variable. Check the provider's current documentation before integrating it.
 - Without a key, the assistant uses a simple local parser and the interface says "Asistente en modo demo". Never pass this off as AI.
 - Private content is not written to server logs or analytics services.

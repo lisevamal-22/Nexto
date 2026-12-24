@@ -4,6 +4,7 @@ import { useState } from "react";
 import { dayOf, relativeDay } from "@/domain/dates";
 import { currentStep } from "@/domain/steps";
 import { CATEGORIES, type Category, type ItemType, type Task } from "@/domain/types";
+import { StepsEditor } from "./StepsEditor";
 import { duplicateOf, useApp, type Item } from "@/state/app-store";
 
 export const TYPE_LABEL: Record<ItemType, string> = { task: "Tarea", project: "Proyecto", intention: "Intención", concern: "Preocupación", info: "Información" };
@@ -43,7 +44,7 @@ function TaskDetails({ task }: { task: Task }) {
         <label>Fecha <input type="date" value={task.deadline ?? ""} onChange={(event) => editTask(task.id, { deadline: event.target.value || null, deadlineConfirmed: !!event.target.value, ...(event.target.value ? {} : { time: null }) }, "Cambiaste la fecha")} /></label>
         <span>{task.time ? `A las ${task.time}` : `Unos ${task.estimateMin} min`}</span>
       </div>
-      {step.microId && <p className="item-note">Primer paso: {step.title}, {step.minutes} min.</p>}
+      <StepsEditor taskId={task.id} summary={step.microId ? `Primer paso: ${step.title}, ${step.minutes} min` : "Sin pasos todavía"} />
       {task.deadline && !task.deadlineConfirmed && <p className="item-ask">He entendido que es para {relativeDay(task.deadline, dayOf(new Date()))}. ¿Es así? <button type="button" className="text-button" onClick={() => editTask(task.id, { deadlineConfirmed: true }, "Confirmaste la fecha")}>Sí</button> <button type="button" className="text-button" onClick={() => editTask(task.id, { deadline: null }, "Quitaste la fecha")}>No tiene fecha</button></p>}
       {dependency && <p className="item-ask">¿Necesitas antes «{dependency.title}»? <button type="button" className="text-button" onClick={() => editTask(task.id, { dependsOn: { ...task.dependsOn!, confirmed: true } }, "Confirmaste una dependencia")}>Sí</button> <button type="button" className="text-button" onClick={() => editTask(task.id, { dependsOn: null }, "Descartaste una dependencia")}>No</button></p>}
       {twin && <p className="item-ask">Se parece a «{twin.title}», que ya tenías. <button type="button" className="text-button" onClick={() => removeItem(task.id)}>Quitar esta</button></p>}

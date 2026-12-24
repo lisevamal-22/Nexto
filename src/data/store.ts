@@ -6,21 +6,33 @@ import { COLLECTIONS, emptySnapshot, type Snapshot } from "@/domain/types";
 export interface DataStore {
   load(): Promise<{ snapshot: Snapshot; log: ChangeEntry[] }>;
   /** Writes everything or nothing. */
-  save(changes: Changes, entry?: ChangeEntry): Promise<void>;
+  save(changes: Changes, entries?: ChangeEntry[]): Promise<void>;
   /** Called when another tab has written something. */
   onExternalChange(listener: () => void): () => void;
 }
 
+const FIRST_COLLECTIONS = ["tasks", "projects", "notes", "messages", "events", "preferences"];
 const LOG = "changeLog";
 const LOG_LIMIT = 200;
 
 export function createBrowserStore(name = "organizacion-personal"): DataStore {
   let connection: Promise<IDBPDatabase> | null = null;
-  const db = () => (connection ??= openDB(name, 1, {
-    upgrade(database) {
-      for (const collection of COLLECTIONS) database.createObjectStore(collection, { keyPath: "id" });
-      database.createObjectStore(LOG, { keyPath: "id" }).createIndex("at", "at");
+  const db = () => (connection ??= openDB(name, 2, {
+    async upgrade(database, from, _to, tx) {
+      if (from < 1) {
+        for (const collection of FIRST_COLLECTIONS) database.createObjectStore(collection, { keyPath: "id" });
+        database.createObjectStore(LOG, { keyPath: "id" }).createIndex("at", "at");
+      }
+      if (from < 2) {
+        database.createObjectStore("memories", { keyPath: "id" });
+        // Phase 1 messages gain the new fields; everything else stays as it was.
+        for (let cursor = await tx.objectStore("messages").openCursor(); cursor; cursor = await cursor.continue()) {
+          await cursor.update({ block: null, queue: [], suggestions: [], taskId: null, ...cursor.value });
+        }
+      }
     },
+    // Another tab needs a newer version: let go so it can continue.
+    blocking(_current, _blocked, event) { (event.target as IDBDatabase).close(); connection = null; },
   }).catch((error) => { connection = null; throw error; }));
   const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(name);
 
@@ -37,7 +49,7 @@ export function createBrowserStore(name = "organizacion-personal"): DataStore {
       await tx.done;
       return { snapshot: snapshot as unknown as Snapshot, log: log!.reverse() };
     },
-    async save(changes, entry) {
+    async save(changes, entries) {
       const tx = (await db()).transaction([...COLLECTIONS, LOG], "readwrite");
       const work: Promise<unknown>[] = [];
       for (const [collection, records] of Object.entries(changes)) {
@@ -46,8 +58,8 @@ export function createBrowserStore(name = "organizacion-personal"): DataStore {
           work.push(value === null ? target.delete(id) : target.put(value));
         }
       }
-      if (entry) {
-        work.push(tx.objectStore(LOG).put(entry));
+      if (entries?.length) {
+        for (const entry of entries) work.push(tx.objectStore(LOG).put(entry));
         work.push(tx.objectStore(LOG).index("at").getAllKeys().then((keys) => Promise.all(keys.slice(0, -LOG_LIMIT).map((key) => tx.objectStore(LOG).delete(key)))));
       }
       await Promise.all([...work, tx.done]);

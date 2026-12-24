@@ -1,39 +1,58 @@
 "use client";
 import { Phone } from "lucide-react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { BlockView, useChoose } from "@/components/Blocks";
 import { Composer } from "@/components/Composer";
 import { ItemCard } from "@/components/ItemCard";
 import { canUndo } from "@/domain/changes";
-import type { ItemType } from "@/domain/types";
-import { findItem, useApp, type Item } from "@/state/app-store";
+import type { Message } from "@/domain/types";
+import { conversationOf, findItem, useApp, type Item } from "@/state/app-store";
 
-const GROUPS: [ItemType, string][] = [["task", "Para hacer"], ["project", "Proyectos posibles"], ["intention", "Ganas, sin compromiso"], ["concern", "Lo que te pesa"], ["info", "Para recordar"]];
+const RECENT = 6;
 
-export default function Unload() {
-  const { snapshot, log, mode, thinking, undo } = useApp();
-  const messages = Object.values(snapshot.messages).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const reply = messages.findLast((message) => message.role === "assistant");
-  const said = reply && messages[messages.indexOf(reply) - 1];
-  const items = (reply?.itemIds ?? []).map((id) => findItem(snapshot, id)).filter((item): item is Item => !!item);
-  const entry = log.find((item) => item.id === reply?.changeId);
-  const earlier = messages.filter((message) => message !== reply && message !== said);
+export default function Conversation() {
+  const { snapshot, mode } = useApp();
+  const [all, setAll] = useState(false);
+  const messages = conversationOf(snapshot);
+  const shown = all ? messages : messages.slice(-RECENT);
+  const last = messages.at(-1);
+  const seen = useRef<string | undefined>(undefined);
+  const end = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    // Bring the newest reply into view, keeping what the user said just above it.
+    if (last && seen.current !== last.id) end.current?.scrollIntoView({ block: "start", behavior: seen.current && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    seen.current = last?.id;
+  }, [last]);
+  const editing = last?.block?.status === "open" && ["review", "steps"].includes(last.block.type);
   return (
-    <div className="page unload">
-      <header><h1>Desbloquear</h1><p>{mode === "demo" ? <><span className="tag">Asistente en modo demo</span> Ordena con reglas sencillas, sin IA. Puede equivocarse más.</> : "Lo que escribas se envía a la IA para ordenarlo."}</p></header>
-      <Composer variant="sheet" />
-      <div aria-live="polite">{thinking && <p className="thinking">Leyendo con calma…</p>}</div>
-      {reply && !thinking && <section className="answer" aria-label="Respuesta" key={reply.id}>
-        {said && <blockquote>{said.text}</blockquote>}
-        <p className="reply">{reply.text}</p>
-        {reply.source === "safety" && <div className="help">
-          <a className="button primary large" href="tel:024"><Phone size={20} aria-hidden /> Llamar al 024</a><p>Atención a la conducta suicida. Gratis, confidencial y a cualquier hora.</p>
-          <a className="button large" href="tel:112"><Phone size={20} aria-hidden /> Llamar al 112</a><p>Si hay peligro ahora mismo, para ti o para otra persona.</p>
-          <p>Si puedes, avisa también a alguien de confianza para que esté contigo.</p></div>}
-        {GROUPS.map(([type, title]) => { const group = items.filter((item) => item.type === type); return group.length > 0 && <div className="group" key={type}><h2>{title}</h2><ul>{group.map((item) => <ItemCard key={item.record.id} item={item} />)}</ul></div>; })}
-        {items.length > 0 && <div className="answer-actions"><Link className="button primary" href="/">Ver mi siguiente paso</Link>{entry && canUndo(snapshot, entry) && <button type="button" className="button quiet" onClick={() => undo(entry.id)}>Deshacer todo</button>}</div>}
-        {entry?.undone && <p className="muted">Deshecho. Tu texto sigue aquí arriba por si quieres recuperarlo.</p>}
-      </section>}
-      {earlier.length > 0 && <details className="earlier"><summary>Conversaciones anteriores</summary><ol>{earlier.map((message) => <li key={message.id} className={message.role}><span className="sr-only">{message.role === "user" ? "Tú: " : "Asistente: "}</span>{message.text}</li>)}</ol></details>}
+    <div className={`page unload${messages.length ? " talking" : ""}${editing ? " editing" : ""}`}>
+      <header><h1>Desbloquear</h1><p>{mode === "demo" ? <><span className="tag">Asistente en modo demo</span> Entiende frases sencillas con reglas, sin IA. Puede equivocarse más.</> : "Con IA. Recibe lo que escribes y los títulos de las tareas relacionadas."}</p></header>
+      {messages.length > shown.length && <button type="button" className="button quiet earlier" onClick={() => setAll(true)}>Ver mensajes anteriores</button>}
+      {messages.length > 0 && <ol className="thread" aria-live="polite" aria-relevant="additions">{shown.map((message, index) => (
+        <li key={message.id} className={message.role} ref={index === Math.max(0, shown.length - (last?.role === "assistant" && shown.at(-2)?.role === "user" ? 2 : 1)) ? end : undefined}>
+          {message.role === "user" ? <p><span className="sr-only">Tú: </span>{message.text}</p> : <Reply message={message} latest={message === last} />}
+        </li>))}</ol>}
+      <div className={messages.length ? "dock" : undefined}><Composer variant={messages.length ? "bar" : "sheet"} label={messages.length ? "Sigue contándome" : undefined} /></div>
     </div>
+  );
+}
+
+function Reply({ message, latest }: { message: Message; latest: boolean }) {
+  const { snapshot, log, undo } = useApp();
+  const choose = useChoose(message.id);
+  const items = message.itemIds.map((id) => findItem(snapshot, id)).filter((item): item is Item => !!item);
+  const entry = message.changeId ? log.find((item) => item.id === message.changeId) : undefined;
+  return (
+    <>
+      <p className="reply"><span className="sr-only">Asistente: </span>{message.text}</p>
+      {message.source === "safety" && <div className="help">
+        <a className="button primary large" href="tel:024"><Phone size={20} aria-hidden /> Llamar al 024</a><p>Atención a la conducta suicida. Gratis, confidencial y a cualquier hora.</p>
+        <a className="button large" href="tel:112"><Phone size={20} aria-hidden /> Llamar al 112</a><p>Si hay peligro ahora mismo, para ti o para otra persona.</p>
+        <p>Si puedes, avisa también a alguien de confianza para que esté contigo.</p></div>}
+      {items.length > 0 && (latest ? <ul className="saved">{items.map((item) => <ItemCard key={item.record.id} item={item} />)}</ul> : <p className="block-line">{items.length === 1 ? "Guardado un elemento." : `Guardados ${items.length} elementos.`}</p>)}
+      {entry && (entry.undone ? <p className="block-line">Deshecho.</p> : canUndo(snapshot, entry) && <button type="button" className="text-button" onClick={() => undo(entry.id)}>Deshacer</button>)}
+      <BlockView message={message} latest={latest} />
+      {latest && message.suggestions.length > 0 && <div className="suggestions">{message.suggestions.map((option) => <button key={option.label} type="button" className="button quiet" onClick={() => void choose(option, true)}>{option.label}</button>)}</div>}
+    </>
   );
 }

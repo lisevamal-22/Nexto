@@ -7,7 +7,7 @@ import type { Organized, OrganizedItem } from "./contract";
 /** Rule-based organizer for demo mode. Not AI, and the interface says so. */
 
 const NOT_VERBS = new Set("ayer mujer lugar mar bar hogar taller cualquier primer tercer alquiler placer poder deber ser estar haber azucar celular familiar popular militar particular titular escolar militar regular similar par dolar sur super nacer doctor".split(" "));
-const isInfinitive = (word: string | undefined) => !!word && /^[a-z]{2,}(ar|er|ir)(me|te|se|lo|la|le|los|las|les|nos|melo|mela|selo|sela)?$/.test(word) && !NOT_VERBS.has(word);
+export const isInfinitive = (word: string | undefined) => !!word && /^[a-z]{2,}(ar|er|ir)(me|te|se|lo|la|le|los|las|les|nos|melo|mela|selo|sela)?$/.test(word) && !NOT_VERBS.has(word);
 
 const CONCERN = /\b(me (preocupa|agobia|angustia|estresa|inquieta|da (mucho |mucha |un poco de )?(miedo|pena|ansiedad|cosa|verguenza|panico))\w*|(estoy|ando|voy) (muy |super |tan |un poco |bastante )?(agobiad|preocupad|nervios|triste|cansad|agotad|estresad|saturad|desbordad|bloquead|fatal|mal)\w*|me siento|tengo (mucho |mucha )?(miedo|ansiedad)|no (puedo mas|llego a todo|doy abasto|se por donde empezar)|me da la sensacion)\b/;
 const OBLIGATION = /\b(tengo que|tenemos que|hay que|debo|necesito|me falta|me toca|acordarme de|recordar|que no se me olvide|pendiente)\b/;
@@ -43,7 +43,7 @@ function startsIdea(flat: string): boolean {
   const rest = flat.replace(/^(?:(?:y|pero|ademas|tambien|luego|despues|que|no)\s+)+/, "");
   const head = rest.split(/\s+/).slice(0, 5).join(" ");
   const opens = (re: RegExp) => { const match = head.match(re); return !!match && match.index! <= 6; };
-  return isInfinitive(rest.match(/^[a-z]+/)?.[0]) || opens(CONCERN) || opens(OBLIGATION) || opens(INTENTION) || /^(la |el |un |una |mi )?(mudanza|cita|reunion|dentista|medico)\b/.test(rest);
+  return /^(ya |tambien |por fin |todavia no |aun no |no )?(lo |la )?(he|hemos|sigo sin) /.test(flat) || /^(no consigo|me cuesta|igual |quiza)/.test(flat) || isInfinitive(rest.match(/^[a-z]+/)?.[0]) || opens(CONCERN) || opens(OBLIGATION) || opens(INTENTION) || /^(la |el |un |una |mi )?(mudanza|cita|reunion|dentista|medico)\b/.test(rest);
 }
 
 interface When { day: string | null; time: string | null; rest: string }

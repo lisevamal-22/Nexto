@@ -24,7 +24,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const status = useApp((state) => state.status);
   const start = useApp((state) => state.start);
   useEffect(() => void start(), [start]);
-  const focused = path.startsWith("/empezar");
+  const focused = path.startsWith("/empezar") || path === "/rescate";
   const link = ({ href, label, icon: Icon }: (typeof SECTIONS)[number], onClick?: () => void) => (
     <Link key={href} href={href} onClick={onClick} aria-current={path === href ? "page" : undefined}><Icon size={20} strokeWidth={1.75} aria-hidden /><span>{label}</span></Link>
   );

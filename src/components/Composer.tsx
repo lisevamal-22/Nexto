@@ -12,15 +12,18 @@ interface Recognition extends EventTarget {
   onerror: ((event: { error: string }) => void) | null;
 }
 
-export function Composer({ variant, onDone }: { variant: "bar" | "sheet"; onDone?: () => void }) {
+export function Composer({ variant, label = "Vale, cuéntame. ¿Qué tenemos hoy entre manos?", onDone }: { variant: "bar" | "sheet"; label?: string; onDone?: () => void }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [canGoOffline, setCanGoOffline] = useState(false);
   const [canDictate, setCanDictate] = useState(false);
   const [listening, setListening] = useState(false);
   const recognition = useRef<Recognition | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const thinking = useApp((state) => state.thinking);
-  const unload = useApp((state) => state.unload);
+  const unload = useApp((state) => state.send);
+  const cancel = useApp((state) => state.cancel);
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     setCanDictate("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
@@ -33,12 +36,16 @@ export function Composer({ variant, onDone }: { variant: "bar" | "sheet"; onDone
     element.style.height = `${Math.min(element.scrollHeight, variant === "bar" ? 160 : 420)}px`;
   }, [text, variant]);
 
-  async function send() {
+  async function send(offline = false) {
     if (thinking) return;
     recognition.current?.stop();
-    const result = await unload(text);
-    if (result.ok) { setText(""); setError(""); onDone?.(); }
-    else { setError(result.message); area.current?.focus(); }
+    setError(""); setCanGoOffline(false); setSending(true);
+    const result = await unload(text, offline);
+    setSending(false);
+    if (result.ok) { setText(""); onDone?.(); }
+    else { setError(result.message); setCanGoOffline(!!result.canGoOffline); }
+    // On touch screens the keyboard would cover the reply.
+    if (result.ok && matchMedia("(pointer: coarse)").matches) area.current?.blur(); else area.current?.focus();
   }
   function dictate() {
     if (listening) return recognition.current?.stop();
@@ -63,7 +70,7 @@ export function Composer({ variant, onDone }: { variant: "bar" | "sheet"; onDone
   const id = `soltar-${variant}`;
   return (
     <form className={`composer composer-${variant}`} onSubmit={(event) => { event.preventDefault(); void send(); }}>
-      <label htmlFor={id}>Vale, cuéntame. ¿Qué tenemos hoy entre manos?</label>
+      <label htmlFor={id}>{label}</label>
       <div className="composer-row">
         <textarea id={id} ref={area} rows={variant === "bar" ? 1 : 5} maxLength={MAX_TEXT} value={text} disabled={thinking} aria-describedby={error ? `${id}-error` : undefined}
           placeholder={variant === "bar" ? "Suéltalo todo, sin ordenar" : "Escríbelo como te salga. Tareas, preocupaciones, ideas sueltas…"}
@@ -75,8 +82,9 @@ export function Composer({ variant, onDone }: { variant: "bar" | "sheet"; onDone
             : <button type="submit" className="button primary" disabled={thinking}>{thinking ? "Ordenando…" : "Ordenar"}</button>}
         </div>
       </div>
+      {sending && thinking && <p className="processing" role="status"><span className="pulse" aria-hidden="true" />Leyendo lo que has escrito… <button type="button" className="text-button" onClick={cancel}>Cancelar</button></p>}
       {listening && <p className="hint" role="status">Te escucho. Tu navegador puede enviar el audio a su propio servicio para transcribirlo.</p>}
-      {error && <p className="composer-error" id={`${id}-error`} role="alert">{error}</p>}
+      {error && <p className="composer-error" id={`${id}-error`} role="alert">{error}{canGoOffline && <> <button type="button" className="text-button" onClick={() => void send()}>Reintentar</button> <button type="button" className="text-button" onClick={() => void send(true)}>Ordenar sin IA</button></>}</p>}
     </form>
   );
 }

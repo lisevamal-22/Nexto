@@ -16,13 +16,20 @@ export interface ChangeEntry {
 
 type Loose = Record<string, Record<string, Stored | null>>;
 
+export function mergeChanges(...all: Changes[]): Changes {
+  const merged: Loose = {};
+  for (const changes of all) each(changes, (name, id, value) => { (merged[name] ??= {})[id] = value; });
+  return merged as Changes;
+}
+
 function each(changes: Changes, fn: (name: CollectionName, id: string, value: Stored | null) => void) {
   for (const [name, records] of Object.entries(changes as Loose)) {
     for (const [id, value] of Object.entries(records)) fn(name as CollectionName, id, value);
   }
 }
 
-function write(snapshot: Snapshot, changes: Changes): Snapshot {
+/** The snapshot as it would look with these changes, without versions or log. */
+export function overlay(snapshot: Snapshot, changes: Changes): Snapshot {
   const next = { ...snapshot } as unknown as Record<string, Record<string, Stored>>;
   for (const [name, records] of Object.entries(changes as Loose)) {
     const collection = { ...next[name] };
@@ -47,7 +54,7 @@ export function applyChanges(
     (written[name] ??= {})[id] = value && { ...value, rev: meta.id };
   });
   return {
-    snapshot: write(snapshot, written as Changes),
+    snapshot: overlay(snapshot, written as Changes),
     written: written as Changes,
     entry: { ...meta, before: before as Changes, undone: false },
   };
@@ -66,5 +73,5 @@ export function canUndo(snapshot: Snapshot, entry: ChangeEntry): boolean {
 
 export function undoChange(snapshot: Snapshot, entry: ChangeEntry): { snapshot: Snapshot; written: Changes; entry: ChangeEntry } | null {
   if (!canUndo(snapshot, entry)) return null;
-  return { snapshot: write(snapshot, entry.before), written: entry.before, entry: { ...entry, undone: true } };
+  return { snapshot: overlay(snapshot, entry.before), written: entry.before, entry: { ...entry, undone: true } };
 }
