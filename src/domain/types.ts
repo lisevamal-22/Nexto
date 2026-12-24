@@ -79,7 +79,9 @@ export interface Dependency { taskId: string; confirmed: boolean }
 
 /** When the user intends to work on a task. Times are local, so a clock change never moves them. */
 export interface ScheduledBlock extends Stored {
-  taskId: string;
+  /** A block belongs to a task or to a habit, never to both. */
+  taskId: string | null;
+  habitId?: string | null;
   day: string;
   /** HH:mm, or null for "some time that day". */
   start: string | null;
@@ -110,6 +112,69 @@ export interface Project extends Stored {
   completedAt: string | null;
   firstSteps: string[];
 }
+
+/** How often. Only the fields of its kind count. */
+export interface HabitRule {
+  /** Chosen weekdays, every X days since it was really done, X different days a week, or roughly every so many days. */
+  kind: "weekdays" | "every" | "weekly" | "flexible";
+  /** 0 = Sunday. */
+  days: number[];
+  every: number;
+  times: number;
+  /** "flexible": the good moment goes from `min` to `max` days after the last time. */
+  min: number;
+  max: number;
+}
+export interface Measure { target: number; unit: string }
+/** What applies from a day on. Older plans stay, so past weeks are read with the rule they had. */
+export interface HabitPlan { from: string; rule: HabitRule; measure: Measure | null }
+/** `to` is the day it comes back, or null while nobody has said. */
+export interface Pause { from: string; to: string | null }
+/** `days` null: the days it is due. */
+export interface Reminder { time: string; days: number[] | null }
+export type Versions = Record<EffortLevel, string>;
+export interface Habit extends Stored {
+  name: string;
+  description: string;
+  notes: string;
+  category: Category;
+  shape: Shape;
+  tone: ShapeTone;
+  effort: Energy;
+  /** A hint, not an appointment. */
+  time: string | null;
+  startDay: string;
+  plans: HabitPlan[];
+  versions: Versions | null;
+  pauses: Pause[];
+  reminder: Reminder | null;
+  status: "active" | "archived";
+}
+export interface HabitEntry { at: string; amount: number | null; level: EffortLevel | null; energy: Energy }
+/** What happened with a habit on a day. There is one at most, with the id `habit@day`. */
+export interface HabitLog extends Stored {
+  habitId: string;
+  day: string;
+  state: "done" | "partial" | "skipped";
+  entries: HabitEntry[];
+  /** The amount wanted that day. */
+  target: Measure | null;
+  /** Comes from a task turned into a habit: it is history, but was already counted. */
+  imported?: boolean;
+}
+export interface Routine extends Stored {
+  name: string;
+  part: DayPart | null;
+  time: string | null;
+  days: number[];
+  habitIds: string[];
+  reminder: Reminder | null;
+  status: "active" | "paused" | "archived";
+}
+/** The habits a routine had on a day, and which were due, so editing it never changes the past. */
+export interface RoutineLog extends Stored { routineId: string; day: string; habitIds: string[]; due: string[]; closed: boolean }
+/** Shared by the whole app. The id says what it is for, so nothing is rewarded twice. */
+export interface Reward extends Stored { reason: "habit" | "routine" | "times" | "weeks" | "return"; points: number; sourceId: string | null; day: string; amount: number | null }
 
 export interface Note extends Stored {
   kind: "intention" | "concern" | "info";
@@ -153,6 +218,11 @@ export interface Preferences extends Stored {
   /** Hours used to work out free time (HH:mm). */
   dayStart: string;
   dayEnd: string;
+  habitsInCalendar: boolean;
+  /** Master switch for reminders, then whether to use the system's and to name the habit there. */
+  reminders: boolean;
+  systemNotices: boolean;
+  noticeNames: boolean;
 }
 
 /** Something the user said or accepted, or a pattern they rejected (`dismissed`). The id is the key. */
@@ -191,6 +261,7 @@ export interface DraftItem {
   useExisting: boolean;
   /** Also move the date of the existing task. Off unless the user asks. */
   applyDate: boolean;
+  repeat?: Repeat | null;
 }
 
 /** Must be done by then, will be done then, or happens then. */
@@ -218,7 +289,30 @@ export type Action =
   | { type: "repeat"; taskId: string; repeat: Repeat | null }
   | { type: "project"; name: string; taskId: string | null }
   | { type: "project_status"; projectId: string; status: ProjectStatus; open?: OpenTasks }
+  | { type: "habit"; name: string; rule: HabitRule; measure: Measure | null; /** The repeating task it comes from. */ taskId: string | null }
+  | { type: "habit_log"; habitId: string; day: string; what: HabitInput }
+  | { type: "habit_plan"; habitId: string; rule: HabitRule | null; measure: Measure | null }
+  | { type: "habit_pause"; habitId: string; until: string | null }
+  | { type: "habit_resume"; habitId: string }
+  | { type: "habit_archive"; habitId: string }
+  | { type: "habit_versions"; habitId: string; versions: Versions }
+  | { type: "habit_remind"; habitId: string; time: string }
+  | { type: "routine"; name: string; part: DayPart | null; habits: string[] }
+  /** The whole new list: known habits by id, new ones by name. */
+  | { type: "routine_habits"; routineId: string; habits: ({ id: string } | { name: string })[] }
+  | { type: "routine_status"; routineId: string; status: Routine["status"] }
   | { type: "remember"; key: string; value: string | number };
+
+/** One thing said or tapped about a habit on a day. */
+export type HabitInput =
+  | { do: "done"; amount?: number | null; level?: EffortLevel | null }
+  /** Adds an amount. It is done when the target is reached. */
+  | { do: "add"; amount: number }
+  | { do: "partial" }
+  /** "Con esto me vale por hoy". */
+  | { do: "enough" }
+  | { do: "skip" }
+  | { do: "clear" };
 
 export const TASK_INTENTS = ["complete", "progress", "still_open", "obstacle", "change_date", "remove_date", "archive", "decompose", "merge", "depend", "plan", "unplan", "start", "assign", "repeat", "prioritize", "tag"] as const;
 export type TaskIntent = (typeof TASK_INTENTS)[number];
@@ -226,6 +320,8 @@ export type TaskIntent = (typeof TASK_INTENTS)[number];
 export type Effect =
   | { do: "intent"; intent: TaskIntent; taskId: string; date: string | null; time?: string | null }
   | { do: "act"; action: Action; reply: string; next?: boolean }
+  /** Several at once, as one change. */
+  | { do: "act_all"; actions: Action[]; reply: string }
   | { do: "next"; reply?: string }
   | { do: "smaller" | "decompose"; taskId: string }
   | { do: "tone"; tone: Tone }
@@ -239,7 +335,7 @@ export type Block =
   | { type: "confirm"; action: Action; rev: string; status: "open" | "done" | "dismissed" }
   | { type: "choice"; options: Option[]; status: "open" | "done"; chosen: string | null }
   | { type: "steps"; taskId: string; status: "open" }
-  | { type: "next"; taskId: string | null; status: "open" };
+  | { type: "next"; taskId: string | null; habitId?: string | null; status: "open" };
 
 export interface Collections {
   tasks: Task;
@@ -250,13 +346,18 @@ export interface Collections {
   events: ActivityEvent;
   preferences: Preferences;
   memories: Memory;
+  habits: Habit;
+  habitLogs: HabitLog;
+  routines: Routine;
+  routineLogs: RoutineLog;
+  rewards: Reward;
 }
 export type CollectionName = keyof Collections;
-export const COLLECTIONS: CollectionName[] = ["tasks", "projects", "blocks", "notes", "messages", "events", "preferences", "memories"];
+export const COLLECTIONS: CollectionName[] = ["tasks", "projects", "blocks", "notes", "messages", "events", "preferences", "memories", "habits", "habitLogs", "routines", "routineLogs", "rewards"];
 export type Snapshot = { [K in CollectionName]: Record<string, Collections[K]> };
 
 export type ItemType = "task" | "project" | "intention" | "concern" | "info";
 
 export function emptySnapshot(): Snapshot {
-  return { tasks: {}, projects: {}, blocks: {}, notes: {}, messages: {}, events: {}, preferences: {}, memories: {} };
+  return { tasks: {}, projects: {}, blocks: {}, notes: {}, messages: {}, events: {}, preferences: {}, memories: {}, habits: {}, habitLogs: {}, routines: {}, routineLogs: {}, rewards: {} };
 }

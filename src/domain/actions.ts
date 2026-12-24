@@ -1,6 +1,7 @@
 import { blocksOf, currentDay, followingDay, nextOccurrence, repeatText } from "./calendar";
 import { mergeChanges, overlay, type Changes } from "./changes";
 import { addDays, dayOf, instantAt, isDay, isTime, longDay } from "./dates";
+import { describeHabit, habitPermission, habitProblem, habitVersion, isHabitAction, performHabit } from "./habit-actions";
 import { isOpen } from "./progress";
 import { wouldLoop } from "./relations";
 import { currentStep, estimate, finishStep, ownSteps } from "./steps";
@@ -16,6 +17,7 @@ const KNOWN_KEYS = /^(daypart|duration:.+|affinity:.+)$/;
  * It looks at the action and the stored data, never at what the model claims.
  */
 export function permissionOf(action: Action, snapshot: Snapshot): Permission {
+  if (isHabitAction(action)) return habitPermission(action);
   switch (action.type) {
     case "create": return action.drafts.some((draft) => (draft.applyDate && draft.sameAs) || draft.dependencyConfirmed) && !action.reviewed ? "confirm" : "direct";
     case "complete": case "progress": case "steps": case "start": case "tag": case "prioritize": return "direct";
@@ -31,6 +33,7 @@ export function problemWith(action: Action, snapshot: Snapshot, now: Date): stri
   if (!action || typeof action !== "object") return "No reconozco esa acción.";
   if (action.type === "create") return action.drafts.length && action.drafts.every((draft) => draft.title.trim()) ? null : "No hay nada que guardar.";
   if (action.type === "remember") return KNOWN_KEYS.test(action.key) ? null : "Eso no es algo que pueda recordar.";
+  if (isHabitAction(action)) return habitProblem(action, snapshot, now);
   if (permissionOf(action, snapshot) === "unavailable") return "Eso no puedo hacerlo desde aquí.";
   if (action.type === "project_status") return snapshot.projects[action.projectId] ? null : "Ese proyecto ya no existe.";
   if (action.type === "project") return action.name.trim() ? null : "Al proyecto le falta un nombre.";
@@ -57,6 +60,7 @@ export function problemWith(action: Action, snapshot: Snapshot, now: Date): stri
 
 /** Changes whenever anything a confirmation shows has changed. */
 export function versionOf(action: Action, snapshot: Snapshot): string {
+  if (isHabitAction(action)) return habitVersion(action, snapshot);
   if ("projectId" in action && !("taskId" in action)) return snapshot.projects[action.projectId]?.rev ?? "";
   if (!("taskId" in action) || !action.taskId) return "";
   return [snapshot.tasks[action.taskId]?.rev ?? "", ...blocksOf(snapshot, action.taskId).map((block) => block.rev)].join("|");
@@ -159,6 +163,7 @@ export function closeProject(project: Project, status: Project["status"], open: 
 
 export function perform(action: Action, snapshot: Snapshot, tools: Tools): Performed {
   const done = (changes: Changes, summary: string, why: string, itemIds: string[] = []): Performed => ({ changes, summary, why, itemIds });
+  if (isHabitAction(action)) return performHabit(action, snapshot, tools);
   if (action.type === "create") return create(action, snapshot, tools);
   if (action.type === "remember") {
     const memory: Memory = { ...base(tools), id: action.key, status: "accepted", source: "said", value: action.value };
@@ -231,10 +236,11 @@ function create(action: Extract<Action, { type: "create" }>, snapshot: Snapshot,
       tasks[id] = buildTask(title, draft.category, {
         id, priority: draft.priority, prioritySource: draft.priority === null ? null : "assistant", deadline, deadlineConfirmed: !!deadline && (action.reviewed || !draft.dateGuessed), appointment,
         estimateMin, energy: draft.energy, startDifficulty: draft.startDifficulty, projectId: draft.projectId && snapshot.projects[draft.projectId] ? draft.projectId : null,
-        microactions: draft.firstStep && !appointment ? [{ id: tools.id(), ...draft.firstStep, doneAt: null, auto: true }] : [], dependsOn: link ? [link] : [],
+        microactions: draft.firstStep && !appointment ? [{ id: tools.id(), ...draft.firstStep, doneAt: null, auto: true }] : [], dependsOn: link ? [link] : [], repeat: draft.repeat ?? null,
         status: action.done ? "done" : draft.unclear ? "inbox" : "todo", ...(action.done ? { completedAt: tools.now.toISOString() } : {}),
       }, tools);
       if (draft.dateKind !== "deadline" && draft.deadline) { const block = buildBlock(id, draft.deadline, draft.time, Math.min(estimateMin, 120), tools); blocks[block.id] = block; }
+      else if (draft.repeat) { const today = dayOf(tools.now), block = buildBlock(id, draft.repeat.kind === "every" ? today : currentDay(draft.repeat, addDays(today, -1), today), draft.time, Math.min(estimateMin, 120), tools); blocks[block.id] = block; }
     } else if (draft.type === "project") projects[id] = buildProject(title, { id, status: "proposed", firstSteps: draft.projectSteps, category: draft.category }, { ...snapshot, projects: { ...snapshot.projects, ...projects } }, tools);
     else notes[id] = { ...shared, kind: draft.type, text: title, firstStep: draft.type === "intention" ? draft.firstStep?.title ?? null : null };
   }
@@ -251,7 +257,8 @@ export function performAll(actions: Action[], snapshot: Snapshot, tools: Tools):
 }
 
 /** Before and after, in words, for a confirmation. */
-export function describe(action: Action, snapshot: Snapshot): { title: string; before: string; after: string; accept: string } {
+export function describe(action: Action, snapshot: Snapshot, today = dayOf(new Date())): { title: string; before: string; after: string; accept: string } {
+  if (isHabitAction(action)) return describeHabit(action, snapshot, today);
   const task = "taskId" in action && action.taskId ? snapshot.tasks[action.taskId] : undefined;
   const title = task?.title ?? "";
   const block = task && blocksOf(snapshot, task.id).at(-1);

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isDay, isTime } from "@/domain/dates";
+import { ruleOf } from "@/domain/habits";
 import { TASK_INTENTS } from "@/domain/types";
 
 /** What any assistant provider must return. It describes what was understood; the app decides what to do with it. */
@@ -44,6 +45,26 @@ export const TaskActionSchema = z.object({
   repeat: RepeatSchema.nullable().describe("Solo en repeat. null si quiere que deje de repetirse"),
   value: z.string().nullable().describe("En tag, la etiqueta. En prioritize: high, medium o low"),
 });
+export const HABIT_INTENTS = ["create", "log", "skip", "still_open", "frequency", "amount", "pause", "resume", "archive", "smaller", "remind", "idea", "which_now", "routine_create", "routine_add", "routine_remove", "routine_order", "routine_pause", "routine_resume", "routine_archive"] as const;
+export const FrequencySchema = z.object({
+  kind: z.enum(["weekdays", "every", "weekly", "flexible"]).describe("weekdays: días fijos de la semana, o todos. every: cada N días. weekly: N veces por semana, cualquier día. flexible: aproximado, entre min y max días"),
+  days: z.array(z.number().int()).describe("En weekdays: 0 domingo, 1 lunes… 6 sábado"),
+  every: z.number().int(), times: z.number().int(), min: z.number().int(), max: z.number().int(),
+});
+export const HabitActionSchema = z.object({
+  intent: z.enum(HABIT_INTENTS),
+  refs: z.array(z.string()).describe("Referencias de la lista: h1… hábitos, r1… rutinas. En log, añade también t1… si puede ser una tarea. Vacío si no está"),
+  name: z.string().describe("Nombre del hábito o la rutina, sin la frecuencia ni la cantidad. En hábitos, en infinitivo"),
+  frequency: FrequencySchema.nullable().describe("Solo si la dice. Nunca la supongas"),
+  amount: z.number().nullable().describe("Cantidad que dice, si dice alguna"),
+  unit: z.string().nullable().describe("minutos, páginas, vasos…"),
+  partial: z.boolean().describe("En log: true si solo hizo una parte y no dice cuánto"),
+  date: z.string().nullable().describe("yyyy-mm-dd. En log, el día en que lo hizo si no fue hoy. En pause, el día en que vuelve"),
+  time: z.string().nullable().describe("HH:mm, solo en remind"),
+  part: z.enum(["morning", "afternoon", "evening"]).nullable().describe("Momento del día de una rutina"),
+  steps: z.array(z.string()).describe("Pasos que nombra para una rutina y que no están en la lista"),
+  unsure: z.boolean().describe("En create: true si no está claro si es algo que practica o una tarea que se repite, como fregar o pagar algo"),
+});
 export const UnderstoodSchema = z.object({
   urgent_help: z.boolean().describe("true si hay ideas de autolesión o una emergencia"),
   emotion: z.enum(["none", "overwhelmed", "stuck", "ready"]),
@@ -51,6 +72,7 @@ export const UnderstoodSchema = z.object({
   new_items: z.array(ItemSchema),
   task_actions: z.array(TaskActionSchema),
   project_actions: z.array(ProjectActionSchema),
+  habit_actions: z.array(HabitActionSchema),
   asks_day: z.string().nullable().describe("yyyy-mm-dd si pregunta qué tiene ese día. La app le enseña la respuesta"),
   wants_next: z.boolean().describe("true si pregunta por dónde empezar o qué hacer ahora"),
   hypothetical: z.string().nullable().describe("Idea que solo se plantea, sin intención clara de hacerla"),
@@ -76,6 +98,8 @@ export const RequestSchema = z.discriminatedUnion("action", [
     today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), turns: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(MAX_TEXT) })).max(6),
     tasks: z.array(z.object({ ref: z.string().regex(/^t\d+$/), title: Title, deadline: z.string().nullable(), time: z.string().nullable(), started: z.boolean() })).max(12),
     projects: z.array(z.object({ ref: z.string().regex(/^p\d+$/), name: Title })).max(8),
+    habits: z.array(z.object({ ref: z.string().regex(/^h\d+$/), name: Title, frequency: z.string().max(120), amount: z.string().max(60).nullable(), today: z.string().max(20) })).max(12).default([]),
+    routines: z.array(z.object({ ref: z.string().regex(/^r\d+$/), name: Title, steps: z.array(Title).max(30) })).max(8).default([]),
     preferences: z.array(z.string().max(200)).max(10),
   }),
   z.object({ action: z.literal("smaller"), task: Title, step: Title, minutes: z.number().positive() }),
@@ -110,12 +134,21 @@ export function normalize(result: Organized): Organized {
     }),
   };
 }
+function cleanRule({ kind, days, every, times, min, max }: z.infer<typeof FrequencySchema>) {
+  const from = clamp(min, 1, 365);
+  return ruleOf({ kind, ...(kind === "weekdays" ? { days: [...new Set(days.filter((day) => day >= 0 && day <= 6))] } : {}), ...(kind === "every" ? { every: clamp(every, 1, 365) } : {}), ...(kind === "weekly" ? { times: clamp(times, 1, 7) } : {}), ...(kind === "flexible" ? { min: from, max: Math.max(from, clamp(max, 1, 365)) } : {}) });
+}
 export function normalizeUnderstood(raw: Understood, refs: ReadonlySet<string>): Understood {
   const known = (ref: string | null) => (ref && refs.has(ref) ? ref : null);
   const { items } = normalize({ urgent_help: false, reply: "", items: raw.new_items.slice(0, 30) });
   return {
     ...raw, reply: raw.reply.trim().slice(0, 600), new_items: items.map((item) => ({ ...item, project: known(item.project) })), asks_day: isDay(raw.asks_day) ? raw.asks_day : null,
     project_actions: raw.project_actions.slice(0, 5).map((action) => ({ ...action, ref: known(action.ref), name: action.name.trim().slice(0, 120) })), hypothetical: raw.hypothetical?.trim() || null,
+    habit_actions: raw.habit_actions.slice(0, 10).map((action) => ({
+      ...action, name: action.name.trim().slice(0, 120), refs: [...new Set(action.refs)].filter((ref) => refs.has(ref)), date: isDay(action.date) ? action.date : null, time: isTime(action.time) ? action.time : null,
+      amount: action.amount && action.amount > 0 && action.amount <= 100_000 ? action.amount : null, unit: action.unit?.trim().slice(0, 20) || null, steps: action.steps.map((step) => step.trim().slice(0, 120)).filter(Boolean).slice(0, 12),
+      frequency: action.frequency && cleanRule(action.frequency),
+    })),
     task_actions: raw.task_actions.slice(0, 10).map((action) => ({ ...action, said: action.said.trim().slice(0, 200), refs: [...new Set(action.refs)].filter((ref) => refs.has(ref)), date: isDay(action.date) ? action.date : null, time: isTime(action.time) ? action.time : null, project: known(action.project), value: action.value?.trim().slice(0, 40) || null,
       repeat: action.repeat && { kind: action.repeat.kind, days: [...new Set(action.repeat.days.filter((day) => day >= 0 && day <= 6))], every: clamp(action.repeat.every, 1, 365), monthDay: clamp(action.repeat.monthDay, 1, 31) } })),
   };

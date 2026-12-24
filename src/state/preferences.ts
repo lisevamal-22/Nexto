@@ -5,7 +5,7 @@ import { preferencesOf } from "./selectors";
 import type { AppState, Core } from "./types";
 
 export const SKIPPED = "skipped-suggestions";
-type PreferencesPart = Pick<AppState, "setEnergy" | "setTone" | "setDetectPatterns" | "acceptPattern" | "editMemory" | "forget" | "setHours" | "skip" | "clearSkipped" | "answerObstacle">;
+type PreferencesPart = Pick<AppState, "setEnergy" | "setTone" | "setDetectPatterns" | "acceptPattern" | "editMemory" | "forget" | "setHours" | "setNotices" | "skip" | "clearSkipped" | "answerObstacle">;
 
 export function preferencesSlice({ set, get, base, commit, event, savePreferences }: Core): PreferencesPart {
   return {
@@ -35,6 +35,7 @@ export function preferencesSlice({ set, get, base, commit, event, savePreference
       savePreferences({ dayStart, dayEnd });
     },
 
+    setNotices: (patch) => savePreferences(patch),
     skip(taskId) {
       const skipped = new Set([...get().skipped, taskId]);
       sessionStorage.setItem(SKIPPED, JSON.stringify([...skipped]));

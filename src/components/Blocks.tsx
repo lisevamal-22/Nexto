@@ -30,7 +30,7 @@ export function BlockView({ message, latest }: { message: Message; latest: boole
   if (block.type === "confirm") return <Confirm message={message} block={block} />;
   if (block.type === "choice") return <Choice message={message} options={block.options} />;
   if (block.type === "steps") return <StepsEditor taskId={block.taskId} />;
-  return <NextMove taskId={block.taskId} />;
+  return <NextMove taskId={block.habitId ?? block.taskId} />;
 }
 function lineFor(block: Block): string {
   switch (block.type) {

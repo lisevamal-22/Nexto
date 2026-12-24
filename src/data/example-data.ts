@@ -1,6 +1,7 @@
-import { addDays, dayOf } from "@/domain/dates";
+import { addDays, dayOf, instantAt } from "@/domain/dates";
+import { logId, ruleOf, windowFor } from "@/domain/habits";
 import { estimate, guessCategory } from "@/domain/steps";
-import { emptySnapshot, type ActivityEvent, type Note, type Project, type ScheduledBlock, type Snapshot, type Task } from "@/domain/types";
+import { emptySnapshot, type ActivityEvent, type Habit, type HabitLog, type Note, type Project, type ScheduledBlock, type Snapshot, type Task } from "@/domain/types";
 
 /** A believable week. Everything is flagged `example` and can be deleted in one action. */
 export function exampleData(now: Date): Snapshot {
@@ -48,8 +49,22 @@ export function exampleData(now: Date): Snapshot {
     { ...base("e1", 1), type: "micro_done", taskId: "ejemplo-presentacion", category: "Trabajo", energy: "medium", minutes: null },
     { ...base("e2", 0), createdAt: hourAgo, type: "task_done", taskId: "ejemplo-plantas", category: "Casa", energy: "medium", minutes: null },
   ];
+  const habit = (id: string, name: string, rule: Habit["plans"][number]["rule"], over: Partial<Habit> = {}): Habit => ({ ...base(`h-${id}`, 40), name, description: "", notes: "", category: "Personal", shape: "circle", tone: "blue", effort: "low", time: null, startDay: addDays(today, -40), plans: [{ from: addDays(today, -40), rule, measure: null }], versions: null, pauses: [], reminder: null, status: "active", ...over });
+  const habits = [
+    habit("leer", "Leer", ruleOf({ kind: "weekly", times: 3 }), { shape: "arch", tone: "ink", time: "21:30", versions: { min: "Lee una página", mid: "Lee diez minutos", full: "Lee un capítulo" } }),
+    habit("agua", "Beber agua", ruleOf({ kind: "weekdays" }), { category: "Salud", tone: "blue", plans: [{ from: addDays(today, -40), rule: ruleOf({ kind: "weekdays" }), measure: { target: 6, unit: "vasos" } }] }),
+    habit("pelo", "Lavarme el pelo", windowFor(4), { shape: "diamond", tone: "cream" }),
+    habit("dientes", "Hilo dental", ruleOf({ kind: "weekdays" }), { category: "Salud", shape: "square", tone: "sage" }),
+    habit("ropa", "Dejar la ropa preparada", ruleOf({ kind: "weekdays" }), { category: "Casa", shape: "triangle", tone: "cream" }),
+  ];
+  const past = (id: string, hour: number, days: number[], amount: number | null = null, level: "min" | "full" | null = null): HabitLog[] => days.map((back) => {
+    const day = addDays(today, -back), at = instantAt(day, hour), target = habits.find((item) => item.id === `ejemplo-h-${id}`)!.plans[0]!.measure;
+    return { id: logId(`ejemplo-h-${id}`, day), rev: "", createdAt: at, example: true, habitId: `ejemplo-h-${id}`, day, state: target && (amount ?? 0) < target.target ? "partial" : "done", entries: [{ at, amount, level, energy: "medium" }], target };
+  });
+  const habitLogs = [...past("leer", 22, [2, 9, 13, 17, 24, 31], null, "min"), ...past("leer", 22, [5, 11, 20, 27, 34], null, "full"), ...past("agua", 20, [1, 3, 4, 8, 12, 15, 22], 6), ...past("agua", 18, [2, 6, 10, 19], 4), ...past("pelo", 9, [3, 7, 12, 16, 21, 25, 30]), ...past("dientes", 23, [1, 2, 5, 8, 9, 14, 18]), ...past("ropa", 23, [2, 5, 9, 16])];
+  const night = { ...base("r-noche", 40), name: "Antes de dormir", part: "evening" as const, time: null, days: [0, 1, 2, 3, 4, 5, 6], habitIds: ["ejemplo-h-dientes", "ejemplo-h-ropa", "ejemplo-h-leer"], reminder: null, status: "active" as const };
   const index = <T extends { id: string }>(items: T[]) => Object.fromEntries(items.map((item) => [item.id, item]));
-  return { ...emptySnapshot(), tasks: index(tasks), blocks: index(blocks), notes: index(notes), events: index(events), projects: index([
+  return { ...emptySnapshot(), habits: index(habits), habitLogs: index(habitLogs), routines: index([night]), tasks: index(tasks), blocks: index(blocks), notes: index(notes), events: index(events), projects: index([
     project("trimestre", "Cierre del trimestre", 10, { category: "Trabajo", targetDate: addDays(today, 7) }),
     project("viaje", "Fin de semana en Valencia", 5, { category: "Personal", shape: "triangle", tone: "sage" }),
   ]) };

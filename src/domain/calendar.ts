@@ -1,6 +1,6 @@
 import { addDays, addMonths, dayOf, daysBetween, mondayOf, timeOf, toMinutes, toTime, weekday } from "./dates";
 import { isOpen } from "./progress";
-import type { Repeat, ScheduledBlock, Snapshot, Task } from "./types";
+import type { Habit, Repeat, ScheduledBlock, Snapshot, Task } from "./types";
 
 // --- Repetition ------------------------------------------------------------
 
@@ -36,7 +36,12 @@ export function repeatText(repeat: Repeat): string {
 export interface Entry {
   key: string;
   kind: "appointment" | "plan" | "deadline" | "forecast";
-  task: Task;
+  title: string;
+  /** Exactly one of the two. */
+  task: Task | null;
+  habit: Habit | null;
+  /** Still to be done. */
+  open: boolean;
   block: ScheduledBlock | null;
   day: string;
   start: string | null;
@@ -52,15 +57,20 @@ export function upcomingBlock(snapshot: Pick<Snapshot, "blocks">, task: Task, to
 }
 
 /** Everything between two days, both included. Forecasts are worked out here and never stored. */
-export function entriesBetween(snapshot: Pick<Snapshot, "tasks" | "blocks">, from: string, to: string, today: string): Entry[] {
+export function entriesBetween(snapshot: Pick<Snapshot, "tasks" | "blocks"> & Partial<Pick<Snapshot, "habits" | "habitLogs">>, from: string, to: string, today: string): Entry[] {
   const entries: Entry[] = [];
   const inside = (day: string) => day >= from && day <= to;
   for (const block of Object.values(snapshot.blocks)) {
-    const task = snapshot.tasks[block.taskId];
+    if (block.habitId) {
+      const habit = snapshot.habits?.[block.habitId];
+      if (habit && habit.status === "active" && inside(block.day)) entries.push({ key: block.id, kind: "plan", title: habit.name, task: null, habit, open: !snapshot.habitLogs?.[`${habit.id}@${block.day}`], block, day: block.day, start: block.start, minutes: block.minutes });
+      continue;
+    }
+    const task = block.taskId ? snapshot.tasks[block.taskId] : undefined;
     if (!task || task.status === "archived") continue;
     const open = isOpen(task);
     const day = open ? currentDay(task.repeat, block.day, today) : block.day;
-    const base = { task, block, start: block.start, minutes: block.minutes };
+    const base = { title: task.title, task, habit: null, open, block, start: block.start, minutes: block.minutes };
     if (inside(day)) entries.push({ ...base, key: block.id, kind: task.appointment ? "appointment" : "plan", day });
     if (!open || !task.repeat) continue;
     const slot = block.usual ?? block;
@@ -70,14 +80,16 @@ export function entriesBetween(snapshot: Pick<Snapshot, "tasks" | "blocks">, fro
     }
   }
   for (const task of Object.values(snapshot.tasks)) {
-    if (task.deadline && task.deadlineConfirmed && isOpen(task) && inside(task.deadline)) entries.push({ key: `${task.id}!`, kind: "deadline", task, block: null, day: task.deadline, start: null, minutes: 0 });
+    if (task.deadline && task.deadlineConfirmed && isOpen(task) && inside(task.deadline)) entries.push({ key: `${task.id}!`, kind: "deadline", title: task.title, task, habit: null, open: true, block: null, day: task.deadline, start: null, minutes: 0 });
   }
-  return entries.sort((a, b) => byWhen(a, b) || a.task.createdAt.localeCompare(b.task.createdAt) || a.key.localeCompare(b.key));
+  return entries.sort((a, b) => byWhen(a, b) || (a.task ?? a.habit!).createdAt.localeCompare((b.task ?? b.habit!).createdAt) || a.key.localeCompare(b.key));
 }
 
 /** Days with some real progress, for the month view. */
-export function progressDays(snapshot: Pick<Snapshot, "events">): Set<string> {
-  return new Set(Object.values(snapshot.events).filter((event) => event.type === "micro_done" || event.type === "partial" || event.type === "task_done").map((event) => dayOf(new Date(event.createdAt))));
+export function progressDays(snapshot: Pick<Snapshot, "events" | "habitLogs">): Set<string> {
+  const days = new Set(Object.values(snapshot.events).filter((event) => event.type === "micro_done" || event.type === "partial" || event.type === "task_done").map((event) => dayOf(new Date(event.createdAt))));
+  for (const log of Object.values(snapshot.habitLogs)) if (log.state !== "skipped") days.add(log.day);
+  return days;
 }
 export const weekDays = (day: string) => Array.from({ length: 7 }, (_, index) => addDays(mondayOf(day), index));
 /** Whole weeks, from Monday, that cover the month. */
@@ -90,7 +102,7 @@ export function monthDays(day: string): string[] {
 // --- Time ----------------------------------------------------------------------
 
 export interface Gap { start: string; minutes: number }
-const timed = (entries: Entry[]) => entries.filter((entry) => entry.start !== null && entry.kind !== "deadline" && isOpen(entry.task)).map((entry) => { const start = toMinutes(entry.start!); return { start, end: start + entry.minutes }; }).sort((a, b) => a.start - b.start);
+const timed = (entries: Entry[]) => entries.filter((entry) => entry.start !== null && entry.kind !== "deadline" && entry.open).map((entry) => { const start = toMinutes(entry.start!); return { start, end: start + entry.minutes }; }).sort((a, b) => a.start - b.start);
 /** Free stretches of 15 minutes or more between two hours. */
 export function freeGaps(entries: Entry[], from: string, to: string): Gap[] {
   const gaps: Gap[] = [];
@@ -105,7 +117,7 @@ export function freeGaps(entries: Entry[], from: string, to: string): Gap[] {
 }
 export type Load = "free" | "light" | "balanced" | "full" | "over";
 export const LOAD_TEXT: Record<Load, string> = { free: "libre", light: "ligero", balanced: "equilibrado", full: "lleno", over: "lleno" };
-export const plannedMinutes = (entries: Entry[]) => entries.filter((entry) => entry.kind !== "deadline" && isOpen(entry.task)).reduce((sum, entry) => sum + entry.minutes, 0);
+export const plannedMinutes = (entries: Entry[]) => entries.filter((entry) => entry.kind !== "deadline" && entry.open).reduce((sum, entry) => sum + entry.minutes, 0);
 export function loadOf(entries: Entry[], from: string, to: string): Load {
   const minutes = plannedMinutes(entries), share = minutes / Math.max(60, toMinutes(to) - toMinutes(from));
   return minutes === 0 ? "free" : share < 0.35 ? "light" : share < 0.75 ? "balanced" : share <= 1 ? "full" : "over";
@@ -139,8 +151,8 @@ export function planOf(task: Task, blocks: ScheduledBlock[], now: Date): Plan {
 /** The next appointment today, if any. */
 export function nextAppointment(snapshot: Pick<Snapshot, "tasks" | "blocks">, now: Date): { title: string; start: string; inMinutes: number } | null {
   const today = dayOf(now), minute = toMinutes(timeOf(now));
-  const next = entriesBetween(snapshot, today, today, today).find((entry) => entry.kind === "appointment" && isOpen(entry.task) && entry.start && toMinutes(entry.start) >= minute);
-  return next ? { title: next.task.title, start: next.start!, inMinutes: toMinutes(next.start!) - minute } : null;
+  const next = entriesBetween(snapshot, today, today, today).find((entry) => entry.kind === "appointment" && entry.open && entry.start && toMinutes(entry.start) >= minute);
+  return next ? { title: next.title, start: next.start!, inMinutes: toMinutes(next.start!) - minute } : null;
 }
 /** A single appointment whose moment has gone by. It is not pending work. */
 export function isPastAppointment(task: Task, blocks: ScheduledBlock[], today: string): boolean {

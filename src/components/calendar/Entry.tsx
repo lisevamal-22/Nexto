@@ -5,14 +5,16 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { addDays, dayOf, duration, longDay, relativeDay } from "@/domain/dates";
 import type { Entry } from "@/domain/calendar";
 import { repeatText } from "@/domain/calendar";
-import { isOpen } from "@/domain/progress";
 import { capitalize } from "@/domain/text";
+import type { Habit, Task } from "@/domain/types";
 import { useApp } from "@/state/app-store";
 import { QuickAdd } from "../QuickAdd";
 import { useRanking } from "../NextMove";
+import { SlotForm } from "../habits/SlotForm";
 import { WhenEditor } from "../WhenEditor";
 
 export const KIND = { appointment: "Cita", plan: "Plan", deadline: "Límite", forecast: "Previsto" } as const;
+const kindOf = (entry: Entry) => (entry.habit ? "Hábito" : KIND[entry.kind]);
 
 interface Slot { day: string; start: string | null }
 const Calendar = createContext<{ show(entry: Entry): void; add(slot: Slot): void }>({ show: () => {}, add: () => {} });
@@ -34,17 +36,17 @@ function Dialog({ label, onClose, children }: { label: string; onClose: () => vo
 /** One thing in the calendar. Each kind has its own outline and says its name. Dragging is only a shortcut. */
 export function EntryButton({ entry, showTime = true }: { entry: Entry; showTime?: boolean }) {
   const { show } = useCalendar();
-  const done = !isOpen(entry.task);
-  const movable = !!entry.block && entry.kind !== "forecast" && !done && !entry.task.repeat;
+  const done = !entry.open;
+  const movable = !!entry.block && entry.kind !== "forecast" && !done && !entry.task?.repeat;
   return (
     <button type="button" className={`entry entry-${entry.kind}`} data-done={done || undefined} draggable={movable} onDragStart={(event) => { event.dataTransfer.setData("text/nexto-block", entry.block!.id); event.dataTransfer.effectAllowed = "move"; }} onClick={() => show(entry)}>
-      <small>{done ? "Hecho" : KIND[entry.kind]}{showTime && entry.start ? ` ${entry.start}` : ""}</small><span>{entry.task.title}</span>
+      <small>{done ? (entry.habit ? "Apuntado" : "Hecho") : kindOf(entry)}{showTime && entry.start ? ` ${entry.start}` : ""}</small><span>{entry.title}</span>
     </button>
   );
 }
 /** Drop target for a block. Appointments keep their time and only change day. */
 export function useDrop(place: (block: { start: string | null }) => Slot) {
-  const { snapshot, schedule } = useApp();
+  const { snapshot, moveBlock } = useApp();
   const [over, setOver] = useState(false);
   return {
     "data-over": over || undefined,
@@ -53,19 +55,39 @@ export function useDrop(place: (block: { start: string | null }) => Slot) {
     onDrop(event: React.DragEvent) {
       event.preventDefault(); event.stopPropagation(); setOver(false);
       const block = snapshot.blocks[event.dataTransfer.getData("text/nexto-block")];
-      if (block) schedule(block.taskId, { ...place(block), minutes: block.minutes }, block.id);
+      if (block) moveBlock(block.id, place(block));
     },
   };
 }
 
 function EntryDialog({ entry, onClose }: { entry: Entry; onClose: () => void }) {
+  return entry.habit ? <HabitDialog entry={entry} habit={entry.habit} onClose={onClose} /> : <TaskDialog entry={entry} task={entry.task!} onClose={onClose} />;
+}
+/** A slot kept for a habit. Removing it never touches the habit. */
+function HabitDialog({ entry, habit, onClose }: { entry: Entry; habit: Habit; onClose: () => void }) {
+  const app = useApp();
+  const today = dayOf(new Date());
+  const block = entry.block ? app.snapshot.blocks[entry.block.id] : undefined;
+  const [moving, setMoving] = useState(false);
+  return (
+    <Dialog label={habit.name} onClose={onClose}>
+      <p className="dialog-kind">Hábito, {relativeDay(entry.day, today)}{entry.start ? ` a las ${entry.start}` : ""}, {duration(entry.minutes)}</p>
+      <h2>{habit.name}</h2>
+      {moving && block ? <SlotForm slot={block} today={today} label="Guardar" onSave={(slot) => { app.reserveHabit(habit.id, slot, block.id); onClose(); }} onCancel={() => setMoving(false)} /> : <div className="choices">
+        {entry.open && entry.day <= today && <button type="button" className="button primary" onClick={() => { app.logHabit(habit.id, { do: "done" }, entry.day); onClose(); }}>Hecho</button>}
+        {entry.open && <button type="button" className="button" onClick={() => setMoving(true)}>Mover o cambiar</button>}
+        {block && <button type="button" className="button" onClick={() => { app.unschedule(block.id); onClose(); }}>Quitar del calendario</button>}
+        <Link className="button quiet" href={`/habitos/${habit.id}`}>Abrir el hábito</Link></div>}
+    </Dialog>
+  );
+}
+function TaskDialog({ entry, task, onClose }: { entry: Entry; task: Task; onClose: () => void }) {
   const app = useApp();
   const router = useRouter();
   const today = dayOf(new Date());
-  const { task } = entry;
   const block = entry.block ? app.snapshot.blocks[entry.block.id] : undefined;
   const [moving, setMoving] = useState(false);
-  const open = isOpen(task);
+  const { open } = entry;
   const then = (action: () => void) => () => { action(); onClose(); };
   return (
     <Dialog label={task.title} onClose={onClose}>

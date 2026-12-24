@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canUndo } from "@/domain/changes";
 import { useApp } from "@/state/app-store";
+import { Notices } from "./habits/Notices";
 
 const SECTIONS = [
   { href: "/", label: "Inicio", icon: House },
@@ -38,6 +39,7 @@ export function Shell({ children }: { children: ReactNode }) {
           : <p className="loading" role="status">Abriendo…</p>}
       </main>
       {!focused && <MobileBar path={path} link={link} />}
+      {status === "ready" && <Notices />}
       <ToastView />
     </div>
   );

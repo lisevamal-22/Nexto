@@ -11,6 +11,7 @@ import { withRelations } from "@/domain/relations";
 import { guessCategory } from "@/domain/steps";
 import { COLLECTIONS, emptySnapshot, type EventType, type Preferences, type Task } from "@/domain/types";
 import { conversationSlice } from "./conversation";
+import { habitsSlice } from "./habits";
 import { planningSlice } from "./planning";
 import { preferencesSlice, SKIPPED } from "./preferences";
 import { projectsSlice } from "./projects";
@@ -94,6 +95,7 @@ export const useApp = create<AppState>((set, get) => {
     ...tasksSlice(core),
     ...projectsSlice(core),
     ...planningSlice(core),
+    ...habitsSlice(core),
 
     endReturn() { set({ returning: false }); savePreferences({ lastActiveDay: dayOf(new Date()) }); },
 

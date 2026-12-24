@@ -6,6 +6,7 @@ import { upcomingBlock } from "@/domain/calendar";
 import { mergeChanges, type Changes } from "@/domain/changes";
 import { converse, nextBlock, relatedProjects, relatedTasks, resolveIntent, type Context } from "@/domain/converse";
 import { dayOf } from "@/domain/dates";
+import { habitForModel, relatedHabits } from "@/domain/converse-habits";
 import { memoryText } from "@/domain/patterns";
 import { isOpen } from "@/domain/progress";
 import { needsUrgentHelp, URGENT_REPLY } from "@/domain/safety";
@@ -99,6 +100,14 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
         post(effect.reply, { changeId, itemIds: effect.action.type === "create" && !effect.action.done ? result.itemIds : [], block: effect.next ? nextBlock() : null, queue });
         return null;
       }
+      case "act_all": {
+        const ready = effect.actions.filter((action) => !problemWith(action, get().snapshot, new Date()));
+        if (!ready.length) { post(problemWith(effect.actions[0]!, get().snapshot, new Date()) ?? "No ha cambiado nada.", { queue }); return null; }
+        const result = performAll(ready, get().snapshot, tools());
+        const changeId = commit(result.changes, { ...result, actor: "assistant" });
+        post(effect.reply, { changeId, queue });
+        return null;
+      }
       case "intent": {
         if (effect.intent === "decompose") { await splitTask(effect.taskId, true); return null; }
         const result = resolveIntent(effect.intent, effect.taskId, { date: effect.date }, context());
@@ -122,7 +131,8 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
       const focusId = focus && snapshot.tasks[focus] && isOpen(snapshot.tasks[focus]) ? focus : null;
       if (mode === "demo" || offline) {
         const open = Object.values(snapshot.tasks).filter(isOpen), projects = Object.values(snapshot.projects).filter((project) => project.status !== "archived");
-        await takeTurn(text, understandLocally({ text, today, focus: focusId, tasks: open.map(({ id, title }) => ({ ref: id, title })), projects: projects.map(({ id, name }) => ({ ref: id, name })) }), new Map([...open, ...projects].map(({ id }) => [id, id])), "demo");
+        const habits = Object.values(snapshot.habits).filter((habit) => habit.status === "active"), routines = Object.values(snapshot.routines).filter((routine) => routine.status !== "archived");
+        await takeTurn(text, understandLocally({ text, today, focus: focusId, tasks: open.map(({ id, title }) => ({ ref: id, title })), projects: projects.map(({ id, name }) => ({ ref: id, name })), habits: habits.map(({ id, name }) => ({ ref: id, title: name })), routines: routines.map(({ id, name }) => ({ ref: id, name })) }), new Map([...open, ...projects, ...habits, ...routines].map(({ id }) => [id, id])), "demo");
         return { ok: true };
       }
       const controller = new AbortController();
@@ -131,12 +141,15 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
       try {
         const related = relatedTasks(text, snapshot, focusId, new Date());
         const projects = relatedProjects(text, snapshot, related);
-        const refs = new Map([...related.map((task, index) => [`t${index + 1}`, task.id] as const), ...projects.map((project, index) => [`p${index + 1}`, project.id] as const)]);
+        const { habits, routines } = relatedHabits(text, snapshot, new Date());
+        const refs = new Map([...habits.map((habit, index) => [`h${index + 1}`, habit.id] as const), ...routines.map((routine, index) => [`r${index + 1}`, routine.id] as const), ...related.map((task, index) => [`t${index + 1}`, task.id] as const), ...projects.map((project, index) => [`p${index + 1}`, project.id] as const)]);
         const understood = normalizeUnderstood(await askAssistant({
           action: "converse", text, tone: tone(), energy: preferencesOf(snapshot).energy, today,
           turns: messages.filter((message) => message.source !== "safety" && message.text).slice(-4).map(({ role, text: said }) => ({ role, text: said })),
           tasks: related.map((task, index) => { const block = upcomingBlock(snapshot, task, today); return { ref: `t${index + 1}`, title: task.title, deadline: task.deadline ?? (task.appointment ? block?.day ?? null : null), time: task.appointment ? block?.start ?? null : null, started: task.status === "doing" }; }),
           projects: projects.map((project, index) => ({ ref: `p${index + 1}`, name: project.name })),
+          habits: habits.map((habit, index) => habitForModel(habit, `h${index + 1}`, snapshot, today)),
+          routines: routines.map((routine, index) => ({ ref: `r${index + 1}`, name: routine.name, steps: routine.habitIds.flatMap((id) => snapshot.habits[id]?.name ?? []) })),
           preferences: Object.values(snapshot.memories).filter((memory) => memory.status === "accepted").map((memory) => memoryText(memory.id, memory.value).text),
         }, UnderstoodSchema, controller.signal), new Set(refs.keys()));
         if (controller.signal.aborted) return { ok: false, message: "" };

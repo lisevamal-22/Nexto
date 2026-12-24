@@ -25,7 +25,7 @@ export function mergeChanges(...all: Changes[]): Changes {
 
 function each(changes: Changes, fn: (name: CollectionName, id: string, value: Stored | null) => void) {
   for (const [name, records] of Object.entries(changes as Loose)) {
-    for (const [id, value] of Object.entries(records)) fn(name as CollectionName, id, value);
+    for (const [id, value] of Object.entries(records ?? {})) fn(name as CollectionName, id, value);
   }
 }
 
@@ -34,7 +34,7 @@ export function overlay(snapshot: Snapshot, changes: Changes): Snapshot {
   const next = { ...snapshot } as unknown as Record<string, Record<string, Stored>>;
   for (const [name, records] of Object.entries(changes as Loose)) {
     const collection = { ...next[name] };
-    for (const [id, value] of Object.entries(records)) {
+    for (const [id, value] of Object.entries(records ?? {})) {
       if (value === null) delete collection[id];
       else collection[id] = value;
     }
@@ -75,6 +75,12 @@ export function canUndo(snapshot: Snapshot, entry: ChangeEntry): boolean {
       if (Object.values(snapshot.blocks).some((block) => block.taskId === id && !covered("blocks", block.id))) ok = false;
       if (Object.values(snapshot.tasks).some((task) => task.dependsOn.some((link) => link.taskId === id) && !covered("tasks", task.id))) ok = false;
     }
+    if (name === "habits") {
+      if (Object.values(snapshot.habitLogs).some((log) => log.habitId === id && !covered("habitLogs", log.id))) ok = false;
+      if (Object.values(snapshot.blocks).some((block) => block.habitId === id && !covered("blocks", block.id))) ok = false;
+      if (Object.values(snapshot.routines).some((routine) => routine.habitIds.includes(id) && !covered("routines", routine.id))) ok = false;
+    }
+    if (name === "routines" && Object.values(snapshot.routineLogs).some((log) => log.routineId === id && !covered("routineLogs", log.id))) ok = false;
     if (name === "projects" && Object.values(snapshot.tasks).some((task) => task.projectId === id && !covered("tasks", task.id))) ok = false;
   });
   return ok;

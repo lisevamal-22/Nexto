@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { Axolotl, type Mood } from "@/components/Axolotl";
 import { Composer } from "@/components/Composer";
 import { Welcome } from "@/components/Welcome";
-import { EnergyPicker, NextMove, useRanking } from "@/components/NextMove";
+import { EnergyPicker, NextMove, useMoves } from "@/components/NextMove";
 import { useNow } from "@/components/useNow";
 import { entriesBetween } from "@/domain/calendar";
-import { isOpen } from "@/domain/progress";
+import { amountOf } from "@/domain/habits";
 import { dayOf, hourOf, longDay } from "@/domain/dates";
 import { capitalize } from "@/domain/text";
 import { hasExamples, useApp } from "@/state/app-store";
@@ -19,7 +19,7 @@ export default function Home() {
   const router = useRouter();
   const { snapshot, deleteExamples, returning } = useApp();
   const now = useNow();
-  const resting = useRanking().length === 0;
+  const resting = useMoves().length === 0;
   const hour = hourOf(now), today = dayOf(now);
   const night = hour >= 23 || hour < 7;
   const [greetings, setGreetings] = useState(0);
@@ -28,10 +28,13 @@ export default function Home() {
   useEffect(() => () => clearTimeout(timer.current), []);
   const mood: Mood = awake ? "celebrate" : night || resting ? "sleep" : "idle";
 
-  const appointments = entriesBetween(snapshot, today, today, today).filter((entry) => entry.start && isOpen(entry.task));
-  const advances = Object.values(snapshot.events)
+  const appointments = entriesBetween(snapshot, today, today, today).filter((entry) => entry.start && entry.open);
+  const steps = Object.values(snapshot.events)
     .filter((event) => ["micro_done", "partial", "task_done"].includes(event.type) && dayOf(new Date(event.createdAt)) === today && event.taskId && snapshot.tasks[event.taskId])
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    .map((event) => ({ id: event.id, at: event.createdAt, title: snapshot.tasks[event.taskId!]!.title, note: event.type === "task_done" ? "Terminada" : event.type === "partial" ? "Un rato" : "Un paso" }));
+  const habits = Object.values(snapshot.habitLogs).filter((log) => log.day === today && log.state !== "skipped" && snapshot.habits[log.habitId])
+    .map((log) => ({ id: log.id, at: log.entries.at(-1)?.at ?? log.createdAt, title: snapshot.habits[log.habitId]!.name, note: amountOf(log) && log.target ? `${amountOf(log)} ${log.target.unit}` : log.state === "partial" ? "Un rato" : "Hecho" }));
+  const advances = [...steps, ...habits].sort((a, b) => a.at.localeCompare(b.at));
   if (returning) return <Welcome />;
   return (
     <div className="page home">
@@ -48,9 +51,9 @@ export default function Home() {
       <div className="floating"><Composer variant="bar" onDone={() => router.push("/desbloquear")} /></div>
       <div className="day">
         <section aria-labelledby="hoy"><h2 id="hoy">Hoy tienes</h2>
-          {appointments.length ? <ul>{appointments.map((entry) => <li key={entry.key}><time>{entry.start}</time><span>{entry.task.title}{entry.kind === "plan" && <small>Lo planeaste tú</small>}</span></li>)}</ul> : <p className="muted">Nada con hora fija.</p>}</section>
+          {appointments.length ? <ul>{appointments.map((entry) => <li key={entry.key}><time>{entry.start}</time><span>{entry.title}{entry.kind === "plan" && <small>Lo planeaste tú</small>}</span></li>)}</ul> : <p className="muted">Nada con hora fija.</p>}</section>
         <section aria-labelledby="avances"><h2 id="avances">Ya has avanzado en</h2>
-          {advances.length ? <ul>{advances.map((event) => <li key={event.id}><span className="mark" aria-hidden="true" /><span>{snapshot.tasks[event.taskId!]!.title}<small>{event.type === "task_done" ? "Terminada" : event.type === "partial" ? "Un rato" : "Un paso"}</small></span></li>)}</ul> : <p className="muted">Aquí aparecerá cada paso, por pequeño que sea.</p>}</section>
+          {advances.length ? <ul>{advances.map((event) => <li key={event.id}><span className="mark" aria-hidden="true" /><span>{event.title}<small>{event.note}</small></span></li>)}</ul> : <p className="muted">Aquí aparecerá cada paso, por pequeño que sea.</p>}</section>
       </div>
       {hasExamples(snapshot) && <p className="example-note"><span className="tag">Datos de ejemplo</span> Esta semana es inventada, para que veas cómo funciona. <button type="button" className="text-button" onClick={deleteExamples}>Borrar ejemplos</button></p>}
     </div>

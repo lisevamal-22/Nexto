@@ -3,7 +3,7 @@ import type { Tools } from "@/domain/actions";
 import type { ChangeEntry, Changes } from "@/domain/changes";
 import type { Obstacle, Situation } from "@/domain/next-move";
 import type { Pattern } from "@/domain/patterns";
-import type { DraftItem, Energy, EventType, ItemType, Microaction, OpenTasks, Option, Preferences, Project, ProjectStatus, Repeat, Snapshot, Stored, Task, Tone } from "@/domain/types";
+import type { DayPart, DraftItem, Energy, EventType, Habit, HabitInput, HabitPlan, HabitRule, ItemType, Measure, Microaction, OpenTasks, Option, Preferences, Project, ProjectStatus, Repeat, Routine, Snapshot, Stored, Task, Tone, Versions } from "@/domain/types";
 
 export type Delay = "later" | "tomorrow" | "week";
 export type Decision = "keep" | "later" | "smaller" | "drop" | `date:${string}`;
@@ -84,11 +84,37 @@ export interface AppState {
   // Calendar
   schedule(taskId: string, when: When, blockId?: string | null, scope?: Scope): void;
   splitBlock(blockId: string, second: { day: string; start: string | null }): void;
+  /** Same length, another moment. For a task or for a habit. */
+  moveBlock(blockId: string, when: { day: string; start: string | null }): void;
   unschedule(blockId: string): void;
   setAppointment(taskId: string, appointment: boolean): void;
   setRepeat(taskId: string, repeat: Repeat | null): void;
   skipOccurrence(taskId: string): void;
   setHours(patch: { dayStart?: string; dayEnd?: string }): void;
+  // Habits and routines
+  /** Returns the id of the new habit, or of the one that already has that name. */
+  addHabit(fields: { name: string; rule: HabitRule; measure?: Measure | null; time?: string | null; routineId?: string | null }): string | null;
+  /** `day` is today unless it says another one, never a later one. */
+  logHabit(habitId: string, input: HabitInput, day?: string): void;
+  countForYesterday(habitId: string): void;
+  editHabit(habitId: string, patch: Partial<Habit>, summary: string): void;
+  /** Frequency or quantity, from today on. */
+  setHabitPlan(habitId: string, patch: Partial<Omit<HabitPlan, "from">>): void;
+  setVersions(habitId: string, versions: Versions | null): void;
+  suggestVersions(habitId: string): Promise<Versions | null>;
+  pauseHabit(habitId: string, until: string | null): void;
+  resumeHabit(habitId: string): void;
+  archiveHabit(habitId: string): void;
+  restoreHabit(habitId: string): void;
+  reserveHabit(habitId: string, when: When, blockId?: string | null): void;
+  taskToHabit(taskId: string): string | null;
+  addRoutine(fields: { name: string; part?: DayPart | null; days?: number[] }): string | null;
+  editRoutine(routineId: string, patch: Partial<Routine>, summary: string, toast?: string): void;
+  setRoutineHabits(routineId: string, habitIds: string[], summary: string): void;
+  addRoutineStep(routineId: string, step: { id: string } | { name: string }): void;
+  setRoutineDays(routineId: string, days: number[], alsoHabits: boolean): void;
+  finishRoutine(routineId: string, day?: string): void;
+  setNotices(patch: Partial<Pick<Preferences, "habitsInCalendar" | "reminders" | "systemNotices" | "noticeNames">>): void;
   // Projects
   addProject(name: string): string | null;
   editProject(projectId: string, patch: Partial<Project>, summary: string): void;
@@ -97,7 +123,8 @@ export interface AppState {
   exportCopy(): string;
   importCopy(text: string): Promise<boolean>;
   // Hard days and returns
-  applyRescue(decisions: Record<string, Decision>): void;
+  /** `resting`: habits that take a break, all in the same change. */
+  applyRescue(decisions: Record<string, Decision>, resting?: string[]): void;
   endReturn(): void;
   deleteExamples(): void;
 }

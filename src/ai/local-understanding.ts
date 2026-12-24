@@ -3,12 +3,13 @@ import { nextMonday } from "@/domain/actions";
 import { capitalize, lowerFirst, mentioned, plain } from "@/domain/text";
 import type { Repeat, TaskIntent } from "@/domain/types";
 import type { OrganizedItem, Understood } from "./contract";
+import { habitSentence, habitIdea, type HabitWorld } from "./local-habits";
 import { isInfinitive, organizeLocally, readWhen, splitIdeas } from "./local-parser";
 
 /** Rule-based understanding for demo mode. Handles simple wording and admits when it does not understand. */
 
 export interface KnownTask { ref: string; title: string }
-interface Input { text: string; today: string; tasks: KnownTask[]; projects?: { ref: string; name: string }[]; /** The task the conversation was about. */ focus: string | null }
+interface Input { text: string; today: string; tasks: KnownTask[]; projects?: { ref: string; name: string }[]; habits?: KnownTask[]; routines?: { ref: string; name: string }[]; /** The task the conversation was about. */ focus: string | null }
 
 const FEELING = /\b((estoy|ando|voy|me siento|me encuentro) (muy |super |tan |un poco |bastante |fatal|mal|totalmente )*(agobiad|desbordad|saturad|estresad|agotad|cansad|bloquead|abrumad|perdid|triste|nervios|frustrad|desanimad|fatal|mal)\w*|no (puedo mas|puedo con (todo|nada|tanto)|llego a todo|doy abasto|se por donde empezar)|todo me (supera|puede)|me supera todo|(que|menudo) agobio|es demasiado)\b/;
 const READY = /^(vamos|venga|dale|al lio|empecemos|estoy list[oa]|a por ello)\b|\b(con|tengo) (muchas )?ganas\b/;
@@ -39,8 +40,8 @@ const NOTE_DOWN = /^(?:(?:puedes|podrias) )?(?:apunta(?:r|me)?|anota(?:r|me)?|an
 const MAYBE = /^(igual|quiza|quizas|a lo mejor|tal vez|puede que|y si)\b/;
 const BEFORE = /^(antes de|para) ([a-z]+(?:ar|er|ir)\w* .+?),? (?:primero |antes )?(?:tengo que|necesito|hay que|debo) (.+)$/;
 
-export function understandLocally({ text, today, tasks, projects = [], focus }: Input): Understood {
-  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], project_actions: [], asks_day: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { reminder: false, question: null } };
+export function understandLocally({ text, today, tasks, projects = [], habits = [], routines = [], focus }: Input): Understood {
+  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], project_actions: [], habit_actions: [], asks_day: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { reminder: false, question: null } };
   const act = (intent: TaskIntent, phrase: string, date: string | null = null, more: Partial<Understood["task_actions"][number]> = {}) => {
     const found = mentioned(phrase, tasks).map((task) => task.ref);
     // "Ya está" or "me he atascado", with nothing else, talks about the current task.
@@ -55,10 +56,13 @@ export function understandLocally({ text, today, tasks, projects = [], focus }: 
   const known = (phrase: string) => mentioned(phrase, tasks).length > 0 || (!!focus && !hasSubject(phrase));
   const addItems = (idea: string) => { for (const item of organizeLocally(idea, today, "adaptive").items) result.new_items.push(item); };
 
+  const world: HabitWorld = { habits, routines, tasks, today, add: (action) => { result.habit_actions.push(action); return true; } };
+
   for (const [, raw, mark] of text.normalize("NFC").matchAll(/([^\n.!?…;]+(?:\.(?=\S)[^\n.!?…;]+)*)([.!?…;]*)/g)) {
     const sentence = raw!.trim().replace(/^[¿¡]+/, "");
     const flat = plain(sentence);
     if (!flat) continue;
+    if (habitSentence(sentence, flat, world)) continue;
     if (NEXT.test(flat) && !/no se por donde/.test(flat)) { result.wants_next = true; if (READY.test(flat) && result.emotion === "none") result.emotion = "ready"; continue; }
     const asked = flat.match(WHAT_DAY);
     if (asked) {
@@ -114,6 +118,7 @@ export function understandLocally({ text, today, tasks, projects = [], focus }: 
     for (const idea of splitIdeas(sentence)) {
       const said = plain(idea);
       const { day } = when(idea, today);
+      if (habitIdea(idea, said, world, { done: DONE.test(said) && !NOT_DONE_VERBS.test(said.match(DONE)![1]!), partial: PARTIAL.test(said), notYet: NOT_YET.test(said), stuck: STUCK.test(said) })) continue;
       if (STUCK.test(said) && !/por donde empezar|puedo con (todo|nada|tanto)/.test(said)) { result.emotion = "stuck"; if (known(idea) || hasSubject(idea)) act("obstacle", idea); continue; }
       if (FEELING.test(said)) { result.emotion = "overwhelmed"; continue; }
       if (READY.test(said) && said.length < 25) { result.emotion = "ready"; result.wants_next = true; continue; }

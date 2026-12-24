@@ -62,3 +62,23 @@ export function sameTask(fresh: string, existing: string): "yes" | "maybe" | "no
   if (!verbsFit) return "no";
   return common === a.nouns.size && b.nouns.size - common <= 2 ? "yes" : "maybe";
 }
+
+/** Verbs that say nothing by themselves: "hacer yoga" is about yoga. */
+const LIGHT = new Set("hac sal ten pon da tom ir empez termin acab segu ido toc".split(" "));
+const ROOT_SKIP = new Set("habito habitos rutina rutinas pagina paginas minuto minutos min hora horas vez veces vaso vasos dia dias semana mes cada todo todos toda todas antes dormir anteayer lunes martes miercoles jueves viernes sabado domingo solo hasta quiero voy".split(" "));
+/** The part of a word that survives conjugation: "leído", "leí" and "leer" meet in "le". */
+function root(word: string): string {
+  if (/^(hecho|hice|hizo)$/.test(word)) return "hac";
+  if (word === "escrito") return "escrib";
+  if (/^(anduve|andado)$/.test(word)) return "and";
+  return word.replace(/(?:(?:ar|er|ir)(?:me|te|se|lo|la|los|las)?|ados?|adas?|idos?|idas?|ando|iendo|yendo|es|as|os|[aeiou]|s)$/, "");
+}
+export function roots(text: string): Set<string> {
+  const words = plain(text).split(/[^a-z0-9]+/).filter((word) => word.length > 1 && !/^\d/.test(word) && !SKIP.has(word) && !ROOT_SKIP.has(word));
+  return new Set(words.map(root).filter((part) => part && !LIGHT.has(part)));
+}
+/** How much of a title a sentence talks about: shared words that carry meaning. */
+export function sharedRoots(phrase: string, title: string): number {
+  const said = roots(phrase);
+  return [...roots(title)].filter((part) => said.has(part)).length;
+}

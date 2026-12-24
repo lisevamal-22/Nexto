@@ -4,7 +4,7 @@ import { addDays, dayOf, isDay, isTime, longDay, weekday } from "@/domain/dates"
 import type { Repeat, ScheduledBlock, Task } from "@/domain/types";
 import type { AppState, Core, When } from "./types";
 
-type Planning = Pick<AppState, "schedule" | "splitBlock" | "unschedule" | "setAppointment" | "setRepeat" | "skipOccurrence">;
+type Planning = Pick<AppState, "schedule" | "splitBlock" | "moveBlock" | "unschedule" | "setAppointment" | "setRepeat" | "skipOccurrence">;
 const tidy = (minutes: number) => Math.min(720, Math.max(5, Math.round(minutes) || 30));
 
 /** The rule that puts the series where this occurrence has been moved. */
@@ -15,7 +15,12 @@ function movedRepeat(repeat: Repeat, from: string, to: string): Repeat {
 
 export function planningSlice({ get, tools, commit, withTask }: Core): Planning {
   const say = (when: Pick<When, "day" | "start">) => `${longDay(when.day)}${when.start ? ` a las ${when.start}` : ""}`;
-  const withBlock = (id: string, action: (block: ScheduledBlock, task: Task) => void) => { const block = get().snapshot.blocks[id]; if (block) withTask(block.taskId, (task) => action(block, task)); };
+  const withBlock = (id: string, action: (block: ScheduledBlock, task: Task) => void) => { const block = get().snapshot.blocks[id]; if (block?.taskId) withTask(block.taskId, (task) => action(block, task)); };
+  const unscheduleTask = (blockId: string) => withBlock(blockId, (_, task) => {
+      const last = blocksOf(get().snapshot, task.id).length === 1;
+      const patch = last && (task.appointment || task.repeat) ? { tasks: { [task.id]: { ...task, appointment: false, repeat: null } } } : {};
+      commit({ blocks: { [blockId]: null }, ...patch }, { summary: `Sacaste «${task.title}» del calendario`, why: "La tarea sigue guardada.", toast: "Fuera del calendario. La tarea sigue guardada." });
+    });
   return {
     schedule: (taskId, when, blockId = null, scope = "one") => withTask(taskId, (task) => {
       if (!isDay(when.day) || (when.start !== null && !isTime(when.start))) return get().notify("Falta el día.");
@@ -43,11 +48,16 @@ export function planningSlice({ get, tools, commit, withTask }: Core): Planning 
       const other = buildBlock(task.id, second.day, second.start, block.minutes - half || 5, tools(), task.example);
       commit({ blocks: { [blockId]: { ...block, minutes: half }, [other.id]: other } }, { summary: `Repartiste «${task.title}» en dos ratos`, why: "Lo planeaste tú.", toast: `El segundo rato, el ${say(second)}.` });
     }),
-    unschedule: (blockId) => withBlock(blockId, (_, task) => {
-      const last = blocksOf(get().snapshot, task.id).length === 1;
-      const patch = last && (task.appointment || task.repeat) ? { tasks: { [task.id]: { ...task, appointment: false, repeat: null } } } : {};
-      commit({ blocks: { [blockId]: null }, ...patch }, { summary: `Sacaste «${task.title}» del calendario`, why: "La tarea sigue guardada.", toast: "Fuera del calendario. La tarea sigue guardada." });
-    }),
+    moveBlock(blockId, when) {
+      const block = get().snapshot.blocks[blockId];
+      if (block?.habitId) get().reserveHabit(block.habitId, { ...when, minutes: block.minutes }, blockId);
+      else if (block?.taskId) get().schedule(block.taskId, { ...when, minutes: block.minutes }, blockId);
+    },
+    unschedule(blockId) {
+      const { snapshot } = get(), habit = snapshot.blocks[blockId]?.habitId;
+      if (habit) commit({ blocks: { [blockId]: null } }, { summary: `Quitaste un rato de «${snapshot.habits[habit]?.name ?? ""}»`, why: "El hábito sigue igual.", toast: "Rato quitado. El hábito sigue igual." });
+      else unscheduleTask(blockId);
+    },
     setAppointment: (taskId, appointment) => withTask(taskId, (task) => {
       if (appointment && !blocksOf(get().snapshot, taskId).some((block) => block.start)) return get().notify("Ponle antes un día y una hora.");
       commit({ tasks: { [taskId]: { ...task, appointment } } }, { summary: `«${task.title}» ${appointment ? "es una cita a hora fija" : "ya no es una cita"}`, why: "Lo cambiaste tú." });

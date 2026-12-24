@@ -56,6 +56,7 @@ Possible dependencies between items are detected as suggestions and are not acti
 | Flag possible duplicates | Merge duplicates |
 | Record progress the user confirmed | Restructure a project |
 | Plan a task for a day or time the user named | Move an appointment |
+| Create a habit with a stated frequency, record it or skip today | Change a habit's frequency or amount, pause or archive it, create or change a routine |
 | Tag, prioritize or start a task when asked | Create, pause, finish or archive a project; put a task in one; set a repetition |
 
 Every automatic change is written to an activity log with what changed, why and how to undo it. If it is unclear which column applies, ask first.
@@ -102,11 +103,21 @@ A task can have three effort levels. Example, "Estudiar inglés": **Mínimo** op
 | X times per week | Any day until the weekly count is met | Count resets on Monday, with no debt |
 | Approximate frequency | A window, e.g. every 5 to 8 days after completion | Shown as "buen momento", never as late |
 
-Repeating tasks already use the first two rows. Only one real occurrence exists at a time; the following ones are drawn as "Previsto" and never accumulate.
+Habits use the four rows; repeating tasks, the first two. Only one real occurrence exists at a time; the following ones are drawn as "Previsto" and never accumulate.
 
 Example: washing hair every 2 days, planned for Monday and done on Tuesday, is next due on Thursday. Recurrence works on calendar dates in the user's time zone. Default zone: Europe/Madrid.
 
-A routine is a set of steps tracked separately. Three of five is recognized as meaningful progress. Completing them all adds an extra achievement.
+A routine is a set of steps tracked separately. Three of five is recognized as meaningful progress. Completing them all adds an extra achievement. A routine holds habits, not copies: a habit can be in several and is recorded once per day.
+
+**A habit is something practised; a task is something finished.** If it is unclear which one applies, ask. A habit never becomes late, never leaves debt and never shows what was not done. "Hoy no" needs no reason.
+
+**Records.** One per habit and day: done, partly done or skipped. A partial record always counts. Any of the three versions (Mínimo, Intermedio, Completo) is a full "hecho". Changing the frequency applies from that day on and never rewrites the past. A paused habit is not expected, suggested or reminded.
+
+**Recognition** is computed by code from the records, once per achievement, and is only ever taken back by undoing. No streaks, no levels, no penalties.
+
+**Reminders** are off until the user sets one, only work while the app is open, and the screen says so. Never repeated, never about something already done.
+
+**Treatments and medicines** are recorded and reminded, never negotiated: the assistant does not suggest, shrink, skip or re-schedule them.
 
 ## A7. Energy, rescue mode and return
 

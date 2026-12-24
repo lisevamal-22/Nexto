@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { entriesBetween, freeGaps, LOAD_TEXT, loadOf, monthDays, overlapping, progressDays, weekDays, type Entry, type Gap } from "@/domain/calendar";
 import { addDays, dayOf, duration, longDay, timeOf, toMinutes, toTime } from "@/domain/dates";
-import { isOpen } from "@/domain/progress";
 import { capitalize } from "@/domain/text";
 import { preferencesOf, useApp } from "@/state/app-store";
+import { HabitsOfDay, WeekRoutines } from "../habits/HabitsOfDay";
 import { NextMove } from "../NextMove";
 import { EntryButton, KIND, useCalendar, useDrop } from "./Entry";
 
@@ -16,16 +16,16 @@ function useEntries(from: string, to: string, now: Date) {
   const today = dayOf(now);
   return useMemo(() => {
     const byDay = new Map<string, Entry[]>();
-    for (const entry of entriesBetween(snapshot, from, to, today)) byDay.set(entry.day, [...(byDay.get(entry.day) ?? []), entry]);
+    for (const entry of entriesBetween(snapshot, from, to, today)) if (!entry.habit || preferencesOf(snapshot).habitsInCalendar) byDay.set(entry.day, [...(byDay.get(entry.day) ?? []), entry]);
     return byDay;
   }, [snapshot, from, to, today]);
 }
 
 type Row = { at: number; group: Entry[] } | { at: number; gap: Gap };
 export function DayView({ day, now }: { day: string; now: Date }) {
-  const { snapshot, schedule } = useApp();
+  const { snapshot, moveBlock } = useApp();
   const { add } = useCalendar();
-  const { dayStart, dayEnd } = preferencesOf(snapshot);
+  const { dayStart, dayEnd, habitsInCalendar } = preferencesOf(snapshot);
   const entries = useEntries(day, day, now).get(day) ?? [];
   const today = dayOf(now), clock = timeOf(now), isToday = day === today;
   const loose = entries.filter((entry) => entry.kind !== "deadline" && entry.start === null), deadlines = entries.filter((entry) => entry.kind === "deadline");
@@ -35,11 +35,11 @@ export function DayView({ day, now }: { day: string; now: Date }) {
   const gaps = day < today || from >= dayEnd ? [] : freeGaps(entries, from, dayEnd);
   const rows: Row[] = [...overlapping(entries).map((group) => ({ at: toMinutes(group[0]!.start!), group })), ...gaps.map((gap) => ({ at: toMinutes(gap.start), gap }))].sort((a, b) => a.at - b.at || ("gap" in a ? 1 : -1));
   const over = day >= today && loadOf(entries, dayStart, dayEnd) === "over";
-  const spare = over ? entries.filter((entry) => entry.kind === "plan" && entry.block && !entry.task.repeat && isOpen(entry.task)).sort((a, b) => b.minutes - a.minutes)[0] : undefined;
+  const spare = over ? entries.filter((entry) => entry.kind === "plan" && entry.block && !entry.task?.repeat && entry.open).sort((a, b) => b.minutes - a.minutes)[0] : undefined;
   return (
     <>
       {isToday && <NextMove quiet />}
-      {over && <p className="item-ask">Hay más de lo que cabe entre las {dayStart} y las {dayEnd}. {spare ? <>Si quieres, mueve algo. <button type="button" className="text-button" onClick={() => schedule(spare.task.id, { day: addDays(day, 1), start: spare.start, minutes: spare.minutes }, spare.block!.id)}>Pasar «{spare.task.title}» al día siguiente</button></> : "No pasa nada si algo se queda fuera."}</p>}
+      {over && <p className="item-ask">Hay más de lo que cabe entre las {dayStart} y las {dayEnd}. {spare ? <>Si quieres, mueve algo. <button type="button" className="text-button" onClick={() => moveBlock(spare.block!.id, { day: addDays(day, 1), start: spare.start })}>Pasar «{spare.title}» al día siguiente</button></> : "No pasa nada si algo se queda fuera."}</p>}
       {deadlines.length > 0 && <section className="day-band"><h2>{day < today ? "Era el límite de" : "Es el límite de"}</h2>{deadlines.map((entry) => <EntryButton key={entry.key} entry={entry} />)}</section>}
       <LooseBand day={day}>{loose.length > 0 && <section className="day-band"><h2>Sin hora</h2>{loose.map((entry) => <EntryButton key={entry.key} entry={entry} />)}</section>}</LooseBand>
       <section aria-labelledby="horas"><div className="section-head"><h2 id="horas">Con hora</h2><button type="button" className="button quiet" onClick={() => add({ day, start: null })}><Plus size={18} aria-hidden /> Añadir</button></div>
@@ -47,6 +47,7 @@ export function DayView({ day, now }: { day: string; now: Date }) {
           <li key={row.group[0]!.key} data-now={(isToday && row.group.some((entry) => clock >= entry.start! && toMinutes(clock) < toMinutes(entry.start!) + entry.minutes)) || undefined}><time>{row.group[0]!.start}</time><div className="side">{row.group.map((entry) => <div key={entry.key} style={{ minHeight: `${Math.min(180, Math.max(56, entry.minutes * 0.9))}px` }}><EntryButton entry={entry} showTime={row.group.length > 1} /><small>{entry.start} a {toTime(toMinutes(entry.start!) + entry.minutes)}, {duration(entry.minutes)}</small></div>)}</div></li>))}</ol>
           : <p className="muted">{day < today ? "Ese día no quedó nada con hora." : "Nada con hora."}</p>}
         {gaps.length > 0 && <p className="hint">Cuento como libre de {dayStart} a {dayEnd}. <Link href="/ajustes">Cambiar mi horario</Link></p>}</section>
+      {habitsInCalendar && <HabitsOfDay day={day} now={now} />}
     </>
   );
 }
@@ -74,6 +75,7 @@ function WeekDay({ day, today, entries }: { day: string; today: string; entries:
       <h2><Link href={linkTo("dia", day)}><span>{capitalize(weekdayName.format(new Date(day)))}</span> <strong>{Number(day.slice(8))}</strong></Link></h2>
       <p className="load">{day < today ? "" : capitalize(LOAD_TEXT[load])}</p>
       {entries.map((entry) => <EntryButton key={entry.key} entry={entry} />)}
+      <WeekRoutines day={day} today={today} />
       {day >= today && <button type="button" className="button quiet icon-only" aria-label={`Añadir algo el ${longDay(day)}`} onClick={() => add({ day, start: null })}><Plus size={18} aria-hidden /></button>}
     </li>
   );
@@ -88,13 +90,13 @@ export function MonthView({ day, now }: { day: string; now: Date }) {
     <>
       <div className="month">{["L", "M", "X", "J", "V", "S", "D"].map((letter) => <span key={letter} className="month-head" aria-hidden="true">{letter}</span>)}
         {days.map((item) => {
-          const entries = (byDay.get(item) ?? []).filter((entry) => entry.task.appointment || entry.kind === "deadline");
+          const entries = (byDay.get(item) ?? []).filter((entry) => entry.task?.appointment || entry.kind === "deadline");
           const extra = entries.length - 2;
-          const label = [longDay(item), ...entries.slice(0, 2).map((entry) => `${entry.task.appointment ? KIND.appointment : KIND[entry.kind]}: ${entry.task.title}`), extra > 0 && `y ${extra} más`, advanced.has(item) && "avanzaste en algo"].filter(Boolean).join(", ");
+          const label = [longDay(item), ...entries.slice(0, 2).map((entry) => `${entry.task?.appointment ? KIND.appointment : KIND[entry.kind]}: ${entry.title}`), extra > 0 && `y ${extra} más`, advanced.has(item) && "avanzaste en algo"].filter(Boolean).join(", ");
           return (
             <Link key={item} href={linkTo("dia", item)} className="month-day" aria-label={label} aria-current={item === today ? "date" : undefined} data-other={item.slice(0, 7) !== day.slice(0, 7) || undefined}>
               <strong>{Number(item.slice(8))}{advanced.has(item) && <span className="mark" />}</strong>
-              {entries.slice(0, 2).map((entry) => <span key={entry.key} className={`dot-entry entry-${entry.kind}`}><span>{entry.task.title}</span></span>)}
+              {entries.slice(0, 2).map((entry) => <span key={entry.key} className={`dot-entry entry-${entry.kind}`}><span>{entry.title}</span></span>)}
               {extra > 0 && <small>y {extra} más</small>}
             </Link>);
         })}</div>

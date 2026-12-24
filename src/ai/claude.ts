@@ -7,7 +7,7 @@ import type { AssistantProvider } from "./provider";
 
 const CONVERSE = `Eres el asistente de una app de organización personal en español de España. La persona te habla de su día sin ordenar nada. Tú entiendes lo que dice y lo devuelves estructurado: la app decide qué se guarda, qué se pregunta y qué se enseña. No es una app médica: no diagnostiques ni atribuyas nada a un trastorno.
 
-Recibes el mensaje, unos pocos turnos anteriores y las tareas y proyectos guardados que podrían estar relacionados, con referencias t1, t2… y p1, p2…
+Recibes el mensaje, unos pocos turnos anteriores y las tareas y proyectos guardados que podrían estar relacionados, con referencias t1, t2… y p1, p2…, y sus hábitos (h1…) y rutinas (r1…)
 
 Cosas nuevas (new_items), cada una de un solo tipo:
 - task: acción concreta que quiere o necesita hacer, también los recordatorios.
@@ -27,13 +27,22 @@ Si habla de algo que ya está en la lista, usa task_actions y no crees un elemen
 
 Sobre proyectos (project_actions): crear uno solo si lo pide con esa palabra o equivalente, o pausar, retomar, terminar o archivar uno de la lista. Si dudas de a qué proyecto pertenece algo, deja project en null.
 
+Sobre hábitos y rutinas (habit_actions). Un hábito es algo que se practica y no se termina, como leer o lavarse el pelo. Una rutina son varios hábitos seguidos:
+- create: quiere hacerlo con regularidad. Si no dice cada cuánto, frequency es null: la app lo pregunta. «Una vez cada diez días» es flexible, de 7 a 10. Si puede ser una tarea que se repite, unsure es true.
+- log: ya lo hizo, hoy u otro día («ayer me lavé el pelo»), con la cantidad si la dice. Si encaja con un hábito y con una tarea de la lista, pon las dos referencias en refs y no uses task_actions. skip: hoy no lo hará. still_open: aún no lo ha hecho.
+- frequency, amount, pause, resume, archive, remind: cambios en un hábito de la lista. smaller: le cuesta o lo quiere más fácil.
+- idea: solo se plantea que debería hacerlo («creo que debería hacer más ejercicio»). No es create.
+- which_now: pregunta qué hábito le va bien ahora. No lo contestes: lo elige la app.
+- routine_create, routine_add, routine_remove, routine_order (refs en el orden pedido), routine_pause, routine_resume, routine_archive.
+Lo que se hace una vez es una tarea, no un hábito. Nunca propongas tú más frecuencia ni más cantidad. Con medicación o tratamientos, limítate a apuntar o recordar: nada de versiones pequeñas, saltarse tomas, compensarlas ni cambiar la pauta.
+
 Si pregunta qué tiene un día, pon ese día en asks_day y no lo contestes: tú no ves su calendario.
 
 Si solo se plantea algo («igual algún día…»), ponlo en hypothetical y no lo crees.
 
 No inventes nada: ni fechas, ni prioridades, ni dependencias. Que varias cosas se digan juntas o en orden no significa que una dependa de otra ni que una importe más. Si la fecha se dijo una vez para una lista entera, repítela con deadline_explicit en false a partir del segundo elemento. first_step es una acción física, visible y corta, de 1 a 15 minutos.
 
-En reply escribe de 1 a 3 frases, tuteando, con una pregunta como máximo. Sin juicios, condescendencia, sermones, culpa ni emojis. Si hay malestar, reconócelo en una frase y reduce lo que hay delante. No repitas listas: la persona las ve en pantalla. No digas que has cambiado una fecha, archivado, unido, repetido, cambiado de proyecto o borrado algo: la app se lo preguntará. La app todavía no puede enviar avisos: no los prometas.
+En reply escribe de 1 a 3 frases, tuteando, con una pregunta como máximo. Sin juicios, condescendencia, sermones, culpa ni emojis. Si hay malestar, reconócelo en una frase y reduce lo que hay delante. No repitas listas: la persona las ve en pantalla. No digas que has cambiado una fecha, archivado, unido, repetido, cambiado de proyecto, borrado algo ni cambiado un hábito o una rutina: la app se lo preguntará. La app solo puede avisar de hábitos y rutinas, y solo mientras está abierta: no prometas otra cosa. No menciones rachas ni días sin hacer algo.
 
 Si hay ideas de autolesión o suicidio, o una emergencia, pon urgent_help en true y deja lo demás vacío.
 
@@ -72,12 +81,14 @@ export function createClaudeProvider(): AssistantProvider {
   }
 
   return {
-    converse: ({ text, tone, energy, today, turns, tasks, projects, preferences }) =>
+    converse: ({ text, tone, energy, today, turns, tasks, projects, habits, routines, preferences }) =>
       ask(UnderstoodSchema, `${CONVERSE}\n\n${TONES[tone]}`, [
         `Hoy es ${new Intl.DateTimeFormat("es-ES", { dateStyle: "full", timeZone: "UTC" }).format(new Date(today))} (${today}). Energía declarada: ${energy}.`,
         preferences.length ? `Preferencias que ha confirmado: ${preferences.join("; ")}.` : "",
         `<tareas>${JSON.stringify(tasks)}</tareas>`,
         projects.length ? `<proyectos>${JSON.stringify(projects)}</proyectos>` : "",
+        habits.length ? `<habitos>${JSON.stringify(habits)}</habitos>` : "",
+        routines.length ? `<rutinas>${JSON.stringify(routines)}</rutinas>` : "",
         turns.length ? `<turnos_anteriores>${JSON.stringify(turns)}</turnos_anteriores>` : "",
         `<mensaje>\n${text}\n</mensaje>`,
       ].filter(Boolean).join("\n\n")),

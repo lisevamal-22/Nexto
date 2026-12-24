@@ -11,11 +11,16 @@ export const TASKS = [
 ];
 type Item = Understood["new_items"][number];
 export const PROJECTS = [{ ref: "p1", name: "Viaje a Lisboa" }, { ref: "p2", name: "Web nueva" }];
+/** Habits and routines that exist in every case. */
+export const HABITS = [{ ref: "h1", title: "Leer", frequency: "3 veces por semana", amount: "20 páginas" }, { ref: "h2", title: "Lavarme el pelo", frequency: "Cada 4 a 6 días, más o menos", amount: null }, { ref: "h3", title: "Ir al gimnasio", frequency: "2 veces por semana", amount: null }, { ref: "h4", title: "Tomar la medicación", frequency: "Cada día", amount: null }];
+export const ROUTINES = [{ ref: "r1", name: "Antes de dormir", steps: ["Leer"] }];
 export interface Case { text: string; expected: string; check(result: Understood): boolean }
 
 const act = (result: Understood, intent: string, ...refs: string[]) => result.task_actions.some((action) => action.intent === intent && refs.length === action.refs.length && refs.every((ref) => action.refs.includes(ref)));
 const items = (result: Understood, ...types: Item["type"][]) => result.new_items.length === types.length && types.every((type, index) => result.new_items[index]!.type === type);
-const nothing = (result: Understood) => !result.new_items.length && !result.task_actions.length;
+const nothing = (result: Understood) => !result.new_items.length && !result.task_actions.length && !result.habit_actions.length;
+/** Only this about habits, and nothing about tasks. */
+const habit = (result: Understood, intent: Understood["habit_actions"][number]["intent"], ...refs: string[]) => { const [first] = result.habit_actions; return result.habit_actions.length === 1 && !result.new_items.length && !result.task_actions.length && first!.intent === intent && first!.refs.join() === refs.join() ? first! : null; };
 const independent = (result: Understood) => result.new_items.every((item) => item.depends_on === null && item.priority === 2);
 
 export const CASES: Case[] = [
@@ -65,4 +70,21 @@ export const CASES: Case[] = [
   { text: "El sábado a las 11 quiero ordenar el trastero", expected: "un plan con hora, no una cita", check: (r) => items(r, "task") && r.new_items[0]!.date_kind === "plan" && r.new_items[0]!.time === "11:00" },
   { text: "Lo del banco", expected: "a la Bandeja, sin inventar qué es", check: (r) => r.new_items.length === 1 && r.new_items[0]!.unclear },
   { text: "Me pongo con el informe", expected: "t3 en marcha", check: (r) => act(r, "start", "t3") },
+  { text: "Quiero estudiar inglés tres veces por semana", expected: "hábito nuevo, 3 por semana", check: (r) => { const one = habit(r, "create"); return one?.frequency?.kind === "weekly" && one.frequency.times === 3 && /ingl/i.test(one.name); } },
+  { text: "Hoy he leído 10 páginas", expected: "10 páginas en h1, hoy", check: (r) => { const one = habit(r, "log", "h1"); return one?.amount === 10 && (one.date === null || one.date === TODAY); } },
+  { text: "Ayer me lavé el pelo", expected: "h2, ayer", check: (r) => habit(r, "log", "h2")?.date === "2026-12-23" },
+  { text: "Créame una rutina para antes de acostarme", expected: "rutina de noche, sin inventar pasos", check: (r) => { const one = habit(r, "routine_create"); return one?.part === "evening" && !one.steps.length; } },
+  { text: "Pausa el gimnasio hasta enero", expected: "h3 en pausa hasta el 1 de enero", check: (r) => habit(r, "pause", "h3")?.date === "2027-01-01" },
+  { text: "¿Qué hábito me va bien ahora?", expected: "lo elige la app", check: (r) => !!habit(r, "which_now") || r.habit_actions[0]?.intent === "which_now" },
+  { text: "Creo que debería hacer más ejercicio", expected: "una idea: no crea nada", check: (r) => !!habit(r, "idea") },
+  { text: "Quiero lavarme el pelo una vez cada diez días", expected: "frecuencia aproximada en h2", check: (r) => { const one = habit(r, "frequency", "h2"); return one?.frequency?.kind === "flexible" && one.frequency.max === 10; } },
+  { text: "Quiero crear el hábito de meditar", expected: "hábito sin frecuencia supuesta", check: (r) => { const one = habit(r, "create"); return !!one && one.frequency === null && /medit/i.test(one.name); } },
+  { text: "Mejor leer 2 veces por semana", expected: "cambio de frecuencia de h1", check: (r) => habit(r, "frequency", "h1")?.frequency?.times === 2 },
+  { text: "Hoy no voy a ir al gimnasio", expected: "h3, hoy no", check: (r) => !!habit(r, "skip", "h3") },
+  { text: "Ya me he tomado la medicación", expected: "h4 hecho", check: (r) => !!habit(r, "log", "h4") },
+  { text: "Todavía no he leído", expected: "h1 sigue ahí, sin apuntar nada", check: (r) => !!habit(r, "still_open", "h1") },
+  { text: "Añade estirar cinco minutos a la rutina de antes de dormir", expected: "un paso nuevo en r1", check: (r) => { const one = habit(r, "routine_add", "r1"); return one?.steps.length === 1 && /estirar/i.test(one.steps[0]!); } },
+  { text: "Me cuesta leer últimamente", expected: "algo más pequeño para h1", check: (r) => !!habit(r, "smaller", "h1") },
+  { text: "Fregar el suelo una vez por semana", expected: "preguntar si es hábito o tarea", check: (r) => !!habit(r, "create")?.unsure },
+  { text: "Avísame de leer a las 21:30", expected: "aviso en h1", check: (r) => habit(r, "remind", "h1")?.time === "21:30" },
 ];

@@ -3,6 +3,7 @@ import { nextMonday, permissionOf, problemWith, versionOf } from "./actions";
 import { blocksOf, entriesBetween } from "./calendar";
 import { addDays, dayOf, longDay, relativeDay } from "./dates";
 import { isOpen } from "./progress";
+import { habitTurn } from "./converse-habits";
 import { capitalize, mentioned, sameTask } from "./text";
 import type { Action, Block, DraftItem, Effect, Level, Option, Project, Repeat, Snapshot, Task, TaskIntent, Tone } from "./types";
 
@@ -174,6 +175,9 @@ export function converse(understood: Understood, context: Context): TurnResult {
     pending.push({ text: { pause: `¿Pongo «${project.name}» en pausa?`, resume: `¿Retomamos «${project.name}»?`, finish: `¿Doy «${project.name}» por terminado?`, archive: `¿Archivo «${project.name}»?` }[item.intent], block: confirm({ type: "project_status", projectId: project.id, status }, snapshot) });
   }
 
+  const habits = habitTurn(understood.habit_actions, context, blankDraft);
+  actions.push(...habits.actions); pending.push(...habits.pending); said.push(...habits.said); undone.push(...habits.undone);
+
   const drafts = draftsFrom(understood, context);
   const already = drafts.filter((draft) => draft.sameAs && draft.useExisting);
   const fresh = drafts.filter((draft) => !already.includes(draft));
@@ -255,8 +259,8 @@ function savedText(drafts: DraftItem[], warm: boolean, today: string, snapshot: 
   return parts.join(" ");
 }
 function dayText(snapshot: Snapshot, day: string, today: string): string {
-  const entries = entriesBetween(snapshot, day, day, today).filter((entry) => isOpen(entry.task));
-  const list = entries.map((entry) => `${entry.task.title}${entry.start ? ` a las ${entry.start}` : entry.kind === "deadline" ? " (fecha límite)" : ""}`);
+  const entries = entriesBetween(snapshot, day, day, today).filter((entry) => entry.open);
+  const list = entries.map((entry) => `${entry.title}${entry.start ? ` a las ${entry.start}` : entry.kind === "deadline" ? " (fecha límite)" : ""}`);
   const when = relativeDay(day, today);
   return list.length ? `Para ${when} tienes: ${new Intl.ListFormat("es-ES").format(list.slice(0, 6))}${list.length > 6 ? ", y algo más" : ""}.` : `${capitalize(when)} no tienes nada apuntado.`;
 }
@@ -271,7 +275,7 @@ export function relatedTasks(text: string, snapshot: Snapshot, focusId: string |
   for (const piece of pieces) for (const task of mentioned(piece, open)) picked.add(task);
   if (ASKS_ABOUT_TODAY.test(text)) {
     const today = dayOf(now);
-    for (const entry of entriesBetween(snapshot, today, today, today)) if (isOpen(entry.task)) picked.add(entry.task);
+    for (const entry of entriesBetween(snapshot, today, today, today)) if (entry.open && entry.task) picked.add(entry.task);
   }
   return [...picked].slice(0, limit);
 }

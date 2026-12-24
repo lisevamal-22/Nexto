@@ -20,7 +20,7 @@ const LOG_LIMIT = 200;
 
 export function createBrowserStore(name = "organizacion-personal"): DataStore {
   let connection: Promise<IDBPDatabase> | null = null;
-  const db = () => (connection ??= openDB(name, 3, {
+  const db = () => (connection ??= openDB(name, 4, {
     async upgrade(database, from, _to, tx) {
       if (from < 1) {
         for (const collection of FIRST_COLLECTIONS) database.createObjectStore(collection, { keyPath: "id" });
@@ -46,11 +46,20 @@ export function createBrowserStore(name = "organizacion-personal"): DataStore {
         for (let cursor = await tx.objectStore("messages").openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(upgradeMessage(cursor.value));
         for (let cursor = await tx.objectStore(LOG).openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(upgradeEntry(cursor.value, appointments));
       }
+      // Version 4 only adds: nothing saved before changes.
+      if (from < 4) for (const collection of ["habits", "habitLogs", "routines", "routineLogs", "rewards"]) database.createObjectStore(collection, { keyPath: "id" });
     },
     // Another tab needs a newer version: let go so it can continue.
     blocking(_current, _blocked, event) { (event.target as IDBDatabase).close(); connection = null; },
   }).catch((error) => { connection = null; throw error; }));
   const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(name);
+
+  /** Old entries leave the log apart from the saving itself, so they never hold it back. */
+  async function trimLog() {
+    const tx = (await db()).transaction(LOG, "readwrite");
+    const keys = await tx.store.index("at").getAllKeys();
+    await Promise.all([...keys.slice(0, -LOG_LIMIT).map((key) => tx.store.delete(key)), tx.done]);
+  }
 
   return {
     async load() {
@@ -74,11 +83,11 @@ export function createBrowserStore(name = "organizacion-personal"): DataStore {
           work.push(value === null ? target.delete(id) : target.put(value));
         }
       }
-      if (entries?.length) {
-        for (const entry of entries) work.push(tx.objectStore(LOG).put(entry));
-        work.push(tx.objectStore(LOG).index("at").getAllKeys().then((keys) => Promise.all(keys.slice(0, -LOG_LIMIT).map((key) => tx.objectStore(LOG).delete(key)))));
-      }
+      for (const entry of entries ?? []) work.push(tx.objectStore(LOG).put(entry));
+      // Sealed at once: whatever was just written survives closing or reloading the page right after.
+      tx.commit();
       await Promise.all([...work, tx.done]);
+      if (entries?.length) await trimLog().catch(() => {});
       channel?.postMessage("changed");
     },
     async replace(snapshot) {

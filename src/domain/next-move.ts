@@ -8,6 +8,8 @@ import type { ActivityEvent, DayPart, Energy, Project, ScheduledBlock, Task } fr
 
 export type Factor = "deadline" | "priority" | "energy" | "short" | "difficulty" | "progress" | "preference" | "rhythm" | "obstacle" | "plan" | "gap";
 export interface Candidate {
+  kind: "task";
+  id: string;
   task: Task;
   score: number;
   factors: Record<Factor, number>;
@@ -74,7 +76,7 @@ export function scoreTask(task: Task, energy: Energy, events: ActivityEvent[], n
   const score = Object.values(factors).reduce((sum, value) => sum + value, 0);
   const reason = explain(factors, left, energy, situation.obstacle, plan, situation.appointment);
   const gentle = energy === "low" && task.energy === "low" && !reason.includes("poca energía");
-  return { task, score, factors, reason: gentle ? `${reason} Además, pide poca energía.` : reason };
+  return { kind: "task", id: task.id, task, score, factors, reason: gentle ? `${reason} Además, pide poca energía.` : reason };
 }
 
 /** One sentence built from the factor that weighed the most, so the reason is always the real one. */
@@ -119,7 +121,7 @@ export interface RankInput {
 export function rankTasks(input: RankInput): Candidate[] {
   const { tasks, projects = {}, blocks = {}, now } = input;
   const byTask = new Map<string, ScheduledBlock[]>();
-  for (const block of Object.values(blocks)) byTask.set(block.taskId, [...(byTask.get(block.taskId) ?? []), block]);
+  for (const block of Object.values(blocks)) if (block.taskId) byTask.set(block.taskId, [...(byTask.get(block.taskId) ?? []), block]);
   const situation = { ...input.situation, appointment: nextAppointment({ tasks, blocks }, now) };
   return Object.values(tasks).flatMap((task) => {
     if (!isAvailable(task, tasks, now, projects) || input.skipped?.has(task.id)) return [];

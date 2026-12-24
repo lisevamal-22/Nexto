@@ -1,6 +1,7 @@
 import { askAssistant } from "@/ai/client";
 import { SmallerSchema } from "@/ai/contract";
 import { buildBlock, buildProject, buildTask, finishTask, halfDone, nextMonday, postponeTask, setProjectStatus, stepDone } from "@/domain/actions";
+import { pauseHabit } from "@/domain/habit-actions";
 import { applyChanges, mergeChanges, type ChangeEntry, type Changes } from "@/domain/changes";
 import { addDays, dayOf, instantAt, isDay, longDay } from "@/domain/dates";
 import { allStepsDone, isOpen } from "@/domain/progress";
@@ -111,8 +112,8 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
     removeDependency: (taskId, onId) => withTask(taskId, (task) => { commit({ tasks: { [taskId]: { ...task, dependsOn: task.dependsOn.filter((link) => link.taskId !== onId) } } }, { summary: `«${task.title}» ya no espera a otra`, why: "Lo cambiaste tú." }); }),
     deleteForever(itemId) {
       const { snapshot, log } = get();
-      const title = snapshot.tasks[itemId]?.title ?? snapshot.projects[itemId]?.name ?? "";
-      const name = snapshot.tasks[itemId]?.status === "archived" ? "tasks" : snapshot.projects[itemId]?.status === "archived" ? "projects" : null;
+      const title = snapshot.tasks[itemId]?.title ?? (snapshot.projects[itemId] ?? snapshot.habits[itemId] ?? snapshot.routines[itemId])?.name ?? "";
+      const name = snapshot.tasks[itemId]?.status === "archived" ? "tasks" : (["projects", "habits", "routines"] as const).find((key) => snapshot[key][itemId]?.status === "archived");
       if (!name) return;
       const changes = withRelations(snapshot, { [name]: { [itemId]: null } });
       const written = applyChanges(snapshot, changes, { id: uid(), at: "", actor: "user", summary: "", why: "" });
@@ -121,7 +122,11 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
       const cleanLog = log.map((entry) => {
         const kept = { ...entry.before }; let touched = false;
         if (kept[name] && itemId in kept[name]) { kept[name] = Object.fromEntries(Object.entries(kept[name]).filter(([id]) => id !== itemId)); touched = true; }
-        if (kept.blocks) { const blocks = Object.entries(kept.blocks).filter(([id, block]) => (block ?? snapshot.blocks[id])?.taskId !== itemId); if (blocks.length !== Object.keys(kept.blocks).length) { kept.blocks = Object.fromEntries(blocks); touched = true; } }
+        if (kept.blocks) { const blocks = Object.entries(kept.blocks).filter(([id, block]) => (block ?? snapshot.blocks[id])?.taskId !== itemId && (block ?? snapshot.blocks[id])?.habitId !== itemId); if (blocks.length !== Object.keys(kept.blocks).length) { kept.blocks = Object.fromEntries(blocks); touched = true; } }
+        if (name === "habits" || name === "routines") for (const key of ["habitLogs", "routineLogs", "rewards"] as const) {
+          const records = Object.entries(kept[key] ?? {}), rest = records.filter(([id]) => !id.includes(itemId));
+          if (rest.length !== records.length) { (kept as Record<string, unknown>)[key] = Object.fromEntries(rest); touched = true; }
+        }
         if (!touched && !entry.summary.includes(`«${title}»`)) return entry;
         const next = { ...entry, before: kept, summary: "Un cambio relacionado con algo que ya has eliminado", why: "", undone: entry.undone || touched };
         entries.push(next);
@@ -129,7 +134,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
       });
       set({ snapshot: written.snapshot, log: cleanLog });
       persist(written.written, entries);
-      get().notify("Eliminada para siempre.");
+      get().notify(name === "tasks" || name === "routines" ? "Eliminada para siempre." : "Eliminado para siempre.");
     },
     editTask: (taskId, patch, summary) => withTask(taskId, (task) => { commit({ tasks: { [taskId]: { ...task, ...patch } } }, { summary: `${summary} en «${task.title}»`, why: "Lo cambiaste tú." }); }),
 
@@ -162,11 +167,12 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
       commit(changes, { summary: `Quitaste «${itemTitle(item)}»`, why: "Lo quitaste tú.", toast: item.type === "task" || item.type === "project" ? "Quitado. Queda en el archivo." : "Quitado." });
     },
 
-    applyRescue(decisions) {
+    applyRescue(decisions, resting = []) {
       const { snapshot } = get();
       const today = dayOf(new Date());
       const changes: Changes[] = [];
-      const count = { later: 0, smaller: 0, drop: 0, date: 0 };
+      const count = { later: 0, smaller: 0, drop: 0, date: 0, rest: 0 };
+      for (const id of resting) if (snapshot.habits[id]) { count.rest++; changes.push(pauseHabit(snapshot.habits[id], addDays(today, 7), today)); }
       for (const [id, decision] of Object.entries(decisions)) {
         const task = snapshot.tasks[id];
         if (!task || !isOpen(task)) continue;
@@ -177,7 +183,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
         else if (isDay(day)) { count.date++; changes.push({ tasks: { [id]: { ...task, deadline: day, deadlineConfirmed: true } } }); }
         else if (step) { count.smaller++; changes.push({ tasks: { [id]: insertStep(task, step, uid()) } }); }
       }
-      const words = [count.later && `${count.later} para más adelante`, count.smaller && `${count.smaller} más pequeñas`, count.date && `${count.date} con otra fecha`, count.drop && `${count.drop} archivadas`].filter(Boolean).join(", ");
+      const words = [count.later && `${count.later} para más adelante`, count.smaller && `${count.smaller} más pequeñas`, count.date && `${count.date} con otra fecha`, count.drop && `${count.drop} archivadas`, count.rest && `${count.rest} ${count.rest === 1 ? "hábito descansa" : "hábitos descansan"} una semana`].filter(Boolean).join(", ");
       if (changes.length) commit(mergeChanges(...changes), { summary: `Repasaste lo pendiente: ${words}`, why: "Lo decidiste en el repaso.", toast: "Hecho. Todo se puede deshacer." });
       set((state) => ({ rejections: 0, situation: { ...state.situation, obstacle: "motivation" } }));
     },

@@ -23,7 +23,7 @@ export function TodayView({ now }: { now: Date }) {
   const today = dayOf(now);
   const tasks = useMemo(() => {
     const doing = all(snapshot).filter((task) => task.status === "doing" && !isPostponed(task, now) && !isResting(task, snapshot.projects)).sort(newest);
-    const planned = entriesBetween(snapshot, today, today, today).map((entry) => entry.task).filter((task) => isOpen(task) && !isResting(task, snapshot.projects));
+    const planned = entriesBetween(snapshot, today, today, today).flatMap((entry) => entry.task ?? []).filter((task) => isOpen(task) && !isResting(task, snapshot.projects));
     return [...new Map([...planned, ...doing].map((task) => [task.id, task])).values()];
   }, [snapshot, today, now]);
   const passed = datePassed(snapshot.tasks, now, snapshot.projects).length > 0;
@@ -44,7 +44,7 @@ export function UpcomingView({ now }: { now: Date }) {
   const days = useMemo(() => {
     const byDay = new Map<string, Map<string, Task>>();
     for (const entry of entriesBetween(snapshot, addDays(today, 1), addDays(today, 365), today)) {
-      if (entry.kind === "forecast" || !isOpen(entry.task) || isResting(entry.task, snapshot.projects)) continue;
+      if (!entry.task || entry.kind === "forecast" || !isOpen(entry.task) || isResting(entry.task, snapshot.projects)) continue;
       byDay.set(entry.day, (byDay.get(entry.day) ?? new Map()).set(entry.task.id, entry.task));
     }
     return [...byDay].map(([day, tasks]) => ({ day, tasks: [...tasks.values()] }));
@@ -145,7 +145,7 @@ export function DoneView({ now }: { now: Date }) {
       {moved.length > 0 && <section><h2>Has avanzado esta semana en</h2><TaskList tasks={moved} now={now} /></section>}
       <section><h2>Terminadas</h2>{done.length ? <TaskList tasks={done} now={now} action={(task) => <button type="button" className="text-button" onClick={() => restore(task.id)}>No está terminada</button>} /> : <p className="muted">Aquí irá quedando lo que termines.</p>}</section>
       {(archived.length > 0 || projects.length > 0) && <section><h2>Archivadas</h2><p className="muted">Ya no hacían falta. Siguen aquí por si cambias de idea.</p>
-        {projects.length > 0 && <ul className="task-list">{projects.map((project) => <li key={project.id} className="task-row"><ProjectMark project={project} /><div className="task-text"><Link href={`/tareas/proyecto/${project.id}`}>{project.name}</Link></div><button type="button" className="text-button" onClick={() => changeProject(project.id, project.statusBefore ?? "active")}>Recuperar</button><DeleteForever id={project.id} name={project.name} project /></li>)}</ul>}
+        {projects.length > 0 && <ul className="task-list">{projects.map((project) => <li key={project.id} className="task-row"><ProjectMark project={project} /><div className="task-text"><Link href={`/tareas/proyecto/${project.id}`}>{project.name}</Link></div><button type="button" className="text-button" onClick={() => changeProject(project.id, project.statusBefore ?? "active")}>Recuperar</button><DeleteForever id={project.id} name={project.name} kind="project" /></li>)}</ul>}
         {archived.length > 0 && <TaskList tasks={archived} now={now} action={(task) => <><button type="button" className="text-button" onClick={() => restore(task.id)}>Recuperar</button><DeleteForever id={task.id} name={task.title} /></>} />}</section>}
     </>
   );

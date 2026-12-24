@@ -2,13 +2,17 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { mergeMoves, rankHabits, type HabitMove, type Move } from "@/domain/habit-moves";
+import { activityOf, measureText, planAt } from "@/domain/habits";
 import { rankTasks } from "@/domain/next-move";
 import { SCORING } from "@/domain/scoring-config";
 import { allStepsDone, isOpen } from "@/domain/progress";
 import { currentStep, effortOf } from "@/domain/steps";
 import type { Energy } from "@/domain/types";
 import { preferencesOf, situationOf, useApp } from "@/state/app-store";
+import { dayOf } from "@/domain/dates";
+import { ProjectMark } from "./ProjectMark";
 import { useNow } from "./useNow";
 
 const ENERGY: [Energy, string][] = [["low", "Baja"], ["medium", "Media"], ["high", "Alta"]];
@@ -28,17 +32,29 @@ export function EnergyPicker() {
 export function useRanking({ projectId = null, includeLater = false }: { projectId?: string | null; includeLater?: boolean } = {}) {
   const { snapshot, skipped, situation } = useApp();
   const now = useNow();
-  return useMemo(() => rankTasks({ tasks: snapshot.tasks, projects: snapshot.projects, blocks: snapshot.blocks, includeLater, events: preferencesOf(snapshot).detectPatterns ? Object.values(snapshot.events) : [], situation: situationOf({ snapshot, situation }), energy: preferencesOf(snapshot).energy, now: new Date(Math.max(now.getTime(), Date.now())), skipped }).filter((candidate) => !projectId || candidate.task.projectId === projectId), [snapshot, skipped, situation, now, projectId, includeLater]);
+  return useMemo(() => rankTasks({ tasks: snapshot.tasks, projects: snapshot.projects, blocks: snapshot.blocks, includeLater, events: preferencesOf(snapshot).detectPatterns ? activityOf(snapshot) : [], situation: situationOf({ snapshot, situation }), energy: preferencesOf(snapshot).energy, now: new Date(Math.max(now.getTime(), Date.now())), skipped }).filter((candidate) => !projectId || candidate.task.projectId === projectId), [snapshot, skipped, situation, now, projectId, includeLater]);
 }
 
-export function NextMove({ taskId = null, projectId = null, quiet = false }: { taskId?: string | null; projectId?: string | null; /** Smaller, for pages where it is not the only thing. */ quiet?: boolean }) {
+/** Tasks and habits together, for wherever the question is "what now". */
+export function useMoves({ includeLater = false, tasksOnly = false }: { includeLater?: boolean; tasksOnly?: boolean } = {}): Move[] {
+  const { snapshot, skipped, situation } = useApp();
+  const now = useNow(), tasks = useRanking({ includeLater });
+  return useMemo(() => {
+    if (tasksOnly) return tasks;
+    const { energy, detectPatterns } = preferencesOf(snapshot), moment = new Date(Math.max(now.getTime(), Date.now()));
+    return mergeMoves(tasks, rankHabits({ snapshot, events: detectPatterns ? activityOf(snapshot) : [], energy, now: moment, skipped, situation: situationOf({ snapshot, situation }) }), moment);
+  }, [tasks, snapshot, skipped, situation, now, tasksOnly]);
+}
+
+export function NextMove({ taskId = null, projectId = null, quiet = false, tasksOnly = false }: { taskId?: string | null; projectId?: string | null; /** Rescue mode keeps habits out of sight. */ tasksOnly?: boolean; /** Smaller, for pages where it is not the only thing. */ quiet?: boolean }) {
   const app = useApp();
   const router = useRouter();
   const [pinned, setPinned] = useState<string | null>(taskId);
   const [showMore, setShowMore] = useState(false);
-  const ranking = useRanking({ projectId });
-  const wider = useRanking({ projectId, includeLater: true });
-  const best = (pinned ? wider.find((candidate) => candidate.task.id === pinned) : undefined) ?? ranking[0];
+  const own = (move: Move) => !projectId || (move.kind === "task" && move.task.projectId === projectId);
+  const ranking = useMoves({ tasksOnly: tasksOnly || !!projectId }).filter(own);
+  const wider = useMoves({ tasksOnly: tasksOnly || !!projectId, includeLater: true }).filter(own);
+  const best = (pinned ? wider.find((move) => move.id === pinned) : undefined) ?? ranking[0];
   const energy = preferencesOf(app.snapshot).energy;
   // A change of energy asks for a fresh recommendation.
   const lastEnergy = useRef(energy);
@@ -56,7 +72,7 @@ export function NextMove({ taskId = null, projectId = null, quiet = false }: { t
 
   if (!best && projectId) return null;
   if (!best) {
-    const passed = [...app.skipped].some((id) => !!app.snapshot.tasks[id] && isOpen(app.snapshot.tasks[id]));
+    const passed = [...app.skipped].some((id) => (!!app.snapshot.tasks[id] && isOpen(app.snapshot.tasks[id])) || !!app.snapshot.habits[id] || !!app.snapshot.routines[id]);
     return (
       <section className="move move-empty" aria-labelledby="siguiente">
         <div className="move-main"><p className="move-label" id="siguiente">Siguiente paso</p><h2>{passed ? "Eso era todo lo que tenía." : "No hay nada esperando."}</h2>
@@ -65,12 +81,15 @@ export function NextMove({ taskId = null, projectId = null, quiet = false }: { t
       </section>
     );
   }
+  const others = wider.filter((move) => move.id !== best.id).slice(0, 3);
+  const leave = (action: () => void) => () => { setPinned(null); setShowMore(false); action(); };
+  const more = showMore && others.length > 0 && <div className="move-others"><p>También podrías:</p><ul>{others.map((move) => (
+    <li key={move.id}><button type="button" onClick={() => { setPinned(move.id); setShowMore(false); }}><span>{move.kind === "task" ? move.task.title : move.title}</span><small>{move.kind === "task" ? `${currentStep(move.task).minutes} min para empezar` : move.routine ? `De «${move.routine.name}»` : "Hábito"}</small></button></li>))}</ul></div>;
+  if (best.kind === "habit") return <HabitNext move={best} quiet={quiet} leave={leave} more={more} onMore={others.length ? () => setShowMore(true) : null} tired={energy === "low"} />;
   const { task } = best;
   const step = currentStep(task);
   const done = task.microactions.filter((micro) => micro.doneAt).length;
   const complete = allStepsDone(task);
-  const others = wider.filter((candidate) => candidate.task.id !== task.id).slice(0, 3);
-  const leave = (action: () => void) => () => { setPinned(null); setShowMore(false); action(); };
   return (
     <section className={quiet ? "move move-quiet" : "move"} aria-labelledby="siguiente">
       <div className="move-main" key={`${task.id}-${step.title}`}>
@@ -91,8 +110,33 @@ export function NextMove({ taskId = null, projectId = null, quiet = false }: { t
           ["Ahora no, la semana que viene", leave(() => app.postpone(task.id, "week"))], ["Abrir la tarea", () => router.push(`/tareas/${task.id}`)], ["Descartar", leave(() => app.archive(task.id))],
         ]} />
       </div>
-      {showMore && others.length > 0 && <div className="move-others"><p>También podrías:</p><ul>{others.map((candidate) => { const other = currentStep(candidate.task); return (
-        <li key={candidate.task.id}><button type="button" onClick={() => { setPinned(candidate.task.id); setShowMore(false); }}><span>{candidate.task.title}</span><small>{other.minutes} min para empezar</small></button></li>); })}</ul></div>}
+      {more}
+    </section>
+  );
+}
+
+function HabitNext({ move, quiet, leave, more, onMore, tired }: { move: HabitMove; quiet: boolean; leave: (action: () => void) => () => void; more: ReactNode; onMore: (() => void) | null; tired: boolean }) {
+  const app = useApp();
+  const router = useRouter();
+  const { habit, routine } = move;
+  const { measure } = planAt(habit, dayOf(new Date()));
+  const start = routine ? `/empezar/rutina/${routine.id}` : `/empezar/habito/${habit.id}${move.level ? "?minimo" : ""}`;
+  return (
+    <section className={quiet ? "move move-quiet" : "move"} aria-labelledby="siguiente">
+      <div className="move-main" key={`${move.id}-${move.title}`}>
+        <p className="move-label" id="siguiente">Siguiente paso</p>
+        <h2>{move.title}</h2>
+        {(routine || move.level) && <p className="move-task">{move.level ? <>Para <strong>{habit.name}</strong>{routine ? `, de «${routine.name}»` : ""}</> : <>De <strong>{routine!.name}</strong></>}</p>}
+      </div>
+      <p className="move-time move-habit"><ProjectMark project={habit} size={72} /><small>{measure ? measureText(measure) : "Hábito"}</small></p>
+      <p className="move-reason">{move.reason}</p>
+      <div className="move-actions">
+        <button type="button" className="button primary large" onClick={() => router.push(start)}>Empezar</button>
+        <button type="button" className="button" onClick={leave(() => app.logHabit(habit.id, { do: "done", level: move.level }))}>Ya lo he hecho</button>
+        <button type="button" className="button" onClick={leave(() => app.skip(move.id))}>Otra sugerencia</button>
+        <MoreMenu items={[...(onMore ? [["Ver más opciones", onMore] as const] : []), ...(tired ? [] : [["Tengo poca energía", () => app.setEnergy("low")] as const]), ["Hoy no", leave(() => app.logHabit(habit.id, { do: "skip" }))], ["Abrir el hábito", () => router.push(`/habitos/${habit.id}`)]]} />
+      </div>
+      {more}
     </section>
   );
 }

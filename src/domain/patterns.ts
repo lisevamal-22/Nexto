@@ -1,13 +1,9 @@
-import { hourOf } from "./dates";
+import { dayPartOf, PART_LABEL } from "./dayparts";
+import { activityOf } from "./habits";
 import { SCORING } from "./scoring-config";
 import type { ActivityEvent, Category, DayPart, Snapshot } from "./types";
 
-export function dayPartOf(instant: Date): DayPart | "night" {
-  const hour = hourOf(instant);
-  return hour < 6 ? "night" : hour < 14 ? "morning" : hour < 20 ? "afternoon" : "evening";
-}
-const PART_LABEL = { morning: "por la mañana", afternoon: "por la tarde", evening: "por la noche", night: "de madrugada" };
-
+export { dayPartOf };
 /** Something calculated from real events. Never stored: it disappears with the events behind it. */
 export interface Pattern {
   key: string;
@@ -25,21 +21,37 @@ function top<T extends string>(values: T[]): { value: T; share: number } | null 
   return best ? { value: best[0], share: best[1] / values.length } : null;
 }
 
+const parts = new WeakMap<ActivityEvent, DayPart | "night">();
+/** Working out the hour is the slow part with years of records, and it never changes for an event. */
+function partOf(event: ActivityEvent): DayPart | "night" {
+  let part = parts.get(event);
+  if (!part) parts.set(event, part = dayPartOf(new Date(event.createdAt)));
+  return part;
+}
+
+type Affinity = { key: string; category: Category; share: number; events: number } | null;
+const affinities = new WeakMap<ActivityEvent[], Map<string, Affinity>>();
 /** The kind of task that usually moves forward at this time of day, if one clearly stands out. */
-export function affinityAt(events: ActivityEvent[], now: Date): { key: string; category: Category; share: number; events: number } | null {
+export function affinityAt(events: ActivityEvent[], now: Date): Affinity {
   const part = dayPartOf(now);
-  const similar = advances(events).filter((event) => event.category && dayPartOf(new Date(event.createdAt)) === part);
+  const known = affinities.get(events) ?? new Map<string, Affinity>();
+  affinities.set(events, known);
+  if (!known.has(part)) known.set(part, affinityIn(events, part));
+  return known.get(part)!;
+}
+function affinityIn(events: ActivityEvent[], part: DayPart | "night"): Affinity {
+  const similar = advances(events).filter((event) => event.category && partOf(event) === part);
   if (similar.length < SCORING.preferenceMinEvents) return null;
   const best = top(similar.map((event) => event.category!));
   return best && best.share >= 0.5 ? { key: `affinity:${part}`, category: best.value, share: best.share, events: similar.length } : null;
 }
 
 export function observe(snapshot: Snapshot): Pattern[] {
-  const events = Object.values(snapshot.events);
+  const events = activityOf(snapshot);
   const patterns: Pattern[] = [];
   const all = advances(events);
   if (all.length >= SCORING.preferenceMinEvents) {
-    const best = top(all.map((event) => dayPartOf(new Date(event.createdAt))));
+    const best = top(all.map((event) => partOf(event)));
     if (best && best.share >= 0.5 && best.value !== "night") patterns.push({ key: "daypart", value: best.value, events: all.length, active: false });
   }
   for (const hour of ["T08:00:00Z", "T15:00:00Z", "T20:00:00Z"]) {

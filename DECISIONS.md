@@ -51,10 +51,27 @@ Decisions taken where the specification left room.
 | The backup is a plain file, not encrypted, and restoring replaces everything at once or nothing | Simple and readable; the screen warns about it |
 | Browser database version 3 adds `blocks` and also updates saved messages and the change log | Undo and old conversations must keep working after the update |
 
+## Phase 4
+
+| Decision | Reason |
+|---|---|
+| Points: 10 for a habit done, 5 for a part, 15 more for a whole routine. Milestones carry no points | Small, predictable, and nothing to chase |
+| "Una vez al mes" becomes a window of 25 to 31 days | A fixed day of the month creates a lateness that means nothing |
+| Turning a repeating task into a habit keeps its history, without points | The past is real, but it was not recorded as a habit |
+| A frequency missing in what was written is asked, never supposed | It is the one thing that defines a habit |
+| The assistant always asks before changing a frequency or an amount | It is easy to misread and hard to notice |
+| A chore with a frequency ("fregar cada dos días") asks: habit or repeating task | Both are reasonable |
+| A habit occupies the calendar only if a time is reserved for it; hiding habits there hides those slots too | A list of habits would fill every day |
+| A task with a confirmed deadline in three days or less always goes before any habit | A habit can wait, a deadline cannot |
+| Reminders later than five minutes are dropped | Arriving hours late only adds noise |
+| Rescue can rest chosen habits for one week | Lighter, with a known way back |
+| Browser database version 4 adds habits, records, routines and rewards; older backups are still read | Nothing saved before may be lost |
+| Each save is sealed at once and the log is trimmed apart | On a busy machine, reloading right after creating something could lose it |
+
 ## Before putting it online
 
-`/api/assistant` has no login or usage limit yet. With an API key configured, anyone who can open the site can spend it. Keep it local or behind a password until accounts arrive in phase 4.
+`/api/assistant` has no login or usage limit yet. With an API key configured, anyone who can open the site can spend it. Keep it local or behind a password until accounts arrive.
 
 ## Measuring the real AI
 
-`src/ai/eval/messages.ts` holds 46 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.
+`src/ai/eval/messages.ts` holds 63 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

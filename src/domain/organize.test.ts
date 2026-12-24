@@ -194,7 +194,7 @@ describe("calendario", () => {
     const snapshot = world([task("a"), task("b"), task("c")], [block("a", TODAY, "10:00", 60), block("b", TODAY, "10:30", 60), block("c", TODAY, "13:00", 30)]);
     const entries = entriesBetween(snapshot, TODAY, TODAY, TODAY);
     expect(freeGaps(entries, "09:00", "14:00")).toEqual([{ start: "09:00", minutes: 60 }, { start: "11:30", minutes: 90 }, { start: "13:30", minutes: 30 }]);
-    expect(overlapping(entries).map((group) => group.map((entry) => entry.task.id))).toEqual([["a", "b"], ["c"]]);
+    expect(overlapping(entries).map((group) => group.map((entry) => entry.task?.id))).toEqual([["a", "b"], ["c"]]);
     expect([loadOf([], "09:00", "21:00"), loadOf(entries, "09:00", "21:00"), loadOf(entries, "09:00", "13:00"), loadOf(entries, "09:00", "10:00")]).toEqual(["free", "light", "balanced", "over"]);
   });
   it("la semana empieza en lunes y el mes va por semanas enteras", () => {
@@ -233,7 +233,7 @@ describe("qué significa una fecha", () => {
 });
 
 describe("copia", () => {
-  const snapshot: Snapshot = { ...emptySnapshot(), ...exampleData(tools.now), preferences: { me: { ...base(tools), id: "me", tone: "direct", energy: "low", seeded: true, lastActiveDay: TODAY, detectPatterns: true, dayStart: "08:00", dayEnd: "20:00" } } };
+  const snapshot: Snapshot = { ...emptySnapshot(), ...exampleData(tools.now), preferences: { me: { ...base(tools), id: "me", tone: "direct", energy: "low", seeded: true, lastActiveDay: TODAY, detectPatterns: true, dayStart: "08:00", dayEnd: "20:00", habitsInCalendar: true, reminders: true, systemNotices: false, noticeNames: false } } };
   it("exportar e importar da los mismos datos", () => expect(readCopy(writeCopy(snapshot, tools.now))).toEqual(snapshot));
   it("rechaza lo que no es una copia sana", () => {
     for (const text of ["", "{}", "[]", '{"app":"otra"}', writeCopy({ ...snapshot, tasks: { x: { id: "x" } as Task } }, tools.now)]) expect(readCopy(text)).toBeNull();

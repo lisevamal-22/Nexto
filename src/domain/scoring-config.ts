@@ -33,6 +33,8 @@ export const SCORING = {
   obstacle: 30,
   /** Suggestions turned down in a row before asking what is in the way. */
   rejectionsBeforeAsking: 3,
+  /** Habits compete with tasks on the same scale, but never ahead of a task whose date is this close. */
+  habit: { base: 9, routineMoment: 16, preferredTime: 10, smallVersion: 10, urgentDays: 3 },
   /** Most a habit observed at this time of day can add. */
   preferenceMax: 6,
   preferenceMinEvents: 5,
