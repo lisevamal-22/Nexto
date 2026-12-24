@@ -1,0 +1,77 @@
+"use client";
+import { Pause, Play, X } from "lucide-react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Axolotl } from "@/components/Axolotl";
+import { currentStep } from "@/domain/steps";
+import { useApp } from "@/state/app-store";
+
+/** Counts real elapsed time, so it stays right when the tab sleeps. */
+function useTimer() {
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [before, setBefore] = useState(0);
+  const [, tick] = useState(0);
+  useEffect(() => { if (startedAt === null) return; const timer = setInterval(() => tick((value) => value + 1), 500); return () => clearInterval(timer); }, [startedAt]);
+  const elapsed = () => before + (startedAt === null ? 0 : Date.now() - startedAt);
+  return {
+    seconds: Math.floor(elapsed() / 1000), running: startedAt !== null, used: startedAt !== null || before > 0,
+    toggle() { if (startedAt === null) setStartedAt(Date.now()); else { setBefore(elapsed()); setStartedAt(null); } },
+    /** Minutes measured, or null when the timer was never used. */
+    take() { const total = elapsed(); setBefore(0); setStartedAt(null); return total > 0 ? Math.max(1, Math.round(total / 60_000)) : null; },
+  };
+}
+
+export default function Focus() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const app = useApp();
+  const task = app.snapshot.tasks[id];
+  const timer = useTimer();
+  const [celebrating, setCelebrating] = useState<"step" | "enough" | "done" | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const step = task && currentStep(task);
+  useEffect(() => { heading.current?.focus(); }, [celebrating, step?.title]);
+  const undoneNow = !!celebrating && !!app.toast && app.toast.text.startsWith("Hecho, como estaba");
+  useEffect(() => { if (undoneNow) setCelebrating(null); }, [undoneNow]);
+
+  if (!task || !step || (task.status !== "open" && !celebrating)) {
+    return <div className="focus"><div className="focus-body"><h1 ref={heading} tabIndex={-1}>Esta tarea ya no está pendiente.</h1><div className="focus-actions"><Link className="button primary large" href="/">Volver a Inicio</Link></div></div></div>;
+  }
+  if (celebrating) {
+    const finished = task.status === "done";
+    return (
+      <div className="focus focus-celebrate"><div className="focus-body">
+        <Axolotl mood="celebrate" />
+        <h1 ref={heading} tabIndex={-1}>{finished ? "Terminada." : celebrating === "enough" ? "Eso cuenta." : "Un paso hecho."}</h1>
+        <p>{finished ? `«${task.title}» ya no ocupa sitio en tu cabeza.` : celebrating === "enough" ? "Lo que has hecho queda apuntado. Mañana será más fácil retomarlo." : "Queda apuntado. Puedes parar aquí o aprovechar el impulso."}</p>
+        <div className="focus-actions">
+          {celebrating === "step" && !finished && <button type="button" className="button primary large" onClick={() => setCelebrating(null)}>Seguir con el siguiente</button>}
+          <button type="button" className={finished || celebrating === "enough" ? "button primary large" : "button large"} onClick={() => router.push("/")}>{celebrating === "step" && !finished ? "Parar aquí" : "Volver a Inicio"}</button>
+          {celebrating === "step" && !finished && <button type="button" className="button quiet" onClick={() => { app.finish(task.id); setCelebrating("done"); }}>Dar la tarea por terminada</button>}
+        </div>
+      </div></div>
+    );
+  }
+  const left = step.minutes * 60 - timer.seconds;
+  const shown = Math.abs(left);
+  return (
+    <div className="focus">
+      <Link className="button quiet focus-close" href="/"><X size={20} aria-hidden /> Salir</Link>
+      <div className="focus-body">
+        {step.microId && <p className="focus-task">{task.title}</p>}
+        <h1 ref={heading} tabIndex={-1}>{step.title}</h1>
+        <div className="timer">
+          <span className="timer-value" role="timer" aria-label="Temporizador">{timer.used && left < 0 ? "+" : ""}{Math.floor(shown / 60)}:{String(shown % 60).padStart(2, "0")}</span>
+          <button type="button" className="button" onClick={timer.toggle}>{timer.running ? <><Pause size={18} aria-hidden /> Pausar</> : <><Play size={18} aria-hidden /> {timer.used ? "Continuar" : "Poner temporizador"}</>}</button>
+          <p role="status">{timer.used && left <= 0 ? "Ya ha pasado el rato. Seguir y parar están igual de bien." : ""}</p>
+        </div>
+        <div className="focus-actions">
+          <button type="button" className="button primary large" onClick={() => { app.completeStep(task.id, timer.take()); setCelebrating(step.microId ? "step" : "done"); }}>Hecho</button>
+          <button type="button" className="button large" onClick={() => { app.enoughForToday(task.id, timer.take()); setCelebrating("enough"); }}>Con esto me vale por hoy</button>
+          <button type="button" className="button quiet" disabled={app.thinking} onClick={() => void app.makeSmaller(task.id)}>{app.thinking ? "Pensando…" : "Hazlo más pequeño"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

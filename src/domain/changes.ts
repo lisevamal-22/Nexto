@@ -1,0 +1,70 @@
+import type { CollectionName, Collections, Snapshot, Stored } from "./types";
+
+/** `null` deletes the record. */
+export type Changes = { [K in CollectionName]?: Record<string, Collections[K] | null> };
+
+/** One entry of the change log: what changed, why, and how to take it back. */
+export interface ChangeEntry {
+  id: string;
+  at: string;
+  actor: "assistant" | "user";
+  summary: string;
+  why: string;
+  before: Changes;
+  undone: boolean;
+}
+
+type Loose = Record<string, Record<string, Stored | null>>;
+
+function each(changes: Changes, fn: (name: CollectionName, id: string, value: Stored | null) => void) {
+  for (const [name, records] of Object.entries(changes as Loose)) {
+    for (const [id, value] of Object.entries(records)) fn(name as CollectionName, id, value);
+  }
+}
+
+function write(snapshot: Snapshot, changes: Changes): Snapshot {
+  const next = { ...snapshot } as unknown as Record<string, Record<string, Stored>>;
+  for (const [name, records] of Object.entries(changes as Loose)) {
+    const collection = { ...next[name] };
+    for (const [id, value] of Object.entries(records)) {
+      if (value === null) delete collection[id];
+      else collection[id] = value;
+    }
+    next[name] = collection;
+  }
+  return next as unknown as Snapshot;
+}
+
+export function applyChanges(
+  snapshot: Snapshot,
+  changes: Changes,
+  meta: { id: string; at: string; actor: ChangeEntry["actor"]; summary: string; why: string },
+): { snapshot: Snapshot; written: Changes; entry: ChangeEntry } {
+  const before: Loose = {};
+  const written: Loose = {};
+  each(changes, (name, id, value) => {
+    (before[name] ??= {})[id] = (snapshot[name][id] as Stored | undefined) ?? null;
+    (written[name] ??= {})[id] = value && { ...value, rev: meta.id };
+  });
+  return {
+    snapshot: write(snapshot, written as Changes),
+    written: written as Changes,
+    entry: { ...meta, before: before as Changes, undone: false },
+  };
+}
+
+/** A change can be undone while nothing newer has touched the same records. */
+export function canUndo(snapshot: Snapshot, entry: ChangeEntry): boolean {
+  if (entry.undone) return false;
+  let ok = true;
+  each(entry.before, (name, id, previous) => {
+    const current = snapshot[name][id] as Stored | undefined;
+    if (current ? current.rev !== entry.id : previous === null) ok = false;
+  });
+  return ok;
+}
+
+export function undoChange(snapshot: Snapshot, entry: ChangeEntry): { snapshot: Snapshot; written: Changes; entry: ChangeEntry } | null {
+  if (!canUndo(snapshot, entry)) return null;
+  return { snapshot: write(snapshot, entry.before), written: entry.before, entry: { ...entry, undone: true } };
+}

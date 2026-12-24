@@ -1,0 +1,167 @@
+# PART A. PERMANENT SPECIFICATION
+
+## A1. What we are building
+
+A web app that helps people run their everyday life, get past task paralysis, build sustainable habits and understand their own behavior. It is for anyone who struggles with organization, consistency, motivation, starting tasks or managing time. It borrows strategies that help people with executive-function difficulties, including ADHD, but it is not a medical or diagnostic product and never presents itself as one.
+
+**Philosophy:** "The app should not require you to have a good day to work. It should work especially well when you don't."
+
+When two solutions compete, choose using these principles, in this order:
+
+1. Starting must be easier than postponing.
+2. Fewer decisions and less on screen.
+3. Reward progress, not perfection.
+4. Adapt to the user's energy and circumstances.
+5. Coming back after a break carries no guilt.
+
+## A2. Rules that are never broken
+
+- All interface text is in Spanish (Spain), informal "tú". Code, identifiers and commits are in English.
+- No guilt. Do not show broken streaks, counts of overdue tasks, red "late" states, or copy such as "has fallado", "llevas X días sin..." or "deberías haber...".
+- Partial progress is real progress. It is stored, shown and counted.
+- Points, rewards and pet items are never lost or taken away.
+- Show one recommendation by default, never a list, unless the user asks for more.
+- No fake functionality. Anything that is not really implemented is labelled "Prototipo" in the interface or left out. No buttons that do nothing.
+- No invented data. Example data is marked "Datos de ejemplo", can be deleted in one action, and is never mixed with real data in analytics.
+- The app never sends messages, confirms appointments, buys anything or acts outside itself without explicit authorization for that specific action.
+
+## A3. AI assistant
+
+**Role.** The user writes or dictates whatever is on their mind, unorganized. The assistant turns it into something they can act on. Opening line: "Vale, cuéntame. ¿Qué tenemos hoy entre manos?"
+
+**Classification.** Each idea in the input becomes exactly one of:
+
+| Type | What happens |
+|---|---|
+| Task | Created, with category, estimate and a first microaction |
+| Project | Proposed as a project with its first tasks |
+| Vague intention | Kept as an intention; offer one concrete first step |
+| Concern | Acknowledged; not turned into a task unless the user wants that |
+| Information | Saved as a note; no action required |
+
+Possible dependencies between items are detected as suggestions and are not active until confirmed.
+
+**Style.** Three modes: Cercano (warm, encouraging), Directo (brief, practical) and Adaptativo (default, mixes both according to context). In every mode: normally 1 to 3 sentences, at most one question per turn, no judgment, no condescension, no lectures, no diagnosis. In Adaptativo, decide first what the person needs: support, instructions or help deciding. If there is distress, acknowledge it in one sentence before proposing anything.
+
+**Serious distress.** If the user expresses thoughts of self-harm or an emergency, stop organizing tasks, respond with care and show the Spanish help lines: 024 (suicidal behavior) and 112 (emergencies).
+
+**Autonomy.**
+
+| Does it directly, with visible "Deshacer" | Asks first |
+|---|---|
+| Create straightforward tasks | Change important deadlines |
+| Categorize and group tasks | Reschedule significant commitments |
+| Split tasks into microactions | Delete or archive important information |
+| Suggest time estimates | Make a dependency mandatory |
+| Flag possible duplicates | Merge duplicates |
+| Record progress the user confirmed | Restructure a project |
+
+Every automatic change is written to an activity log with what changed, why and how to undo it. If it is unclear which column applies, ask first.
+
+**Technical contract.** The model returns structured data validated against a schema, and application code applies the changes. The model never writes to the database directly. If the response is invalid or the service fails, the user's text is kept and they can retry. Calls go through the server; the key never reaches the browser.
+
+## A4. Next Move ("Siguiente paso")
+
+Application code chooses the task with an explicit, testable scoring function. The AI only writes the explanation and helps break the task down. This makes recommendations consistent and explainable.
+
+1. **Exclude** tasks that are completed, discarded, postponed to later or blocked by a confirmed dependency.
+2. **Score** the rest on: real deadline proximity, importance, fit with declared energy, estimated duration, difficulty of starting, and observed preferences. Low energy favors short, easy-to-start tasks. Keep the weights in one configuration file.
+3. **Show** one task, its first microaction, estimated duration and one sentence saying why this one.
+
+Actions: Empezar, Hazlo más pequeño, Otra sugerencia, Ver más opciones (up to 3), Ahora no (postpone), Descartar, Tengo poca energía. Emphasize "Empezar", keep two others visible and put the rest in a menu.
+
+- Rejecting a suggestion is a neutral signal. It is not repeated in that session.
+- An inferred deadline or dependency never counts as real until the user confirms it.
+- With no candidates, say so calmly and offer to unload thoughts or rest. Do not invent a task.
+
+## A5. Tasks
+
+Fields: title, description, category, project, priority, deadline, estimated duration, actual duration, energy requirement (low, medium, high), difficulty of starting, status, subtasks and microactions.
+
+A task can have three effort levels. Example, "Estudiar inglés": **Mínimo** open the app, **Intermedio** learn five words, **Completo** a full lesson. Any level reached counts as an achievement for that day. A task with progress shows what was done, never what is missing. The user decides whether a lower level closes the task or leaves it open.
+
+## A6. Habits and routines
+
+| Recurrence | Next occurrence | If a day is missed |
+|---|---|---|
+| Specific weekdays | Next chosen weekday | Goes to the next chosen day |
+| Every X days | Actual completion date + X days | Stays available today; nothing accumulates |
+| X times per week | Any day until the weekly count is met | Count resets on Monday, with no debt |
+| Approximate frequency | A window, e.g. every 5 to 8 days after completion | Shown as "buen momento", never as late |
+
+Example: washing hair every 2 days, planned for Monday and done on Tuesday, is next due on Thursday. Recurrence works on calendar dates in the user's time zone. Default zone: Europe/Madrid.
+
+A routine is a set of steps tracked separately. Three of five is recognized as meaningful progress. Completing them all adds an extra achievement.
+
+## A7. Energy, rescue mode and return
+
+**Energy.** Baja, Media or Alta, changeable at any time in one tap. It describes this moment, not the person. It is never a score.
+
+**Rescue mode ("Modo rescate").** The user can start it at any time; the app may offer it but never forces it. Steps: hide everything non-essential, review what is truly pressing, propose what to drop, postpone or shrink, then offer one manageable action. Never move all overdue tasks to tomorrow automatically. Anything dropped is archived after confirmation and can be recovered.
+
+**Return.** After 3 or more inactive days, replace the normal Home with a short welcome and one easy action. Do not mention the number of days or pending tasks. Offer to review the backlog later.
+
+## A8. Analytics
+
+A main pillar: the user enjoys data and discovering patterns. The purpose is self-understanding, not judgment.
+
+Metrics: completed tasks, partial actions, completion rates, habit frequency, weekly and monthly trends, time per project, estimated versus actual time, frequently postponed tasks, activity by time of day, declared energy versus completed activity, and return after inactivity.
+
+Compute everything from a log of real events, recorded from the first version. Show an insight only when there is enough data (initially 14 days and 10 relevant events); otherwise explain what is still needed. Phrase findings as observations, not causes: "Sueles completar más por la mañana".
+
+## A9. Companion: the axolotl
+
+**Personality:** loving, curious, playful, gentle, expressive, supportive. Its affection never depends on productivity. It never dies, leaves, gets ill, goes hungry or becomes sad because of the user.
+
+**Anatomy:** large rounded head, compact slightly chubby body, four short legs, six external gill branches (three on each side), short curved tail, large dark expressive eyes, small mouth, subtle rosy cheeks. Organic and creature-like. Not gelatinous, translucent, plastic or candy-like.
+
+**Behavior:** idles, sleeps, plays, celebrates completed actions and reacts to progress. It interacts occasionally and never interrupts.
+
+**Room:** a bed, a rug, toys and a few decorations, coordinated with the app palette, with limited personalization. It creates no chores or obligations.
+
+## A10. Visual design
+
+Refined, contemporary, memorable, neutral and welcoming. It must not look like a children's game or a generic AI dashboard.
+
+The influences do different jobs; do not apply them all everywhere:
+
+- **Base, almost everywhere:** editorial minimalism. Clear hierarchy, generous whitespace, few containers.
+- **Accent:** modern brutalism, only in large type, a visible grid and firm lines.
+- **Exception:** subtle glass, on one floating layer at most, such as the assistant bar.
+- **Organic shapes:** reserved for the axolotl, its room and progress moments.
+
+**Color.** Soft blue leads; sage supports; cream and warm neutrals are surfaces; ink provides contrast. Starting points, to be refined: ink `#1E2A2F`, blue `#A9C4D9`, sage `#7F9A86`, cream `#F3EFE4`. Use ink, not white, for text on blue and sage. Color has a fixed meaning and never carries information alone. Avoid excessive pink and stereotypically feminine aesthetics.
+
+**Typography.** One expressive typeface for headings and one highly legible typeface for the interface. Both must support Spanish characters.
+
+**Avoid:** decorative gradients, heavy shadows, rows of identical cards, emoji as icons, a metrics strip at the top of Home, and decoration without a function.
+
+**Quality floor:** WCAG AA contrast, full keyboard use, visible focus, touch targets of at least 44 px, `prefers-reduced-motion` respected, and layouts that work from 360 px to 1440 px and beyond. Animations are short and explain a change or celebrate progress.
+
+## A11. Structure
+
+| Section | Purpose |
+|---|---|
+| Inicio | Today, assistant and Next Move |
+| Desbloquear | Unload thoughts and organize them with AI |
+| Tareas | Tasks, projects and microactions |
+| Calendario | Day, week and month |
+| Hábitos | Habits and routines |
+| Análisis | Statistics and insights |
+| Ajolote | The companion and its room |
+
+Desktop: sidebar with all seven. Mobile: bottom bar with Inicio, Tareas, Desbloquear (center, emphasized), Hábitos and Más.
+
+The modules form one system: completing something updates the task, the event log, the calendar, the rewards and the axolotl from a single action. You may propose improvements to this structure if you explain them.
+
+## A12. Technical basis
+
+- TypeScript, React and Next.js, with server routes for AI. If the project already uses another stack, keep it and tell me.
+- Domain logic (scoring, recurrence, rewards, analytics) in pure functions, separate from the interface and covered by tests.
+- Storage behind a single data-access layer, so it can change without touching screens. First version: persistent in the browser (IndexedDB). Later: PostgreSQL with user accounts.
+- Core entities: User, Preferences, Project, Task, Microaction, Habit, HabitLog, Routine, RoutineStep, EnergyLog, ConversationMessage, ActivityEvent, Reward, PetState.
+- AI provider behind an interface, with the model name in an environment variable. Check the provider's current documentation before integrating it.
+- Without a key, the assistant uses a simple local parser and the interface says "Asistente en modo demo". Never pass this off as AI.
+- Private content is not written to server logs or analytics services.
+
+Decisions already taken are in `DECISIONS.md`.
