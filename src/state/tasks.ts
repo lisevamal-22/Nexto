@@ -1,6 +1,6 @@
 import { askAssistant } from "@/ai/client";
 import { SmallerSchema } from "@/ai/contract";
-import { buildBlock, buildProject, buildTask, finishTask, halfDone, nextMonday, postponeTask, setProjectStatus, stepDone } from "@/domain/actions";
+import { buildBlock, buildProject, buildTask, finishTask, halfDone, halfStep, nextMonday, postponeTask, setProjectStatus, stepDone } from "@/domain/actions";
 import { pauseHabit } from "@/domain/habit-actions";
 import { applyChanges, mergeChanges, type ChangeEntry, type Changes } from "@/domain/changes";
 import { addDays, dayOf, instantAt, isDay, longDay } from "@/domain/dates";
@@ -56,7 +56,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
       commit(stepDone(task, microId, minutes, tools()), { summary: `Hiciste «${title}»`, why: "Marcaste el paso como hecho.", toast: "Paso apuntado.", moment: "step" });
     }),
     enoughForToday: (taskId, minutes) => withTask(taskId, (task) => {
-      commit({ tasks: { [taskId]: { ...task, ...halfDone(task), actualMin: addMinutes(task, minutes), postponedUntil: instantAt(addDays(dayOf(new Date()), 1), 6) } }, events: event("partial", task, minutes) }, { summary: `Avanzaste en «${task.title}»`, why: "Dijiste que con eso te valía por hoy.", toast: partly(task), moment: "partial" });
+      commit({ tasks: { [taskId]: { ...task, ...halfDone(task), actualMin: addMinutes(task, minutes), postponedUntil: instantAt(addDays(dayOf(new Date()), 1), 6) } }, events: event("partial", task, minutes, halfStep(task)) }, { summary: `Avanzaste en «${task.title}»`, why: "Dijiste que con eso te valía por hoy.", toast: partly(task), moment: "partial" });
     }),
     finish: (taskId) => withTask(taskId, (task) => finish(task, null)),
     postpone: (taskId, delay) => withTask(taskId, (task) => {
@@ -98,7 +98,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
     toggleHalf: (taskId, stepId) => withTask(taskId, (task) => {
       const step = task.microactions.find((item) => item.id === stepId);
       if (!step || step.doneAt) return;
-      commit({ tasks: { [taskId]: { ...task, status: step.half ? task.status : "doing", microactions: task.microactions.map((item) => (item === step ? { ...item, half: !step.half } : item)) } }, ...(step.half ? {} : { events: event("partial", task) }) }, { summary: step.half ? `Quitaste «a medias» de «${step.title}»` : `Dejaste «${step.title}» a medias`, why: "Lo marcaste tú." });
+      commit({ tasks: { [taskId]: { ...task, status: step.half ? task.status : "doing", microactions: task.microactions.map((item) => (item === step ? { ...item, half: !step.half } : item)) } }, ...(step.half ? {} : { events: event("partial", task, null, step.id) }) }, { summary: step.half ? `Quitaste «a medias» de «${step.title}»` : `Dejaste «${step.title}» a medias`, why: "Lo marcaste tú." });
     }),
     stepToTask: (taskId, stepId) => withTask(taskId, (task) => {
       const step = task.microactions.find((item) => item.id === stepId);

@@ -17,7 +17,7 @@ const say = (text: string, snapshot: Snapshot) => { const understood = understan
 const META = { id: "c1", at: NOW.toISOString(), actor: "user" as const, summary: "", why: "" };
 const withTask = (): Snapshot => { const task = { ...buildTask("Poner la lavadora", "Casa", {}, tools), id: "a", rev: "r" }; return { ...emptySnapshot(), tasks: { a: task } }; };
 const done = () => { const snapshot = withTask(), result = performAll([{ type: "complete", taskId: "a" }], snapshot, tools); return applyChanges(snapshot, withRelations(snapshot, result.changes), META).snapshot; };
-const off = (snapshot: Snapshot): Snapshot => ({ ...snapshot, preferences: { preferences: { id: "preferences", points: false } as unknown as Preferences } });
+const off = (snapshot: Snapshot): Snapshot => ({ ...snapshot, preferences: { me: { id: "me", points: false } as unknown as Preferences } });
 
 describe("preguntas sobre puntos y logros", () => {
   it("contesta con lo que hay de verdad", () => {

@@ -17,6 +17,7 @@ export async function POST(request: Request) {
     switch (input.data.action) {
       case "converse": return Response.json(await provider.converse(input.data));
       case "smaller": return Response.json(await provider.smaller(input.data));
+      case "comment": return Response.json(await provider.comment(input.data));
       case "decompose": return Response.json(await provider.decompose(input.data));
     }
   } catch (error) {

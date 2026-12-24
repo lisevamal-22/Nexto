@@ -1,3 +1,4 @@
+import type { ANALYSIS_QUESTIONS } from "@/domain/analytics/answers";
 import { addDays, nextWeekday, weekday } from "@/domain/dates";
 import { nextMonday } from "@/domain/actions";
 import { capitalize, lowerFirst, mentioned, plain } from "@/domain/text";
@@ -42,7 +43,7 @@ const MAYBE = /^(igual|quiza|quizas|a lo mejor|tal vez|puede que|y si)\b/;
 const BEFORE = /^(antes de|para) ([a-z]+(?:ar|er|ir)\w* .+?),? (?:primero |antes )?(?:tengo que|necesito|hay que|debo) (.+)$/;
 
 export function understandLocally({ text, today, tasks, projects = [], habits = [], routines = [], focus }: Input): Understood {
-  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], project_actions: [], habit_actions: [], asks_day: null, asks_app: null, asks_item: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { reminder: false, question: null } };
+  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], project_actions: [], habit_actions: [], asks_day: null, asks_app: null, asks_item: null, asks_period: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { reminder: false, question: null } };
   const act = (intent: TaskIntent, phrase: string, date: string | null = null, more: Partial<Understood["task_actions"][number]> = {}) => {
     const found = mentioned(phrase, tasks).map((task) => task.ref);
     // "Ya está" or "me he atascado", with nothing else, talks about the current task.
@@ -64,7 +65,7 @@ export function understandLocally({ text, today, tasks, projects = [], habits = 
     const flat = plain(sentence);
     if (!flat) continue;
     const about = appQuestion(sentence, flat);
-    if (about) { result.asks_app = about.kind; result.asks_item = about.item; continue; }
+    if (about) { result.asks_app = about.kind; result.asks_item = about.item; result.asks_period = about.period ?? null; continue; }
     if (habitSentence(sentence, flat, world)) continue;
     if (NEXT.test(flat) && !/no se por donde/.test(flat)) { result.wants_next = true; if (READY.test(flat) && result.emotion === "none") result.emotion = "ready"; continue; }
     const asked = flat.match(WHAT_DAY);
@@ -163,8 +164,25 @@ export function understandLocally({ text, today, tasks, projects = [], habits = 
   return result;
 }
 
+const PERIOD_WORDS: [RegExp, NonNullable<Understood["asks_period"]>][] = [[/\bsemana pasada\b/, "semana-pasada"], [/\besta semana\b/, "semana"], [/\bmes pasado\b/, "mes-pasado"], [/\beste mes\b/, "mes"], [/\b(3|tres) (ultimos )?meses\b|\btrimestre\b/, "3-meses"], [/\b(6|seis) (ultimos )?meses\b/, "6-meses"], [/\beste ano\b/, "ano"]];
+const periodSaid = (flat: string) => PERIOD_WORDS.find(([words]) => words.test(flat))?.[1] ?? null;
+/** Questions about what the records show. Only complete ones: "¿qué tareas tengo?" is another thing. */
+function analysisQuestion(flat: string): (typeof ANALYSIS_QUESTIONS)[number] | null {
+  if (/^como (puedo |podria )?(organizar|organizo|planificar|planifico|preparar|preparo)(me)? (mejor )?(mi |la )?(proxima semana|semana que viene|semana proxima)( mejor)?\b/.test(flat)) return "next_week";
+  if (/^(que (puedo|podria) aprender|que me dicen|que dicen|que (se )?puede aprender) (de |en )?(mis|las) (estadisticas|datos|registros)\b|^que patrones (tengo|ves|hay)\b/.test(flat)) return "learn";
+  if (/^que (ha cambiado|cambios hay) (en|con) (mis|las|mi) rutinas?\b|^como han cambiado mis rutinas\b/.test(flat)) return "routines_change";
+  if (/^que habitos (estoy manteniendo|mantengo|llevo|me salen|estoy llevando)\b/.test(flat)) return "habits_kept";
+  if (/^(que (tipo de )?(tareas|cosas)|que) (suelo|tiendo a) (posponer|aplazar|dejar para (luego|despues|mas tarde))\b|^que (tipo de )?(tareas|cosas) (pospongo|aplazo)\b/.test(flat)) return "postponed";
+  if (/^(en que momento( del dia)?|cuando|a que hora(s)?) (suelo )?(avanzo|avanzar|me cunde|rindo|hago)( mas| mejor)\b/.test(flat)) return "best_time";
+  if (/^(estoy calculando|calculo) bien (el tiempo|los tiempos|cuanto)\b|^(suelo )?(tardo|tardar) mas de lo (previsto|que calculo|que creo)\b/.test(flat)) return "estimates";
+  if (/^que proyectos? (llevan?|tengo|estan?) (mas tiempo |mucho tiempo |tiempo )?(parad\w+|quiet\w+|sin (mover|tocar|avanzar))\b/.test(flat)) return "quiet_projects";
+  if (/^como (ha sido|va|ha ido|fue) (mi progreso|mi avance|el mes|mi mes|este mes|el ano|mi ano)\b|^(que|cuanto) (he|llevo) (avanzado|hecho) (en |durante )?(este (mes|ano)|el mes pasado|la semana pasada|(los |en los )?ultimos)\b|^(que tal|como) (me )?(fue|ha ido) (la semana pasada|(el|este) mes( pasado)?|(el|este) ano)\b/.test(flat)) return "progress";
+  return null;
+}
 /** Questions about the axolotl's side of the app. Asking to be given points only explains how they arrive. */
-function appQuestion(sentence: string, flat: string): { kind: NonNullable<Understood["asks_app"]>; item: string | null } | null {
+function appQuestion(sentence: string, flat: string): { kind: NonNullable<Understood["asks_app"]>; item: string | null; period?: Understood["asks_period"] } | null {
+  const analysis = analysisQuestion(flat);
+  if (analysis) return { kind: analysis, item: null, period: periodSaid(flat) };
   const is = (kind: NonNullable<Understood["asks_app"]>, item: string | null = null) => ({ kind, item });
   if (/^(por favor )?(ponme|dame|sumame|anademe|regalame|quitame|subeme|desbloquea(me)?|pon|suma|anade) .*\b(puntos?|(de|el|al) nivel|logros?)\b/.test(flat)) return is("how");
   if (/\b(subir|subo|pasar|paso) (de|al) (siguiente )?nivel\b/.test(flat) && /^(que|como|cuanto|cuando)\b/.test(flat)) return is("level");

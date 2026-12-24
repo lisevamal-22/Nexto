@@ -205,9 +205,9 @@ export function converse(understood: Understood, context: Context): TurnResult {
   if (question === "memory") { said.push("Todo lo que recuerdo de ti está en Ajustes. Ahí puedes cambiarlo o borrarlo."); suggestions.push(option("Ver lo que recuerdas", { do: "go", href: "/ajustes#memoria" })); }
   if (question === "unknown" && !pending.length && !said.length) { said.push("En modo demo no sé responder a eso. Puedo ordenar lo que me cuentes o proponerte por dónde empezar."); suggestions.push(option("¿Por dónde empiezo?", { do: "next" })); }
 
-  if (understood.asks_app) { const about = aboutProgress(understood.asks_app, understood.asks_item, snapshot, today); answers.push(about.text); if (about.option) suggestions.push(about.option); }
+  if (understood.asks_app) { const about = aboutProgress(understood.asks_app, understood.asks_item, snapshot, today, understood.asks_period); answers.push(about.text); if (about.option) suggestions.push(about.option); }
 
-  const wantsNext = understood.wants_next || understood.asks_app === "level" || !!understood.energy_request || overwhelmed || already.length > 0;
+  const wantsNext = understood.wants_next || understood.asks_app === "level" || understood.asks_app === "next_week" || !!understood.energy_request || overwhelmed || already.length > 0;
   if (progress && !pending.length) pending.push({ text: AFTER_PROGRESS, block: afterProgress() });
   else if (wantsNext && !decompose.length && !pending.some(({ block }) => block.type !== "review" && block.type !== "confirm")) {
     const lead = understood.energy_request === "low" ? "Con poca energía, algo muy pequeño." : warm && !review ? "No hace falta resolverlo entero ahora. Solo esto:" : understood.emotion === "ready" ? "Vamos." : "Yo empezaría por aquí.";

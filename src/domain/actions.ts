@@ -68,8 +68,8 @@ export function versionOf(action: Action, snapshot: Snapshot): string {
 
 export const base = (tools: Tools, example = false): Stored => ({ id: tools.id(), rev: "", createdAt: tools.now.toISOString(), example });
 
-export function eventFor(type: EventType, task: Task | null, tools: Tools, minutes: number | null = null): Record<string, ActivityEvent> {
-  const record: ActivityEvent = { ...base(tools, task?.example), type, taskId: task?.id ?? null, category: task?.category ?? null, energy: tools.energy, minutes };
+export function eventFor(type: EventType, task: Task | null, tools: Tools, minutes: number | null = null, stepId?: string): Record<string, ActivityEvent> {
+  const record: ActivityEvent = { ...base(tools, task?.example), type, taskId: task?.id ?? null, category: task?.category ?? null, energy: tools.energy, minutes, projectId: task?.projectId ?? null, ...(stepId ? { stepId } : {}), ...(type === "task_done" && task ? { estimate: { minutes: task.estimateMin, by: task.estimateBy ?? null } } : {}) };
   return { [record.id]: record };
 }
 
@@ -77,7 +77,7 @@ export function buildTask(title: string, category: Category, over: Partial<Task>
   const guess = estimate(title);
   return {
     ...base(tools), title, description: "", category, projectId: null, tags: [], notes: "", priority: null, prioritySource: null, deadline: null, deadlineConfirmed: false, appointment: false,
-    estimateMin: guess.minutes, actualMin: null, energy: guess.energy, startDifficulty: guess.difficulty, status: "todo", postponedUntil: null,
+    estimateMin: guess.minutes, estimateBy: "assistant", actualMin: null, energy: guess.energy, startDifficulty: guess.difficulty, status: "todo", postponedUntil: null,
     microactions: [{ id: tools.id(), title: guess.first.title, minutes: guess.first.minutes, doneAt: null, auto: true }], dependsOn: [], repeat: null, completedAt: null, ...over,
   };
 }
@@ -138,14 +138,17 @@ export function postponeTask(task: Task, until: string, snapshot: Snapshot, tool
   return { tasks: { [task.id]: { ...task, postponedUntil: until } }, events: eventFor("postponed", task, tools), ...(early.length ? { blocks: Object.fromEntries(early.map((block) => [block.id, null])) } : {}) };
 }
 /** Some progress on the current step, without finishing it. */
-export function halfDone(task: Task): Partial<Task> {
+export function halfStep(task: Task): string | undefined {
   const { microId } = currentStep(task);
-  const target = task.microactions.find((step) => step.id === microId)?.pieceOf ?? microId;
+  return task.microactions.find((step) => step.id === microId)?.pieceOf ?? microId ?? undefined;
+}
+export function halfDone(task: Task): Partial<Task> {
+  const target = halfStep(task);
   return { status: "doing", microactions: task.microactions.map((step) => (step.id === target ? { ...step, half: true } : step)) };
 }
 const started = (task: Task): Task["status"] => (isOpen(task) ? "doing" : task.status);
 export function stepDone(task: Task, stepId: string, minutes: number | null, tools: Tools): Changes {
-  return { tasks: { [task.id]: { ...task, status: started(task), microactions: finishStep(task.microactions, stepId, tools.now.toISOString()), actualMin: minutes === null ? task.actualMin : (task.actualMin ?? 0) + minutes } }, events: eventFor("micro_done", task, tools, minutes) };
+  return { tasks: { [task.id]: { ...task, status: started(task), microactions: finishStep(task.microactions, stepId, tools.now.toISOString()), actualMin: minutes === null ? task.actualMin : (task.actualMin ?? 0) + minutes } }, events: eventFor("micro_done", task, tools, minutes, stepId) };
 }
 
 export interface Performed { changes: Changes; summary: string; why: string; itemIds: string[] }
@@ -183,7 +186,7 @@ export function perform(action: Action, snapshot: Snapshot, tools: Tools): Perfo
   const update = (patch: Partial<Task>, event?: EventType): Changes => ({ tasks: { [task.id]: { ...task, ...patch } }, ...(event ? { events: eventFor(event, task, tools) } : {}) });
   switch (action.type) {
     case "complete": return done(finishTask(task, snapshot, tools), `Terminaste «${task.title}»`, "Me dijiste que ya estaba.");
-    case "progress": return done(update(halfDone(task), "partial"), `Avanzaste en «${task.title}»`, "Me contaste que habías hecho una parte.");
+    case "progress": return done({ tasks: update(halfDone(task)).tasks, events: eventFor("partial", task, tools, null, halfStep(task)) }, `Avanzaste en «${task.title}»`, "Me contaste que habías hecho una parte.");
     case "steps":
       return done(update({ microactions: [...ownSteps(task.microactions).filter((step) => step.doneAt), ...action.steps.map((step) => ({ id: tools.id(), ...step, doneAt: null }))] }), `Dividí «${task.title}» en ${action.steps.length} pasos`, "Para que sea más fácil avanzar por partes.");
     case "postpone": return done(postponeTask(task, instantAt(action.date, 6), snapshot, tools), `Dejé «${task.title}» para el ${longDay(action.date)}`, "Me dijiste que ahora no.");

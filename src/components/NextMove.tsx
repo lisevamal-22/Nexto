@@ -23,7 +23,7 @@ export function EnergyPicker() {
   return (
     <fieldset className="energy"><legend>Tu energía ahora</legend>
       <div>{ENERGY.map(([value, label], index) => (
-        <label key={value}><input type="radio" name="energia" value={value} checked={energy === value} onChange={() => setEnergy(value)} />
+        <label key={value}><input type="radio" name="energia" value={value} checked={energy === value} onChange={() => setEnergy(value)} onClick={() => setEnergy(value)} />
           <span><svg viewBox="0 0 16 14" aria-hidden="true">{[0, 1, 2].map((bar) => <rect key={bar} x={bar * 6} y={9 - bar * 4} width="4" height={5 + bar * 4} opacity={bar <= index ? 1 : 0.25} />)}</svg>{label}</span></label>))}</div>
     </fieldset>
   );

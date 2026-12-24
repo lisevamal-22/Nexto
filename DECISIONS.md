@@ -85,10 +85,36 @@ Decisions taken where the specification left room.
 | Everything is drawn in code, and the sound is three generated notes, off by default | No downloads, no licences, nothing external |
 | Browser database version 5 adds `room`; backups from versions 3 and 4 are still read | Nothing saved before may be lost |
 
+## Phase 6
+
+| Decision | Reason |
+|---|---|
+| All figures are worked out on the spot from tasks, records and events; nothing is stored already added up | A correction, an undo or a deletion can never leave a wrong total behind |
+| From this version, events also note the step, the project and who set the estimate. Older tasks have "origen desconocido" | Past values are not invented |
+| A step or a task counts once, on the day it was last marked. Each repetition of a repeated task counts | Unticking and ticking again adds nothing |
+| Deleting a task keeps one event per step done and the last time it was finished, without its name | What was done stays true, and what was deleted is forgotten |
+| Deleted habits are known only through their rewards, without a name | It is all that is left of them |
+| Finishing a task without ticking its steps counts the task, not the steps | They were not marked |
+| "Lo que dejas para luego" counts tasks with «Ahora no», not times, over those open in that area. A moved deadline does not count | There is no reliable record of it |
+| "Tiempo medido" is only what the timer recorded. Minutes corrected by hand are used for estimated against real, not here | One is time on record, the other a duration |
+| Estimates use the middle value of the ratios and separate who estimated | One very long task should not decide |
+| Comparisons use the same number of days, and are skipped if the earlier stretch starts before the first record | Four days are not compared with seven |
+| Observations need minimums (`EVIDENCE`): two weeks and ten records, six weeks for weekdays, and to repeat in most weeks and beat the next option by a quarter | Tested with 200 random histories: at least 95 of 100 give none |
+| Days fixed by a habit are left out of the weekday observation | It would only discover the user's own choice |
+| At most two observations of the same kind, two in Resumen and six in Observaciones | Three habits saying the same is one thing |
+| A dismissed observation returns only if its value changes clearly. The time of day is shared with "Lo que recuerdo de ti" | Saying no once is enough |
+| No observations after a message of serious distress, or with patterns off | Not the moment |
+| The AI comment is optional and off. It receives the question, the period and totals, with "hábito 1" instead of names | Figures stay ours and little leaves the browser |
+| Own charts in SVG and HTML, without a library. Colours checked for colour blindness; stripes and dots on paper | Small, readable with a keyboard and in black and white |
+| The report is a page to print, and saves as PDF from the browser | Nothing is sent anywhere, and text stays text |
+| CSV with semicolons and decimal comma. A name that starts like a formula gets an apostrophe | Opens well in Spanish spreadsheets, and safely |
+| What the user looks at in Análisis is not recorded | It is not activity |
+| Browser database version 6 adds `insights`; backups from versions 3 to 5 are still read | Nothing saved before may be lost |
+
 ## Before putting it online
 
 `/api/assistant` has no login or usage limit yet. With an API key configured, anyone who can open the site can spend it. Keep it local or behind a password until accounts arrive.
 
 ## Measuring the real AI
 
-`src/ai/eval/messages.ts` holds 73 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.
+`src/ai/eval/messages.ts` holds 85 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

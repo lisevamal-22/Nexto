@@ -61,6 +61,8 @@ export interface Task extends Stored {
   /** Happens at a fixed time: shown in the calendar, never recommended. */
   appointment: boolean;
   estimateMin: number;
+  /** Who set the estimate. Tasks from before it was recorded have nothing here, which means nobody knows. */
+  estimateBy?: Source;
   /** From the timer or corrected by hand; null when never measured. */
   actualMin: number | null;
   energy: Energy;
@@ -231,6 +233,11 @@ export interface ActivityEvent extends Stored {
   category: Category | null;
   energy: Energy;
   minutes: number | null;
+  /** Recorded since version 6. Absent in older ones, never guessed. */
+  stepId?: string;
+  projectId?: string | null;
+  /** On "task_done": the estimate it had when it was finished. */
+  estimate?: { minutes: number; by: Source | null };
 }
 
 export interface Preferences extends Stored {
@@ -258,6 +265,23 @@ export interface Preferences extends Stored {
   petHome: boolean;
   petDone: boolean;
   petReturn: boolean;
+  /** Last period chosen in "Análisis". */
+  period: string | null;
+  /** Lets the model comment the totals of an answer. Off unless the user asks for it. */
+  aiComments: boolean;
+}
+
+/** An observation the user kept, as it was that day, or does not want to see. The rest are worked out each time. */
+export interface SavedInsight extends Stored {
+  key: string;
+  state: "saved" | "dismissed";
+  title: string;
+  text: string;
+  facts: string[];
+  from: string;
+  to: string;
+  /** What it said, to know if it has changed since. */
+  value: string | number;
 }
 
 /** Something the user said or accepted, or a pattern they rejected (`dismissed`). The id is the key. */
@@ -387,13 +411,14 @@ export interface Collections {
   routineLogs: RoutineLog;
   rewards: Reward;
   room: Room;
+  insights: SavedInsight;
 }
 export type CollectionName = keyof Collections;
-export const COLLECTIONS: CollectionName[] = ["tasks", "projects", "blocks", "notes", "messages", "events", "preferences", "memories", "habits", "habitLogs", "routines", "routineLogs", "rewards", "room"];
+export const COLLECTIONS: CollectionName[] = ["tasks", "projects", "blocks", "notes", "messages", "events", "preferences", "memories", "habits", "habitLogs", "routines", "routineLogs", "rewards", "room", "insights"];
 export type Snapshot = { [K in CollectionName]: Record<string, Collections[K]> };
 
 export type ItemType = "task" | "project" | "intention" | "concern" | "info";
 
 export function emptySnapshot(): Snapshot {
-  return { tasks: {}, projects: {}, blocks: {}, notes: {}, messages: {}, events: {}, preferences: {}, memories: {}, habits: {}, habitLogs: {}, routines: {}, routineLogs: {}, rewards: {}, room: {} };
+  return { tasks: {}, projects: {}, blocks: {}, notes: {}, messages: {}, events: {}, preferences: {}, memories: {}, habits: {}, habitLogs: {}, routines: {}, routineLogs: {}, rewards: {}, room: {}, insights: {} };
 }

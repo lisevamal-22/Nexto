@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { memoryText, observe } from "@/domain/patterns";
 import { preferencesOf, useApp } from "@/state/app-store";
 
@@ -22,6 +23,7 @@ export function MemorySection() {
             <span className="row-tools">{!pattern.active && <button type="button" className="button" onClick={() => acceptPattern(pattern)}>Sí</button>}<button type="button" className="button" onClick={() => forget(pattern.key)}>{pattern.active ? "No lo uses" : "No"}</button></span></li>); })}
       </ul>
       <label className="check"><input type="checkbox" checked={detectPatterns} onChange={(event) => setDetectPatterns(event.target.checked)} /> Fijarse en patrones de mis avances</label>
+      <p className="muted">Las observaciones que has guardado o descartado están en <Link href="/analisis?vista=observaciones">Análisis</Link>.</p>
     </section>
   );
 }

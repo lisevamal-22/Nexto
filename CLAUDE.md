@@ -137,6 +137,10 @@ Metrics: completed tasks, partial actions, completion rates, habit frequency, we
 
 Compute everything from a log of real events, recorded from the first version. Show an insight only when there is enough data (initially 14 days and 10 relevant events); otherwise explain what is still needed. Phrase findings as observations, not causes: "Sueles completar más por la mañana".
 
+**One source.** Every figure comes from `src/domain/analytics`: the screen, the assistant, the report and the CSV call the same functions, and each metric is defined once in `METRICS`. Figures and sentences are always written by code. The model may only add a comment below, with permission, and it is dropped if it contains a figure that was not sent or judges the person (`safeComment`).
+
+**Always.** Each figure opens the records behind it, as many as it says. Compare only stretches of the same length, and not at all without enough earlier data. "Sin datos" is not zero. Fewer than five points are told, not drawn. Each chart has a question as its title, its answer in a sentence and a table. Treatments get no observations and are left out of what is exported unless the user includes them. New sentences must pass the `JUDGES` test.
+
 ## A9. Companion: the axolotl
 
 **Personality:** loving, curious, playful, gentle, expressive, supportive. Its affection never depends on productivity. It never dies, leaves, gets ill, goes hungry or becomes sad because of the user.

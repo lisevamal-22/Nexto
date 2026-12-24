@@ -4,6 +4,7 @@ import type { ChangeEntry, Changes } from "@/domain/changes";
 import type { Moment } from "@/domain/companion";
 import type { Obstacle, Situation } from "@/domain/next-move";
 import type { Pattern } from "@/domain/patterns";
+import type { Insight } from "@/domain/analytics/insights";
 import type { DayPart, DraftItem, Energy, EventType, Habit, HabitInput, HabitPlan, HabitRule, ItemType, Measure, Microaction, OpenTasks, Option, Place, Preferences, Project, ProjectStatus, Repeat, Routine, Snapshot, Stored, Task, Tone, Versions } from "@/domain/types";
 
 export type Delay = "later" | "tomorrow" | "week";
@@ -59,6 +60,12 @@ export interface AppState {
   acceptPattern(pattern: Pattern): void;
   editMemory(key: string, value: string | number): void;
   forget(key: string): void;
+  /** Keeps an observation as it is today, or stops showing it. */
+  keepInsight(insight: Insight): void;
+  dismissInsight(insight: Insight): void;
+  /** Forgets a kept one, or lets a dismissed one come back. */
+  dropInsight(id: string): void;
+  setAnalysis(patch: Partial<Pick<Preferences, "period" | "aiComments">>): void;
   // Next move and tasks
   skip(taskId: string): void;
   clearSkipped(): void;
@@ -154,7 +161,7 @@ export interface Core {
   base(example?: boolean): Stored;
   commit(changes: Changes, meta: Meta): string;
   persist(changes: Changes, entries?: ChangeEntry[]): void;
-  event(type: EventType, task: Task | null, minutes?: number | null): Changes["events"];
+  event(type: EventType, task: Task | null, minutes?: number | null, stepId?: string): Changes["events"];
   withTask(id: string, action: (task: Task) => void): void;
   newTask(title: string, over?: Partial<Task>): Task;
   savePreferences(patch: Partial<Preferences>, events?: Changes["events"]): void;

@@ -1,4 +1,5 @@
 import type { Understood } from "@/ai/contract";
+import { answer, isAnalysis } from "./analytics/answers";
 import { ACHIEVEMENTS, achievementsOf } from "./achievements";
 import { dayOf, mondayOf, relativeDay } from "./dates";
 import { levelOf, LEVELS, REWARDS } from "./recognition";
@@ -24,8 +25,9 @@ const ROOM = go("Ver su cuarto", "/ajolote");
 const count = (amount: number, one: string, many: string) => (amount ? [amount === 1 ? one : `${amount} ${many}`] : []);
 
 /** Answers with what is really recorded. The assistant only recognises the question. */
-export function aboutProgress(question: Question, phrase: string | null, snapshot: Snapshot, today: string): { text: string; option: Option | null } {
-  const points = snapshot.preferences.preferences?.points ?? true;
+export function aboutProgress(question: Question, phrase: string | null, snapshot: Snapshot, today: string, period: Understood["asks_period"] = null): { text: string; option: Option | null } {
+  if (isAnalysis(question)) { const { text, label, href } = answer(question, period, snapshot, today); return { text, option: go(label, href) }; }
+  const points = snapshot.preferences.me?.points ?? true;
   if (question === "week") return week(snapshot, today);
   const named = phrase ? appItem(phrase) : null;
   if (!points) return named?.item ? { text: `Ya tienes ${named.item.text}. Puedes ponerlo desde «Decorar».`, option: ROOM } : { text: "Tienes apagados los puntos, niveles y logros. Puedes volver a verlos en Ajustes.", option: go("Abrir Ajustes", "/ajustes#ajolote") };

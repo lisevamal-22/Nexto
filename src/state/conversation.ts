@@ -1,15 +1,16 @@
 import { askAssistant } from "@/ai/client";
-import { MAX_TEXT, normalizeSteps, normalizeUnderstood, StepsSchema, UnderstoodSchema, type Understood } from "@/ai/contract";
+import { CommentSchema, MAX_TEXT, normalizeSteps, normalizeUnderstood, StepsSchema, UnderstoodSchema, type Understood } from "@/ai/contract";
 import { understandLocally } from "@/ai/local-understanding";
 import { perform, performAll, permissionOf, problemWith, versionOf } from "@/domain/actions";
 import { upcomingBlock } from "@/domain/calendar";
 import { mergeChanges, type Changes } from "@/domain/changes";
 import { converse, nextBlock, relatedProjects, relatedTasks, resolveIntent, type Context } from "@/domain/converse";
+import { answer, isAnalysis, safeComment } from "@/domain/analytics/answers";
 import { dayOf } from "@/domain/dates";
 import { habitForModel, relatedHabits } from "@/domain/converse-habits";
 import { memoryText } from "@/domain/patterns";
 import { isOpen } from "@/domain/progress";
-import { needsUrgentHelp, URGENT_REPLY } from "@/domain/safety";
+import { isSensitive, needsUrgentHelp, URGENT_REPLY } from "@/domain/safety";
 import { decomposeLocally } from "@/domain/steps";
 import type { Action, Block, Effect, Message } from "@/domain/types";
 import { conversationOf, preferencesOf } from "./selectors";
@@ -61,6 +62,18 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
     const applied = applyDirect(turn.actions);
     addMessages({ role: "user", source: "user", text }, ...(turn.reply || turn.block ? [{ text: turn.reply, source, ...applied, block: turn.block, queue: turn.queue, suggestions: turn.suggestions, taskId: turn.taskId }] : []));
     for (const taskId of turn.decompose) await splitTask(taskId, true);
+    if (source === "ai" && understood.asks_app && isAnalysis(understood.asks_app)) await remark(understood.asks_app, understood.asks_period);
+  }
+
+  /** Only with permission: the model sees the totals of that answer and may add a sentence below. The figures stay ours. */
+  async function remark(question: Parameters<typeof answer>[0], asked: Understood["asks_period"]) {
+    const { snapshot } = get(), { figures, period } = answer(question, asked, snapshot, dayOf(new Date())), said = conversationOf(snapshot).at(-1);
+    if (!preferencesOf(snapshot).aiComments || !figures.length || !said || isSensitive(snapshot, new Date())) return;
+    try {
+      const comment = safeComment((await askAssistant({ action: "comment", question, period, figures: figures.slice(0, 12) }, CommentSchema)).comment, figures);
+      const now = get().snapshot.messages[said.id];
+      if (comment && now) commit(patchMessage(said.id, { text: `${now.text} ${comment}` }), SILENT);
+    } catch { /* The answer is already complete without it. */ }
   }
 
   async function splitTask(taskId: string, talk: boolean) {

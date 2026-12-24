@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { isDay, isTime } from "@/domain/dates";
+import { ANALYSIS_QUESTIONS } from "@/domain/analytics/answers";
+import { PERIODS, type PeriodKey } from "@/domain/analytics/periods";
 import { ruleOf } from "@/domain/habits";
 import { TASK_INTENTS } from "@/domain/types";
 
@@ -65,7 +67,8 @@ export const HabitActionSchema = z.object({
   steps: z.array(z.string()).describe("Pasos que nombra para una rutina y que no están en la lista"),
   unsure: z.boolean().describe("En create: true si no está claro si es algo que practica o una tarea que se repite, como fregar o pagar algo"),
 });
-export const APP_QUESTIONS = ["points", "how", "level", "achievements", "item", "week"] as const;
+export const APP_QUESTIONS = ["points", "how", "level", "achievements", "item", "week", ...ANALYSIS_QUESTIONS] as const;
+const PERIOD_KEYS = PERIODS.map(([key]) => key).filter((key) => key !== "fechas") as [PeriodKey, ...PeriodKey[]];
 export const UnderstoodSchema = z.object({
   urgent_help: z.boolean().describe("true si hay ideas de autolesión o una emergencia"),
   emotion: z.enum(["none", "overwhelmed", "stuck", "ready"]),
@@ -75,8 +78,9 @@ export const UnderstoodSchema = z.object({
   project_actions: z.array(ProjectActionSchema),
   habit_actions: z.array(HabitActionSchema),
   asks_day: z.string().nullable().describe("yyyy-mm-dd si pregunta qué tiene ese día. La app le enseña la respuesta"),
-  asks_app: z.enum(APP_QUESTIONS).nullable().describe("Solo si pregunta por sus puntos, niveles o logros, o por lo que ha avanzado. La app contesta con sus datos"),
+  asks_app: z.enum(APP_QUESTIONS).nullable().describe("Solo si pregunta por sus puntos, niveles o logros, por lo que ha avanzado o por lo que muestran sus registros. La app contesta con sus datos"),
   asks_item: z.string().nullable().describe("En item, el objeto o logro que nombra. Si no, null"),
+  asks_period: z.enum(PERIOD_KEYS).nullable().describe("Con asks_app, el periodo que nombra. null si no dice ninguno"),
   wants_next: z.boolean().describe("true si pregunta por dónde empezar o qué hacer ahora"),
   hypothetical: z.string().nullable().describe("Idea que solo se plantea, sin intención clara de hacerla"),
   tone_request: z.enum(["supportive", "direct", "adaptive"]).nullable(),
@@ -84,6 +88,8 @@ export const UnderstoodSchema = z.object({
   best_time: z.enum(["morning", "afternoon", "evening"]).nullable().describe("Solo si dice a qué hora del día trabaja mejor"),
 });
 export const SmallerSchema = z.object({ title: z.string(), minutes: z.number().int() });
+/** A remark about totals the app has already written. */
+export const CommentSchema = z.object({ comment: z.string() });
 export const StepsSchema = z.object({ steps: z.array(StepSchema) });
 
 export type OrganizedItem = z.infer<typeof ItemSchema>;
@@ -107,6 +113,7 @@ export const RequestSchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("smaller"), task: Title, step: Title, minutes: z.number().positive() }),
   z.object({ action: z.literal("decompose"), task: Title }),
+  z.object({ action: z.literal("comment"), question: z.enum(ANALYSIS_QUESTIONS), period: z.string().max(80), figures: z.array(z.object({ name: z.string().max(80), value: z.number().finite() })).min(1).max(12) }),
 ]);
 export type AssistantRequest = z.infer<typeof RequestSchema>;
 

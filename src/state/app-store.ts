@@ -13,6 +13,7 @@ import { isSensitive } from "@/domain/safety";
 import { lowerFirst } from "@/domain/text";
 import { guessCategory } from "@/domain/steps";
 import { COLLECTIONS, emptySnapshot, type EventType, type Preferences, type Task } from "@/domain/types";
+import { analysisSlice } from "./analysis";
 import { companionSlice } from "./companion";
 import { conversationSlice } from "./conversation";
 import { habitsSlice } from "./habits";
@@ -57,7 +58,7 @@ export const useApp = create<AppState>((set, get) => {
   function persist(changes: Changes, entries?: ChangeEntry[]) {
     store.save(changes, entries).catch(() => get().notify("No se ha podido guardar en este navegador. Puede que no quede espacio."));
   }
-  const event = (type: EventType, task: Task | null, minutes: number | null = null) => eventFor(type, task, tools(), minutes);
+  const event = (type: EventType, task: Task | null, minutes: number | null = null, stepId?: string) => eventFor(type, task, tools(), minutes, stepId);
   function withTask(id: string, action: (task: Task) => void) {
     const task = get().snapshot.tasks[id];
     if (task) action(task);
@@ -115,6 +116,7 @@ export const useApp = create<AppState>((set, get) => {
     ...planningSlice(core),
     ...habitsSlice(core),
     ...companionSlice(core),
+    ...analysisSlice(core),
 
     endReturn() { set({ returning: false }); savePreferences({ lastActiveDay: dayOf(new Date()) }); },
 

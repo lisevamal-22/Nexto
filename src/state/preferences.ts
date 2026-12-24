@@ -1,4 +1,4 @@
-import { isTime } from "@/domain/dates";
+import { dayOf, isTime } from "@/domain/dates";
 import { memoryText } from "@/domain/patterns";
 import type { Memory } from "@/domain/types";
 import { preferencesOf } from "./selectors";
@@ -10,7 +10,9 @@ type PreferencesPart = Pick<AppState, "setEnergy" | "setTone" | "setDetectPatter
 export function preferencesSlice({ set, get, base, commit, event, savePreferences }: Core): PreferencesPart {
   return {
     setEnergy(energy) {
-      if (preferencesOf(get().snapshot).energy === energy) return;
+      const today = dayOf(new Date()), last = Object.values(get().snapshot.events).filter((item) => item.type === "energy" && dayOf(new Date(item.createdAt)) === today).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+      // Saying again the one that was already there still says how today is.
+      if (last?.energy === energy && preferencesOf(get().snapshot).energy === energy) return;
       savePreferences({ energy }, Object.fromEntries(Object.entries(event("energy", null) ?? {}).map(([id, record]) => [id, { ...record!, energy }])));
       set({ rejections: 0 });
     },
