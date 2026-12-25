@@ -14,6 +14,7 @@ async function chat(b, mob) {
   check("esfuerzo en la tarjeta", /esfuerzo/i.test(await p.locator(".move").innerText()));
   // borrar ejemplos
   await btn(p, "Borrar ejemplos").click();
+  await settled(p);
   await p.goto("/desbloquear");
   await p.waitForSelector("textarea");
   await talk(p, LONG);
