@@ -88,6 +88,6 @@ export function canUndo(snapshot: Snapshot, entry: ChangeEntry): boolean {
 
 export function undoChange(snapshot: Snapshot, entry: ChangeEntry): { snapshot: Snapshot; written: Changes; entry: ChangeEntry } | null {
   if (!canUndo(snapshot, entry)) return null;
-  const written = withRelations(snapshot, entry.before);
+  const written = withRelations(snapshot, entry.before, entry.at);
   return { snapshot: overlay(snapshot, written), written, entry: { ...entry, undone: true } };
 }

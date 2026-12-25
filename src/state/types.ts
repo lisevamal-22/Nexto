@@ -1,4 +1,4 @@
-import type { DataStore } from "@/data/store";
+import type { DataStore, Failure } from "@/data/store";
 import type { Tools } from "@/domain/actions";
 import type { ChangeEntry, Changes } from "@/domain/changes";
 import type { Moment } from "@/domain/companion";
@@ -20,10 +20,14 @@ export type Outcome = { ok: true } | { ok: false; message: string; canGoOffline?
 
 export interface AppState {
   status: "loading" | "ready" | "failed";
+  /** Why the data could not be opened. */
+  failure: Failure | null;
   mode: "ai" | "demo";
   snapshot: Snapshot;
   log: ChangeEntry[];
   toast: Toast | null;
+  /** What could not be saved. It stays on the screen until it is saved or given up. */
+  unsaved: { text: string } | null;
   news: News | null;
   /** What has just happened, for the axolotl. It lasts a few seconds. */
   moment: { what: Moment; id: string } | null;
@@ -37,6 +41,10 @@ export interface AppState {
   returning: boolean;
   start(): Promise<void>;
   notify(text: string, undo?: string | null): void;
+  retrySaving(): void;
+  giveUpSaving(): void;
+  /** Everything as it is stored, even if it cannot be opened. */
+  rawCopy(): Promise<string>;
   dismissToast(): void;
   dismissNews(): void;
   react(what: Moment): void;
@@ -178,7 +186,10 @@ export interface Core {
   tools(): Tools;
   base(example?: boolean): Stored;
   commit(changes: Changes, meta: Meta): string;
-  persist(changes: Changes, entries?: ChangeEntry[]): void;
+  /** `before`: the data the changes start from. The promise says whether they were saved. */
+  persist(changes: Changes, entries: ChangeEntry[] | undefined, before: Snapshot): Promise<boolean>;
+  /** Runs once what has just been written is really saved, and never if it could not be. */
+  whenSaved(then: () => void): void;
   event(type: EventType, task: Task | null, minutes?: number | null, stepId?: string): Changes["events"];
   withTask(id: string, action: (task: Task) => void): void;
   newTask(title: string, over?: Partial<Task>): Task;

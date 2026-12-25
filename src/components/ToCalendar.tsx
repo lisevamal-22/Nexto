@@ -1,13 +1,12 @@
 "use client";
 import { calendarFile, type CalendarEvent } from "@/domain/ics";
 import { useApp } from "@/state/app-store";
+import { saveFile } from "./save-file";
 
 export function ToCalendar({ event }: { event: CalendarEvent }) {
   const notify = useApp((state) => state.notify);
   return <button type="button" className="text-button" onClick={() => {
-    const url = URL.createObjectURL(new Blob([calendarFile(event, new Date())], { type: "text/calendar" }));
-    Object.assign(document.createElement("a"), { href: url, download: "nexto.ics" }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile(calendarFile(event, new Date()), "nexto.ics", "text/calendar");
     notify("Ábrelo con tu calendario. Es una copia: si aquí cambias la hora, allí no cambia.");
   }}>Llevar a mi calendario</button>;
 }

@@ -28,9 +28,9 @@ it("actualiza una base de la fase 1 sin perder nada", async () => {
     for (const name of ["tasks", "projects", "notes", "messages", "events", "preferences"]) db.createObjectStore(name, { keyPath: "id" });
     db.createObjectStore("changeLog", { keyPath: "id" }).createIndex("at", "at");
   } });
-  await old.put("tasks", { id: "t", title: "Llamar al dentista", microactions: [{ id: "m", title: "x", minutes: 2, doneAt: "2026-12-01" }] });
-  await old.put("messages", { id: "a", role: "user", text: "hola", itemIds: ["t"], source: "user", changeId: null });
-  await old.put("messages", { id: "b", role: "assistant", text: "vale", itemIds: [], source: "demo", changeId: "c" });
+  await old.put("tasks", { ...OLD_TASK, id: "t", title: "Llamar al dentista", microactions: [{ id: "m", title: "x", minutes: 2, doneAt: "2026-12-01" }] });
+  await old.put("messages", { createdAt: "2026-12-01T09:00:00Z", id: "a", role: "user", text: "hola", itemIds: ["t"], source: "user", changeId: null });
+  await old.put("messages", { createdAt: "2026-12-01T09:00:01Z", id: "b", role: "assistant", text: "vale", itemIds: [], source: "demo", changeId: "c" });
   await old.put("preferences", { id: "me", tone: "direct", energy: "low", seeded: true });
   await old.put("tasks", { ...OLD_TASK, id: "cita", rev: "c", title: "Fisio", deadline: "2026-12-24", deadlineConfirmed: true, time: "17:30", dependsOn: { taskId: "t", confirmed: true }, priority: 2 });
   await old.put("tasks", { ...OLD_TASK, id: "alta", rev: "r", title: "Informe", priority: 3 });
@@ -77,4 +77,28 @@ it("actualiza una base de la fase 4: añade el cuarto y no toca lo demás", asyn
   expect(snapshot.room).toEqual({});
   await store.save({ room: { room: { id: "room", rev: "", createdAt: "x", example: false, items: { rug: null }, seen: [] } } });
   expect((await createBrowserStore("fase4").load()).snapshot.room.room!.items).toEqual({ rug: null });
+});
+
+it("dos pestañas que cambian la misma nota no se pisan, y deshacer vuelve a lo de la otra", async () => {
+  const note: Note = { id: "n", rev: "0", createdAt: "2026-12-24", example: false, kind: "info", text: "Portal 4471", firstStep: null };
+  const one = createBrowserStore("pestañas"), two = createBrowserStore("pestañas"), start = { ...emptySnapshot(), notes: { n: note } };
+  await one.save({ notes: { n: note } });
+  const change = (id: string, over: Partial<Note>) => applyChanges(start, { notes: { n: { ...note, ...over } } }, { id, at: id, actor: "user", summary: "", why: "" });
+  const first = change("c1", { text: "Portal 9" }), second = change("c2", { firstStep: "Subir" }), base = { notes: { n: note } };
+  expect(await one.save(first.written, [first.entry], base)).toEqual({ joined: [], gone: [] });
+  expect(await two.save(second.written, [second.entry], base)).toEqual({ joined: ["notes"], gone: [] });
+  const { snapshot, log } = await one.load();
+  expect(snapshot.notes.n).toMatchObject({ text: "Portal 9", firstStep: "Subir" });
+  expect(undoChange(snapshot, log[0]!)!.snapshot.notes.n).toMatchObject({ text: "Portal 9", firstStep: null });
+  // Deleted there, edited here: it does not come back.
+  await one.save({ notes: { n: null } });
+  expect(await two.save(change("c3", { text: "Otra" }).written, [], { notes: { n: snapshot.notes.n! } })).toEqual({ joined: [], gone: ["notes"] });
+  expect((await one.load()).snapshot.notes).toEqual({});
+});
+it("lo que no se puede leer se queda aparte y sale en la descarga tal como está", async () => {
+  const store = createBrowserStore("dañada");
+  await store.save({ notes: { roto: { id: "roto", text: 7 } as never } });
+  const { snapshot, apart } = await store.load();
+  expect([snapshot.notes, apart]).toEqual([{}, 1]);
+  expect(await store.raw()).toContain('"roto"');
 });

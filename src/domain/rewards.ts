@@ -17,14 +17,17 @@ const PROGRESS = new Set<EventType>(["micro_done", "partial", "task_done"]);
  * The rewards that follow from what is written in `changes`. Marking, correcting and undoing all pass through here,
  * so they always agree with what was done, in whatever order it happens.
  */
-export function settleRewards(before: Snapshot, changes: Changes): Changes["rewards"] {
+/** `since`: when what is being undone happened. Anything recognized before it had nothing to do with it, and stays. */
+export function settleRewards(before: Snapshot, changes: Changes, since = ""): Changes["rewards"] {
   if (!changes.rewards && !TOUCHES.some((name) => changes[name] && Object.keys(changes[name]).length)) return undefined;
   const after = overlay(before, changes);
   const result: Settled = { ...settleTasks(after, changes), ...settleHabits(before, after, changes) };
   const back = comingBack(before, changes);
   if (back && !after.rewards[back.id]) result[back.id] = back;
   else Object.assign(result, notBackAfterAll(after, result));
-  recognize(before, after, changes, result);
+  recognize(before, after, changes, result, since);
+  // Taking something back never earns anything new: it only returns what there was.
+  if (since) for (const [id, value] of Object.entries(result)) if (value && !before.rewards[id] && !changes.rewards?.[id]) delete result[id];
   return Object.keys(result).length ? result : undefined;
 }
 
@@ -104,7 +107,7 @@ function notBackAfterAll(after: Snapshot, result: Settled): Settled {
 }
 
 /** Levels and achievements. They arrive once, and only leave when what brought them is corrected. */
-function recognize(before: Snapshot, after: Snapshot, changes: Changes, result: Settled) {
+function recognize(before: Snapshot, after: Snapshot, changes: Changes, result: Settled, since: string) {
   const settled = overlay(after, { rewards: result });
   const corrected = [...Object.entries(changes.rewards ?? {}), ...Object.entries(result)].some(([id, value]) => value === null && before.rewards[id] && !before.rewards[id].example);
   const stamp = latest(changes);
@@ -115,14 +118,14 @@ function recognize(before: Snapshot, after: Snapshot, changes: Changes, result: 
     const { check } = achievementOf(id)!;
     const reached = (snapshot: Snapshot) => { const { done, total } = check(snapshot, today); return done >= total; };
     if (!held) { if (reached(settled)) result[key] = reward(key, "achievement", 0, stamp, { sourceId: id }); }
-    else if (before.rewards[key] && !reached(settled) && reached(before)) result[key] = null;
+    else if (held.createdAt >= since && before.rewards[key] && !reached(settled) && reached(before)) result[key] = null;
   }
   const points = pointsOf(settled.rewards), earlier = corrected ? pointsOf(before.rewards) : 0;
   LEVELS.forEach(({ from }, index) => {
     const key = levelId(index + 1);
     if (index === 0) return;
     if (!settled.rewards[key]) { if (points >= from) result[key] = reward(key, "level", 0, stamp, { amount: index + 1 }); }
-    else if (points < from && earlier >= from) result[key] = null;
+    else if (settled.rewards[key].createdAt >= since && points < from && earlier >= from) result[key] = null;
   });
 }
 /** When the change happened, taken from what it writes. */

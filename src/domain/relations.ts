@@ -80,7 +80,7 @@ function forgetNames(snapshot: Snapshot, changes: Changes): Changes {
 }
 
 /** Completes a set of changes so nothing points to a record that is gone and no dependency runs in circles. */
-export function withRelations(snapshot: Snapshot, given: Changes): Changes {
+export function withRelations(snapshot: Snapshot, given: Changes, since?: string): Changes {
   const changes = keepRoutineDays(snapshot, given);
   const after = overlay(snapshot, changes);
   const extra: Changes = {};
@@ -103,6 +103,6 @@ export function withRelations(snapshot: Snapshot, given: Changes): Changes {
   }
   for (const [id, block] of Object.entries(changes.blocks ?? {})) if (block && !(block.habitId ? after.habits[block.habitId] : block.taskId && after.tasks[block.taskId])) (extra.blocks ??= {})[id] = null;
   const complete = mergeChanges(changes, extra, habitRelations(after, changes), forgetNames(snapshot, changes));
-  const rewards = settleRewards(snapshot, { ...complete, routineLogs: changes.routineLogs });
+  const rewards = settleRewards(snapshot, { ...complete, routineLogs: changes.routineLogs }, since);
   return rewards ? mergeChanges(complete, { rewards }) : complete;
 }

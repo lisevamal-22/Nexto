@@ -3,11 +3,13 @@ import { BarChart3, Bell, BellOff, CalendarDays, CheckSquare2, House, Menu, PenL
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { recordError } from "@/data/errors";
 import { canUndo } from "@/domain/changes";
 import { preferencesOf, useApp } from "@/state/app-store";
 import { CompanionEffects, NewsPanel, useNews } from "./companion/News";
 import { isSilenced, unread } from "@/domain/notices";
 import { Avatar } from "./Avatar";
+import { OpenFailed } from "./Failed";
 import { Notices } from "./Notices";
 import { useNow } from "./useNow";
 
@@ -39,9 +41,15 @@ function useOpening(path: string): boolean {
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const status = useApp((state) => state.status);
+  const failure = useApp((state) => state.failure);
   const start = useApp((state) => state.start);
   const opening = useOpening(path);
   useEffect(() => void start(), [start]);
+  useEffect(() => {
+    const failed = (event: ErrorEvent) => recordError(event.error), rejected = (event: PromiseRejectionEvent) => recordError(event.reason);
+    addEventListener("error", failed); addEventListener("unhandledrejection", rejected);
+    return () => { removeEventListener("error", failed); removeEventListener("unhandledrejection", rejected); };
+  }, []);
   const focused = path.startsWith("/empezar") || path === "/rescate";
   const link = ({ href, label, icon: Icon }: (typeof SECTIONS)[number], onClick?: () => void) => (
     <Link key={href} href={href} onClick={onClick} aria-current={path === href ? "page" : href !== "/" && path.startsWith(`${href}/`) ? "true" : undefined}><Icon size={20} strokeWidth={1.75} aria-hidden /><span>{label}</span></Link>
@@ -52,7 +60,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {!focused && <><nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div><Entrances path={path} /></div></nav><div className="topbar"><Entrances path={path} /></div></>}
       <main id="contenido" tabIndex={-1}>
         {status === "ready" && !opening ? children : status === "failed"
-          ? <div className="page notice"><h1>No puedo abrir tus datos</h1><p>Este navegador no deja guardar información, algo habitual en ventanas privadas. Prueba en una ventana normal.</p></div>
+          ? <OpenFailed failure={failure ?? "damaged"} />
           : <p className="loading" role="status">Abriendo…</p>}
       </main>
       {!focused && <MobileBar path={path} link={link} />}
@@ -101,6 +109,7 @@ function ToastView() {
   const configure = useApp((state) => state.configure);
   const undoable = useApp((state) => { const entry = state.log.find((item) => item.id === state.toast?.undo); return !!state.toast?.revert || (!!entry && canUndo(state.snapshot, entry)); });
   const news = useNews();
+  const unsaved = useApp((state) => state.unsaved), retry = useApp((state) => state.retrySaving), giveUp = useApp((state) => state.giveUpSaving);
   const [held, setHeld] = useState(false);
   useEffect(() => {
     if (!toast || held) return;
@@ -109,7 +118,7 @@ function ToastView() {
   }, [toast, held, dismiss]);
   return (
     <div className="toast-region" role="status" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-      {news ? <NewsPanel news={news} /> : toast && <div className="toast"><span>{toast.text}</span>{undoable && <button type="button" onClick={() => { if (toast.revert) { configure(toast.revert, "Como estaba antes."); } else undo(toast.undo!); }}>Deshacer</button>}<button type="button" className="icon-only" aria-label="Cerrar aviso" onClick={dismiss}><X size={18} aria-hidden /></button></div>}
+      {unsaved ? <div className="toast"><span>{unsaved.text}</span><button type="button" onClick={retry}>Reintentar</button><button type="button" onClick={giveUp}>Dejarlo</button></div> : news ? <NewsPanel news={news} /> : toast && <div className="toast"><span>{toast.text}</span>{undoable && <button type="button" onClick={() => { if (toast.revert) { configure(toast.revert, "Como estaba antes."); } else undo(toast.undo!); }}>Deshacer</button>}<button type="button" className="icon-only" aria-label="Cerrar aviso" onClick={dismiss}><X size={18} aria-hidden /></button></div>}
     </div>
   );
 }

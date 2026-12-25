@@ -50,6 +50,7 @@ test.describe("Cuando algo falla", () => {
     const [context, page] = await open(browser);
     await clean(page);
     const reply = await page.goto("/no-existe");
+    await settled(page);
     check("dice que no existe, en español", reply.status() === 404 && /no existe|no está/i.test(await text(page)) && (await page.getByRole("link", { name: /Inicio/ }).count()) > 0, await page.locator("body").innerText());
     await context.close();
   });

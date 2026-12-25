@@ -1,13 +1,21 @@
 import { openDB, type IDBPDatabase } from "idb";
 import type { ChangeEntry, Changes } from "@/domain/changes";
 import { upgradeEntry, upgradeMessage, upgradeProject, upgradeTask } from "@/domain/migrate";
-import { COLLECTIONS, emptySnapshot, type Notice, type Snapshot } from "@/domain/types";
+import { readable } from "@/domain/integrity";
+import { mergeRecords } from "@/domain/merge";
+import { COLLECTIONS, emptySnapshot, type CollectionName, type Notice, type Snapshot, type Stored } from "@/domain/types";
 
 /** The only door to stored data. Phase 4 can replace it without touching any screen. */
 export interface DataStore {
-  load(): Promise<{ snapshot: Snapshot; log: ChangeEntry[] }>;
-  /** Writes everything or nothing. */
-  save(changes: Changes, entries?: ChangeEntry[]): Promise<void>;
+  /** `apart`: how many records could not be read. They stay where they are. */
+  load(): Promise<{ snapshot: Snapshot; log: ChangeEntry[]; apart: number }>;
+  /**
+   * Writes everything or nothing. `base` holds the records as they were before the changes: if another tab
+   * has saved one meanwhile, both changes are joined and the answer says so.
+   */
+  save(changes: Changes, entries?: ChangeEntry[], base?: Changes): Promise<Joined>;
+  /** Everything as it is stored, whatever its version or state. */
+  raw(): Promise<string>;
   /** Swaps all the data for another copy, or changes nothing if it fails. */
   replace(snapshot: Snapshot): Promise<void>;
   /** Stores the notices nobody has given yet, in one go, and says which ones they were. Two tabs never get the same. */
@@ -16,6 +24,19 @@ export interface DataStore {
   wipe(): Promise<void>;
   /** Called when another tab has written something, or has deleted everything. */
   onExternalChange(listener: (wiped: boolean) => void): () => void;
+}
+
+/** `gone`: it was changed here, but another tab had deleted it, and it stays deleted. */
+export interface Joined { joined: CollectionName[]; gone: CollectionName[] }
+export type Failure = "denied" | "full" | "newer" | "damaged";
+/** Why the data cannot be opened, so the screen says what is really happening. */
+export function failureOf(error: unknown): Failure {
+  const name = error instanceof Error || error instanceof DOMException ? error.name : "";
+  if (name === "VersionError") return "newer";
+  if (name === "QuotaExceededError") return "full";
+  // Browsers that do not allow storing: no `indexedDB` at all, or one that refuses to open.
+  if (typeof indexedDB === "undefined" || !indexedDB || ["SecurityError", "InvalidStateError", "NotAllowedError"].includes(name)) return "denied";
+  return "damaged";
 }
 
 const FIRST_COLLECTIONS = ["tasks", "projects", "notes", "messages", "events", "preferences"];
@@ -72,30 +93,51 @@ export function createBrowserStore(name = "organizacion-personal"): DataStore {
     async load() {
       const tx = (await db()).transaction([...COLLECTIONS, LOG]);
       const snapshot = emptySnapshot() as unknown as Record<string, Record<string, { id: string }>>;
+      let apart = 0;
       const [log] = await Promise.all([
         tx.objectStore(LOG).index("at").getAll() as Promise<ChangeEntry[]>,
         ...COLLECTIONS.map(async (collection) => {
-          for (const record of await tx.objectStore(collection).getAll()) snapshot[collection]![record.id] = record;
+          for (const record of await tx.objectStore(collection).getAll()) if (readable(collection, record)) snapshot[collection]![record.id] = record; else apart++;
         }),
       ]);
       await tx.done;
-      return { snapshot: snapshot as unknown as Snapshot, log: log!.reverse() };
+      return { snapshot: snapshot as unknown as Snapshot, log: log!.reverse(), apart };
     },
-    async save(changes, entries) {
+    async save(changes, entries, base) {
       const tx = (await db()).transaction([...COLLECTIONS, LOG], "readwrite");
-      const work: Promise<unknown>[] = [];
-      for (const [collection, records] of Object.entries(changes)) {
-        for (const [id, value] of Object.entries(records)) {
-          const target = tx.objectStore(collection);
-          work.push(value === null ? target.delete(id) : target.put(value));
+      const work: Promise<unknown>[] = [], result: Joined = { joined: [], gone: [] };
+      const touched = Object.entries(changes).flatMap(([name, records]) => Object.entries(records ?? {}).map(([id, value]) => ({ name: name as CollectionName, id, value: value as Stored | null })));
+      // Asked for all at once: with nothing changed elsewhere, looking costs one round trip.
+      const stored = base ? await Promise.all(touched.map(({ name, id }) => tx.objectStore(name).get(id) as Promise<Stored | undefined>)) : [];
+      const found = new Map<string, Stored | null>();
+      touched.forEach(({ name, id, value }, index) => {
+        const target = tx.objectStore(name), now = stored[index] ?? null, was = (base?.[name]?.[id] ?? null) as Stored | null;
+        let next = value;
+        if (base && now?.rev !== was?.rev) {
+          found.set(`${name}/${id}`, now);
+          if (value && now) { next = mergeRecords(was, value, now); result.joined.push(name); }
+          else if (value) { next = null; result.gone.push(name); }
         }
-      }
-      for (const entry of entries ?? []) work.push(tx.objectStore(LOG).put(entry));
+        work.push(next === null ? target.delete(id) : target.put(next));
+      });
+      // Undoing must go back to what the other tab had left, not to what this one remembered.
+      const rebased = (entry: ChangeEntry): ChangeEntry => (!found.size || entry.undone ? entry : { ...entry, before: Object.fromEntries(Object.entries(entry.before).map(([name, records]) => [name, Object.fromEntries(Object.entries(records ?? {}).map(([id, record]) => [id, found.has(`${name}/${id}`) ? found.get(`${name}/${id}`) : record]))])) as Changes });
+      for (const entry of entries ?? []) work.push(tx.objectStore(LOG).put(rebased(entry)));
       // Sealed at once: whatever was just written survives closing or reloading the page right after.
       tx.commit();
       await Promise.all([...work, tx.done]);
-      if (entries?.length) await trimLog().catch(() => {});
+      if (entries?.length) void trimLog().catch(() => {});
       channel?.postMessage("changed");
+      return result;
+    },
+    async raw() {
+      const database = await openDB(name);
+      const names = [...database.objectStoreNames];
+      const tx = names.length ? database.transaction(names) : null;
+      const all = await Promise.all(names.map(async (store) => [store, await tx!.objectStore(store).getAll()] as const));
+      const version = database.version;
+      database.close();
+      return JSON.stringify({ app: "nexto", raw: true, version, data: Object.fromEntries(all) }, null, 1);
     },
     async replace(snapshot) {
       const tx = (await db()).transaction([...COLLECTIONS, LOG], "readwrite");

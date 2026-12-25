@@ -86,6 +86,7 @@ export const SETTINGS = {
   permisosnavegador: at("datos", "Permisos del navegador", "Notificaciones y micrófono, tal como están ahora.", [], "microfono dictado voz"),
   borrar: at("datos", "Borrar", "Por partes o todo de una vez.", [], "eliminar conversacion ejemplos empezar de cero reiniciar"),
   registro: at("datos", "Registro de cambios", "Cada cambio, por qué se hizo y cómo deshacerlo.", [], "historial deshacer"),
+  fallos: at("datos", "Fallos técnicos", "Los últimos cincuenta, solo en este navegador. Sin títulos ni textos tuyos.", [], "error problema dañado tal como estan", true),
 } satisfies Record<string, Setting>;
 export type SettingId = keyof typeof SETTINGS;
 export const settingsIn = (section: Section) => (Object.entries(SETTINGS) as [SettingId, Setting][]).filter(([, setting]) => setting.section === section);

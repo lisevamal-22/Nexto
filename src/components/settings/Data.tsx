@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { clearErrors, readErrors, type Failed } from "@/data/errors";
 import { canUndo } from "@/domain/changes";
 import { dayOf, momentText, relativeDay } from "@/domain/dates";
 import type { CollectionName } from "@/domain/types";
 import { hasExamples, preferencesOf, useApp } from "@/state/app-store";
+import { RawDownload } from "../Failed";
+import { saveFile } from "../save-file";
 import { useNotificationPermission } from "./Notifications";
 import { More, Setting } from "./parts";
 
@@ -17,16 +20,15 @@ const GETS: [string, string][] = [
   ["Al pedir algo más pequeño o dividir una tarea", "El título de esa tarea y, para hacerla más pequeña, el paso en el que estás."],
   ["Al preguntar por tu progreso, si dejas que comente", "La pregunta, el periodo y los totales de esa respuesta, sin nombres."],
 ];
+/** Far above what years of use take up. */
+const MAX_COPY = 50_000_000;
 const NEVER = "Nunca recibe tu nombre, tu foto, tus avisos, tu configuración, tus notas, tu calendario, tu historial ni tus otras tareas.";
 
 export function DataSettings() {
   const app = useApp(), { snapshot, mode, log } = app, { lastCopy } = preferencesOf(snapshot);
   const picker = useRef<HTMLInputElement>(null), [copy, setCopy] = useState<string | null>(null);
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([app.exportCopy()], { type: "application/json" }));
-    Object.assign(document.createElement("a"), { href: url, download: `nexto-${dayOf(new Date())}.json` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const download = () => saveFile(app.exportCopy(), `nexto-${dayOf(new Date())}.json`, "application/json");
+  const choose = async (file: File | undefined) => { if (!file) return; if (file.size > MAX_COPY) return app.notify("Ese archivo es demasiado grande para ser una copia de Nexto. No he cambiado nada."); setCopy(await file.text()); };
   return (
     <>
       <Setting id="lo-que-hay"><div className="table-scroll"><table className="data-table"><thead><tr><th scope="col">Qué</th><th scope="col">Cuánto</th><th scope="col">Para qué</th></tr></thead><tbody>{KINDS.map(([name, collections, why]) => <tr key={name}><th scope="row">{name}</th><td>{collections.reduce((sum, key) => sum + (key === "notices" ? Object.values(snapshot.notices).filter((notice) => !notice.removed).length : Object.keys(snapshot[key]).length), 0)}</td><td>{why}</td></tr>)}</tbody></table></div>
@@ -35,15 +37,21 @@ export function DataSettings() {
       <Setting id="copia"><p>{lastCopy ? `La última la descargaste ${relativeDay(dayOf(new Date(lastCopy)), dayOf(new Date()))}.` : "Todavía no has descargado ninguna."} No va cifrada, así que guárdala en un sitio tuyo.</p>
         {copy === null ? <div className="choices"><button type="button" className="button" onClick={download}>Descargar una copia</button><button type="button" className="button" onClick={() => picker.current?.click()}>Recuperar desde un archivo</button></div>
           : <div className="item-ask"><p>Lo que hay ahora en Nexto se cambia entero por lo de ese archivo. No se puede deshacer.</p><div className="choices"><button type="button" className="button primary" onClick={() => { void app.importCopy(copy); setCopy(null); }}>Cambiar mis datos</button><button type="button" className="button" onClick={() => setCopy(null)}>Dejar los que tengo</button></div></div>}
-        <input ref={picker} type="file" accept="application/json,.json" hidden aria-label="Archivo de copia" onChange={async (event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) setCopy(await file.text()); }} /></Setting>
+        <input ref={picker} type="file" accept="application/json,.json" hidden aria-label="Archivo de copia" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void choose(file); }} /></Setting>
       <Protect />
       <BrowserPermissions />
       <Setting id="borrar"><Erase download={download} examples={hasExamples(snapshot)} /></Setting>
-      <More><Setting id="registro">{log.length ? <ol className="rows log">{log.slice(0, 100).map((entry) => <li key={entry.id}><span>{entry.summary}<small>{entry.actor === "assistant" ? "Asistente" : "Tú"}, {momentText(new Date(entry.at))}. {entry.why}</small></span>{entry.undone ? <small>Deshecho</small> : canUndo(snapshot, entry) ? <button type="button" className="button" onClick={() => app.undo(entry.id)}>Deshacer</button> : <small>Hay cambios posteriores</small>}</li>)}</ol> : <p className="muted">Aquí verás cada cambio, por qué se hizo y cómo deshacerlo.</p>}</Setting></More>
+      <More><Setting id="registro">{log.length ? <ol className="rows log">{log.slice(0, 100).map((entry) => <li key={entry.id}><span>{entry.summary}<small>{entry.actor === "assistant" ? "Asistente" : "Tú"}, {momentText(new Date(entry.at))}. {entry.why}</small></span>{entry.undone ? <small>Deshecho</small> : canUndo(snapshot, entry) ? <button type="button" className="button" onClick={() => app.undo(entry.id)}>Deshacer</button> : <small>Hay cambios posteriores</small>}</li>)}</ol> : <p className="muted">Aquí verás cada cambio, por qué se hizo y cómo deshacerlo.</p>}</Setting><Setting id="fallos"><Errors /></Setting></More>
     </>
   );
 }
 
+/** What has failed, to be able to say it to whoever helps. It never leaves by itself. */
+function Errors() {
+  const [list, setList] = useState<Failed[]>([]);
+  useEffect(() => setList(readErrors()), []);
+  return <>{list.length ? <><ol className="rows log">{list.map((item, index) => <li key={index}><span>{item.what} en {item.where}<small>{momentText(new Date(item.at))}{item.at_line ? `. ${item.at_line}` : ""}</small></span></li>)}</ol><button type="button" className="button" onClick={() => { clearErrors(); setList([]); }}>Vaciar la lista</button></> : <p className="muted">Nada ha fallado.</p>}<RawDownload /></>;
+}
 function Protect() {
   const [state, setState] = useState<"unknown" | "yes" | "no" | "missing">("unknown"), [asked, setAsked] = useState(false);
   useEffect(() => { if (!navigator.storage?.persisted) setState("missing"); else void navigator.storage.persisted().then((yes) => setState(yes ? "yes" : "no")); }, []);

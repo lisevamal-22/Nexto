@@ -8,7 +8,7 @@ import type { AppState, Core } from "./types";
 export const SKIPPED = "skipped-suggestions";
 type PreferencesPart = Pick<AppState, "setEnergy" | "setTone" | "configure" | "settle" | "setZone" | "zoneChanged" | "closeZoneReview" | "useMemory" | "forgetAll" | "acceptPattern" | "editMemory" | "forget" | "skip" | "clearSkipped" | "answerObstacle">;
 
-export function preferencesSlice({ set, get, uid, base, commit, event, savePreferences }: Core): PreferencesPart {
+export function preferencesSlice({ set, get, uid, base, commit, event, savePreferences, whenSaved }: Core): PreferencesPart {
   return {
     setEnergy(energy) {
       const today = dayOf(new Date()), last = Object.values(get().snapshot.events).filter((item) => item.type === "energy" && dayOf(new Date(item.createdAt)) === today).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
@@ -24,7 +24,7 @@ export function preferencesSlice({ set, get, uid, base, commit, event, savePrefe
       if (!changed.length) return;
       savePreferences(patch);
       if ("tone" in patch) set({ sessionTone: null });
-      set({ toast: { id: uid(), text: said, undo: null, revert: Object.fromEntries(changed.map((key) => [key, now[key]])) } });
+      whenSaved(() => set({ toast: { id: uid(), text: said, undo: null, revert: Object.fromEntries(changed.map((key) => [key, now[key]])) } }));
     },
     settle: (patch) => savePreferences(patch),
     setZone(zone) {

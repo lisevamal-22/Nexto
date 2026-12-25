@@ -137,8 +137,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
         return next;
       });
       set({ snapshot: written.snapshot, log: cleanLog });
-      persist(written.written, entries);
-      get().notify(name === "tasks" || name === "routines" ? "Eliminada para siempre." : "Eliminado para siempre.");
+      void persist(written.written, entries, snapshot).then((ok) => { if (ok) get().notify(name === "tasks" || name === "routines" ? "Eliminada para siempre." : "Eliminado para siempre."); });
     },
     editTask: (taskId, patch, summary) => withTask(taskId, (task) => { commit({ tasks: { [taskId]: { ...task, ...patch } } }, { summary: `${summary} en «${task.title}»`, why: "Lo cambiaste tú." }); }),
 

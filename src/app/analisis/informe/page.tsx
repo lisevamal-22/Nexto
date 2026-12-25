@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { saveFile } from "@/components/save-file";
 import { Suspense, useState } from "react";
 import { Activity, Compared, Created, Days, EnergyFigure, Estimates, Habits, Parts, Postponed, Projects, Routines, Totals, Weekdays, Where } from "@/components/analysis/sections";
 import { useInsights } from "@/components/analysis/Observations";
@@ -11,7 +12,7 @@ import { isTreatment } from "@/domain/habits";
 import { shortDay } from "@/domain/dates";
 import type { Snapshot } from "@/domain/types";
 
-const save = (text: string, name: string) => { const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" })); Object.assign(document.createElement("a"), { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+const save = (text: string, name: string) => saveFile(text, name, "text/csv;charset=utf-8");
 /** The same records with plain numbers instead of names. */
 function nameless(snapshot: Snapshot): Snapshot {
   const swap = <T extends { id: string }>(records: Record<string, T>, field: string, word: string) => Object.fromEntries(Object.values(records).map((record, index) => [record.id, { ...record, [field]: `${word} ${index + 1}` }]));

@@ -5,7 +5,7 @@ import { preferencesOf } from "./selectors";
 import { SILENT, type AppState, type Core } from "./types";
 
 type Notices = Pick<AppState, "giveNotices" | "readNotices" | "readAllNotices" | "removeNotice" | "deleteNotices" | "snoozeNotices" | "setReminder">;
-export function noticesSlice({ set, get, uid, store, commit, withTask }: Core): Notices {
+export function noticesSlice({ set, get, uid, store, commit, persist, whenSaved, withTask }: Core): Notices {
   const change = (ids: string[], patch: Partial<Notice>) => ({ notices: Object.fromEntries(ids.flatMap((id) => { const notice = get().snapshot.notices[id]; return notice ? [[id, { ...notice, ...patch }]] : []; })) });
   return {
     async giveNotices(notices) {
@@ -32,7 +32,8 @@ export function noticesSlice({ set, get, uid, store, commit, withTask }: Core): 
       commit(change(ids, { removed: true, read: true, again: null, text: "" }), SILENT);
       const cleaned = log.filter((entry) => entry.before.notices).map((entry) => { const before = { ...entry.before }; delete before.notices; return { ...entry, before }; });
       set({ log: log.map((entry) => cleaned.find((item) => item.id === entry.id) ?? entry) });
-      get().notify("Avisos borrados.");
+      void persist({}, cleaned, snapshot);
+      whenSaved(() => get().notify("Avisos borrados."));
     },
     snoozeNotices(ids, at) { commit(change(ids, { again: at, read: true }), SILENT); },
     setReminder: (taskId, at) => withTask(taskId, (task) => {

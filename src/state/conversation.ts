@@ -247,8 +247,7 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
       const clean = new Map(entries.map((entry) => [entry.id, entry]));
       const changes: Changes = { messages: Object.fromEntries(Object.keys(snapshot.messages).map((id) => [id, null])) };
       set({ snapshot: { ...snapshot, messages: {} }, log: log.map((entry) => clean.get(entry.id) ?? entry) });
-      persist(changes, entries);
-      get().notify("Conversación borrada. Tus tareas siguen igual.");
+      void persist(changes, entries, snapshot).then((ok) => { if (ok) get().notify("Conversación borrada. Tus tareas siguen igual."); });
     },
     split: (taskId) => splitTask(taskId, false),
   };
