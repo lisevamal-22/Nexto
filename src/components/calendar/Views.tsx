@@ -95,10 +95,11 @@ export function MonthView({ day, now }: { day: string; now: Date }) {
           const extra = entries.length - 2;
           const label = [longDay(item), ...entries.slice(0, 2).map((entry) => `${entry.task?.appointment ? KIND.appointment : KIND[entry.kind]}: ${entry.title}`), extra > 0 && `y ${extra} más`, advanced.has(item) && "avanzaste en algo"].filter(Boolean).join(", ");
           return (
-            <Link key={item} href={linkTo("dia", item)} className="month-day" aria-label={label} aria-current={item === today ? "date" : undefined} data-other={item.slice(0, 7) !== day.slice(0, 7) || undefined}>
-              <strong>{Number(item.slice(8))}{advanced.has(item) && <span className="mark" />}</strong>
-              {entries.slice(0, 2).map((entry) => <span key={entry.key} className={`dot-entry entry-${entry.kind}`}><span>{entry.title}</span></span>)}
-              {extra > 0 && <small>y {extra} más</small>}
+            <Link key={item} href={linkTo("dia", item)} className="month-day" aria-current={item === today ? "date" : undefined} data-other={item.slice(0, 7) !== day.slice(0, 7) || undefined}>
+              <span className="sr-only">{label}</span>
+              <strong aria-hidden="true">{Number(item.slice(8))}{advanced.has(item) && <span className="mark" />}</strong>
+              {entries.slice(0, 2).map((entry) => <span key={entry.key} aria-hidden="true" className={`dot-entry entry-${entry.kind}`}><span>{entry.title}</span></span>)}
+              {extra > 0 && <small aria-hidden="true">y {extra} más</small>}
             </Link>);
         })}</div>
       <p className="legend"><span><i className="dot-entry entry-appointment" />Cita</span><span><i className="dot-entry entry-deadline" />Fecha límite</span><span><i className="dot-entry entry-forecast" />Cita prevista</span><span><i className="mark" />Avanzaste en algo</span></p>

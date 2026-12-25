@@ -35,7 +35,7 @@ export function HabitActions({ habit, now, full = false }: { habit: Habit; now: 
 
   if (done || log?.state === "skipped") return (
     <div className="habit-actions">
-      <button type="button" className="habit-button" data-state={log.state} aria-pressed="true" aria-label={`${habit.name}: ${dayText(habit, log).toLowerCase()}. Tocar para quitarlo`} onClick={() => app.logHabit(habit.id, { do: "clear" })}>{done ? <><Check size={20} aria-hidden /> Hecho</> : "Hoy no"}</button>
+      <button type="button" className="habit-button" data-state={log.state} aria-pressed="true" aria-label={`${done ? "Hecho" : "Hoy no"}: ${habit.name}. ${dayText(habit, log)}. Tocar para quitarlo`} onClick={() => app.logHabit(habit.id, { do: "clear" })}>{done ? <><Check size={20} aria-hidden /> Hecho</> : "Hoy no"}</button>
       {done && yesterday}
       {done && measure && full && <button type="button" className="button quiet" aria-expanded={adding} onClick={() => setAdding(!adding)}>Añadir más</button>}
       {adding && done && <AddAmount habit={habit} unit={measure?.unit ?? ""} draft={draft} left={null} setDraft={setDraft} onAdd={add} />}
@@ -45,7 +45,7 @@ export function HabitActions({ habit, now, full = false }: { habit: Habit; now: 
     <div className="habit-actions">
       {!full && <button type="button" className="text-button" aria-label={`Hoy no: ${habit.name}`} onClick={() => app.logHabit(habit.id, { do: "skip" })} hidden={!!log}>Hoy no</button>}
       {habit.versions ? <div className="habit-levels" role="group" aria-label={`Cómo lo has hecho: ${habit.name}`}>{LEVELS.map((level) => <button key={level} type="button" className="habit-button" onClick={() => mark(level)}>{LEVEL_TEXT[level]}</button>)}</div>
-        : measure ? <button type="button" className="habit-button" data-state={log?.state} aria-expanded={adding} aria-label={`Apuntar ${measure.unit}: ${habit.name}`} onClick={() => setAdding(!adding)}>{log ? "Añadir" : "Apuntar"}</button>
+        : measure ? <button type="button" className="habit-button" data-state={log?.state} aria-expanded={adding} aria-label={`${log ? "Añadir" : "Apuntar"} ${measure.unit}: ${habit.name}`} onClick={() => setAdding(!adding)}>{log ? "Añadir" : "Apuntar"}</button>
         : <button type="button" className="habit-button" data-state={log?.state} aria-label={`Hecho: ${habit.name}`} onClick={() => mark()}>Hecho</button>}
       {yesterday}
       {log?.state === "partial" && <button type="button" className="text-button" onClick={() => app.logHabit(habit.id, { do: "enough" })}>Con esto me vale por hoy</button>}

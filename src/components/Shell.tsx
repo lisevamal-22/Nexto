@@ -57,7 +57,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className={focused ? "shell shell-focused" : "shell"}>
       <a className="skip-link" href="#contenido">Ir al contenido</a>
-      {!focused && <><nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div><Entrances path={path} /></div></nav><div className="topbar"><Entrances path={path} /></div></>}
+      {!focused && <><nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div><Entrances path={path} /></div></nav><nav className="topbar" aria-label="Avisos y configuración"><Entrances path={path} /></nav></>}
       <main id="contenido" tabIndex={-1}>
         {status === "ready" && !opening ? children : status === "failed"
           ? <OpenFailed failure={failure ?? "damaged"} />

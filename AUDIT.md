@@ -1,0 +1,64 @@
+# Auditoría de Nexto (fase 8)
+
+Hecha usando la app en un navegador, no leyendo el código. **Regla:** nada está «Completo» porque exista su pantalla. Cada línea dice con qué se ha comprobado. Los nombres entre paréntesis son los archivos de prueba de `e2e/` y `src/`.
+
+Estados: **Completa**, **Parcial**, **Simulada**, **Rota**, **No existe**.
+
+## Inventario
+
+| Fase | Función | Estado al empezar | Prueba |
+|---|---|---|---|
+| 1 | Inicio, «Siguiente paso», empezar, temporizador, deshacer | Completa | `inicio`, `tareas` |
+| 1 | Desahogo: soltar todo y revisar la lista | Completa | `asistente` |
+| 1 | Teléfonos de ayuda urgente (024 y 112), sin pasar por la IA | Completa | `inicio` |
+| 2 | Conversación, permisos, atascos, modo rescate, volver tras una pausa | Completa en modo demo | `asistente` |
+| 2 | Lo mismo con la IA de verdad | **Simulada**: probada con un modelo falso, nunca con el real | `asistente`, `ajustes` |
+| 3 | Tareas, pasos, dependencias, proyectos, repeticiones | Completa | `tareas` |
+| 3 | Calendario de día, semana y mes | Parcial: en tableta la semana no se podía leer | `tareas`, `pantallas` |
+| 4 | Hábitos, frecuencias, cantidades, versiones, rutinas, reservas | Completa | `habitos` |
+| 5 | Ajolote, puntos, niveles, logros, cuarto | Parcial: deshacer podía llevarse un logro anterior | `ajolote`, `integrity` |
+| 6 | Análisis, observaciones, informe, CSV y PDF | Completa, pero lenta con dos años de datos | `analisis`, `rapidez` |
+| 7 | Ajustes, zonas, temas, avisos, repasos, búsqueda | Completa | `ajustes` |
+| 7 | Avisos con la app cerrada | **No existe**, y la app lo dice | |
+| Todas | Guardar en este navegador | **Rota si el guardado falla** o si hay dos pestañas desconectadas | `fallos` |
+| Todas | Copias: descargar y recuperar | Completa. No hay copias automáticas | `migraciones`, `integrity` |
+| Todas | Actualizar desde las versiones 1 a 6 | Completa | `migraciones` |
+| Todas | Salir de un error, dirección equivocada, sin conexión | **No existía** | `fallos` |
+| Todas | Cuentas, sincronización entre aparatos | **No existe**, a propósito (ver `DECISIONS.md`) | |
+
+## Quién escribe y quién lee
+
+Todo se escribe por un solo sitio (`commit`), que completa las relaciones y los puntos, y se guarda por otro (`src/data/store.ts`).
+
+| Registro | Lo escribe | Lo lee |
+|---|---|---|
+| Tareas y pasos | Tareas, Empezar, Calendario, Asistente, Rescate, Repaso | Todo |
+| Proyectos | Tareas, Asistente | Tareas, Análisis, Inicio |
+| Ratos del calendario | Calendario, tarea, hábito, Asistente | Calendario, Inicio, «Siguiente paso», Avisos |
+| Hábitos, rutinas y sus registros | Hábitos, Empezar, Inicio, Asistente | Hábitos, Inicio, Calendario, Análisis, Avisos |
+| Actividad | Lo que se hace, nunca a mano | Análisis, Inicio, Asistente |
+| Puntos y logros | Solo `settleRewards`, a partir de lo hecho | Ajolote, Análisis |
+| Avisos | Reloj de avisos y puntos | Avisos, campana |
+| Memoria y observaciones | Asistente, Análisis, solo si se acepta | Asistente, «Siguiente paso» |
+| Preferencias | Configuración, Asistente | Todo |
+
+Cifras calculadas en dos sitios: ninguna encontrada. Análisis, Inicio y el asistente usan las mismas funciones de `src/domain/analytics`, y `analisis` compara cada cifra con los registros.
+
+## Problemas
+
+| N.º | Gravedad | Problema | Cómo se veía | Estado |
+|---|---|---|---|---|
+| 1 | Crítico | Decía «Guardado» antes de guardar. Si fallaba, lo escrito desaparecía al recargar | Impedir que el navegador escriba y crear una tarea | Arreglado |
+| 2 | Crítico | Dos pestañas: la última borraba lo que había hecho la otra | Terminar en una y cambiar el título en la otra: la tarea volvía a estar pendiente | Arreglado: se juntan los dos cambios |
+| 3 | Crítico | La puerta de la IA no tenía código, límites, tamaño ni control de origen: con una clave puesta, cualquiera podría gastarla | Llamarla desde fuera muchas veces | Pendiente |
+| 4 | Alto | Cualquier fallo al abrir decía «ventana privada», y no dejaba sacar los datos | Abrir con datos de una versión más nueva | Arreglado |
+| 5 | Alto | Un solo registro dañado impedía abrir la app | Guardar una tarea con el título roto | Arreglado: queda aparte, sin borrarse |
+| 6 | Alto | Un error en una pantalla o una dirección equivocada no tenían salida | `/no-existe` | Arreglado |
+| 7 | Alto | Sin conexión no se podía recargar | Desconectar y recargar | Pendiente |
+| 8 | Medio | Deshacer podía quitar un logro anterior sin relación, o dar uno nuevo | 120 secuencias al azar, deshaciendo cada paso | Arreglado |
+| 9 | Medio | Borrar los avisos dejaba su texto en el registro de cambios guardado | Borrar avisos y mirar lo almacenado | Arreglado |
+| 10 | Medio | Tableta: el menú ocupaba el 28 % y los días de la semana se pisaban | 768 px | Arreglado |
+| 11 | Medio | Una palabra muy larga se salía de la pantalla, hasta 234 px en «Empezar» | Nombre con una palabra de 34 letras | Arreglado |
+| 12 | Medio | Marcar un hábito tardaba 444 ms y abrir Análisis 1.082 ms | 3.000 tareas, 20 hábitos, procesador cuatro veces más lento | Pendiente |
+| 13 | Medio | Lectores de pantalla: la campana fuera de toda zona, y nombres leídos distintos de lo escrito | Revisión automática (axe) | Arreglado |
+| 14 | Medio | Sin linter ni comprobaciones en GitHub, y las pruebas de navegador fuera del proyecto | | Pendiente |
