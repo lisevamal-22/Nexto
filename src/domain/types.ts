@@ -195,7 +195,7 @@ export interface Reward extends Stored {
   projectId?: string | null;
 }
 
-export const PLACES = ["wall", "bed", "rug", "plant", "object", "toy", "light"] as const;
+export const PLACES = ["wall", "bed", "cushion", "rug", "plant", "object", "toy", "light"] as const;
 export type Place = (typeof PLACES)[number];
 /** The axolotl's room. There is only one record, and nothing in it can get worse. */
 export interface Room extends Stored {

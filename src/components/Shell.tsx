@@ -53,7 +53,8 @@ export function Shell({ children }: { children: ReactNode }) {
   // Once open and at rest, the app is kept for when there is no connection.
   useEffect(() => {
     if (status !== "ready" || process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-    const timer = setTimeout(() => void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {}), 3000);
+    const timer = setTimeout(() => void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(() => navigator.serviceWorker.ready)
+      .then(({ active }) => active?.postMessage({ seen: performance.getEntriesByType("resource").map(({ name }) => name).filter((name) => name.includes("/art/")) })).catch(() => {}), 3000);
     return () => clearTimeout(timer);
   }, [status]);
   const focused = path.startsWith("/empezar") || path === "/rescate";

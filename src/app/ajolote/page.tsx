@@ -45,7 +45,7 @@ export default function Page() {
   );
 }
 
-/** Now and then it plays for a while, if there is something to play with and things may move. */
+/** Every few minutes it plays for a while, if there is something to play with and things may move. */
 function usePlayfulness(toy: boolean) {
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -53,8 +53,8 @@ function usePlayfulness(toy: boolean) {
     let stop: ReturnType<typeof setTimeout>;
     const timer = setInterval(() => {
       if (document.hidden || document.documentElement.dataset.motion !== "all") return;
-      setPlaying(true); stop = setTimeout(() => setPlaying(false), 5000);
-    }, 24_000);
+      setPlaying(true); stop = setTimeout(() => setPlaying(false), 9000);
+    }, 150_000);
     return () => { clearInterval(timer); clearTimeout(stop); };
   }, [toy]);
   return playing;

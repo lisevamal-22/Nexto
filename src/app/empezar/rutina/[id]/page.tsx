@@ -25,7 +25,7 @@ export default function StartRoutine() {
   if (!current) {
     const full = day.total > 0 && day.done === day.total, waiting = !day.closed && passed.some((item) => day.pending.some((habit) => habit.id === item));
     return (
-      <div className="focus focus-celebrate"><div className="focus-body"><Companion place="petDone" moment={full ? "routine" : day.done ? "partial" : "skipped"} />
+      <div className="focus focus-celebrate"><div className="focus-body"><Companion place="petDone" sizes="270px" moment={full ? "routine" : day.done ? "partial" : "skipped"} />
         <h1 ref={heading} tabIndex={-1}>{full ? "Rutina completa." : day.done ? "Hasta aquí está bien." : "Hoy la dejamos descansar."}</h1>
         <p>{full ? `«${routine.name}», de principio a fin.` : day.done ? `Has hecho ${day.done} de ${day.total} pasos de «${routine.name}». Eso también cuenta.` : "Estará aquí cuando te apetezca."}</p>
         <div className="focus-actions"><button type="button" className="button primary large" onClick={() => { if (!full && !day.closed) finishRoutine(id); router.push("/"); }}>{full || day.closed ? "Volver a Inicio" : "Terminar por hoy"}</button>{waiting && <button type="button" className="button large" onClick={() => setPassed([])}>Volver a lo que salté</button>}</div></div></div>

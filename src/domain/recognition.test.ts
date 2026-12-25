@@ -218,7 +218,7 @@ describe("9. lo hecho antes de esta fase", () => {
 describe("10. el ajolote", () => {
   it("su estado sale solo de lo que acaba de pasar y de la hora", () => {
     expect(moodOf.length).toBe(2);
-    const moments: Moment[] = ["nothing", "greeted", "step", "habit", "playing", "writing", "empty", "starting", "partial", "skipped", "rescue", "returned", "task", "routine", "project", "level", "achievement"];
+    const moments: Moment[] = ["nothing", "greeted", "touched", "step", "habit", "playing", "writing", "empty", "starting", "partial", "skipped", "rescue", "returned", "task", "routine", "project", "level", "achievement"];
     expect(new Set([...moments.map((moment) => moodOf(moment, 12)), moodOf("nothing", 2)])).toEqual(new Set(MOODS));
     expect(moodOf("nothing", 12)).toBe("calm"); expect(moodOf("returned", 12)).toBe("with_you");
   });
@@ -235,17 +235,24 @@ describe("10. el ajolote", () => {
 
 describe("12 y 13. el cuarto", () => {
   it("viene con lo primero de cada sitio y guarda solo lo elegido", () => {
-    expect(ITEMS).toHaveLength(25); expect(new Set(ITEMS.map(({ id }) => id)).size).toBe(25);
+    expect(ITEMS).toHaveLength(28); expect(new Set(ITEMS.map(({ id }) => id)).size).toBe(28);
     expect(PLACES.every((place) => itemOf(roomItems(undefined)[place]!)!.from && "level" in itemOf(roomItems(undefined)[place]!)!.from)).toBe(true);
     expect(roomItems({ items: { toy: null, wall: null, rug: "alfombra-rayas", plant: "pelota" } })).toMatchObject({ toy: null, wall: "pared-crema", rug: "alfombra-rayas", plant: "helecho" });
   });
   it("todo se puede conseguir y dice cómo", () => {
     for (const item of ITEMS) { if ("level" in item.from) expect(LEVELS[item.from.level - 1]).toBeDefined(); else expect(ACHIEVEMENTS.some(({ id }) => id === (item.from as { achievement: string }).achievement)).toBe(true); expect(howItArrives(item)).not.toMatch(/undefined/); }
-    const one = app(); expect(ITEMS.filter((item) => isAvailable(item, one.snapshot.rewards, true))).toHaveLength(7); expect(ITEMS.filter((item) => isAvailable(item, one.snapshot.rewards, false))).toHaveLength(25);
+    const one = app(); expect(ITEMS.filter((item) => isAvailable(item, one.snapshot.rewards, true))).toHaveLength(8); expect(ITEMS.filter((item) => isAvailable(item, one.snapshot.rewards, false))).toHaveLength(28);
     for (let index = 0; index < 6; index++) { one.task(`t${index}`); one.finish(`t${index}`); }
     expect(newItems(undefined, one.snapshot.rewards, true).map(({ id }) => id)).toEqual(["alfombra-rayas", "planta-colgante"]);
   });
-  it("se cuenta en una frase", () => expect(roomText({ ...roomItems(undefined), bed: "cama-nido" }, "asleep")).toMatch(/^Tu ajolote duerme en su cama nido, junto a un helecho/));
+  it("un cuarto de antes del cojín se abre con lo que tenía, y cada cosa llega como llegaba", () => {
+    const old = { wall: "pared-noche", bed: "cama-hoja", rug: null, plant: "nenufar", object: "tarro", toy: "cometa", light: "guirnalda" } as const;
+    expect(roomItems({ items: old })).toEqual({ ...old, cushion: "cojin-redondo" });
+    expect(Object.fromEntries(ITEMS.filter(({ place }) => place !== "cushion").map(({ id, from }) => [id, "level" in from ? from.level : from.achievement]))).toEqual({
+      "pared-crema": 1, "pared-azul": 3, "pared-lago": 5, "pared-noche": 7, "cama-cojin": 1, "cama-nido": 4, "cama-hoja": 8, "alfombra-redonda": 1, "alfombra-rayas": 2, "alfombra-musgo": 6, helecho: 1, "planta-colgante": 2, cactus: 6, nenufar: "volver-a-empezar",
+      concha: 1, libros: 5, lamina: 8, tarro: "mi-propio-ritmo", pelota: 1, aro: 4, barco: "objetivo-alcanzado", cometa: "adaptarse", "luz-dia": 1, farolillo: 3, guirnalda: 7 });
+  });
+  it("se cuenta en una frase", () => expect(roomText({ ...roomItems(undefined), bed: "cama-nido" }, "asleep")).toMatch(/^Tu ajolote duerme en su cama nido, junto a un cojín redondo, un helecho/));
 });
 
 describe("datos", () => {

@@ -22,7 +22,7 @@ export default function StartHabit() {
   useEffect(() => { if (result && !log) setResult(null); }, [result, log]);
   if (!habit || habit.status !== "active") return <div className="focus"><div className="focus-body"><h1 ref={heading} tabIndex={-1}>Este hábito ya no está activo.</h1><div className="focus-actions"><Link className="button primary large" href="/habitos">Ir a Hábitos</Link></div></div></div>;
   if (result || log?.state === "done") return (
-    <div className="focus focus-celebrate"><div className="focus-body"><Companion place="petDone" moment={result === "partial" ? "partial" : "habit"} />
+    <div className="focus focus-celebrate"><div className="focus-body"><Companion place="petDone" sizes="270px" moment={result === "partial" ? "partial" : "habit"} />
       <h1 ref={heading} tabIndex={-1}>{result === "partial" ? "Eso cuenta." : "Hecho."}</h1>
       <p>{result === "partial" ? "Queda apuntado. Puedes seguir más tarde o dejarlo así." : `«${habit.name}» ya está por hoy.`}</p>
       <div className="focus-actions"><button type="button" className="button primary large" onClick={() => router.push("/")}>Volver a Inicio</button><Link className="button quiet" href="/habitos">Ver mis hábitos</Link></div></div></div>

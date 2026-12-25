@@ -22,9 +22,9 @@ export function useMood(moment: Moment, hour = hourOf(new Date())): Mood {
   return mood === "celebrating" && !celebrations ? "happy" : mood;
 }
 /** The axolotl in one of its places, or nothing at all. */
-export function Companion({ place, moment, className }: { place: PlaceName; moment: Moment; className?: string }) {
+export function Companion({ place, moment, className, sizes }: { place: PlaceName; moment: Moment; className?: string; sizes?: string }) {
   const visible = useCompanion(place), mood = useMood(moment);
-  return visible ? <Axolotl mood={mood} className={className} /> : null;
+  return visible ? <Axolotl mood={mood} className={className} sizes={sizes} /> : null;
 }
 
 let said: string | null = null;

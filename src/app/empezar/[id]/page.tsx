@@ -35,7 +35,7 @@ export default function Focus() {
     const complete = !finished && celebrating === "step" && allStepsDone(task);
     return (
       <div className="focus focus-celebrate"><div className="focus-body">
-        <Companion place="petDone" moment={finished ? "task" : celebrating === "enough" ? "partial" : "step"} />
+        <Companion place="petDone" sizes="270px" moment={finished ? "task" : celebrating === "enough" ? "partial" : "step"} />
         <h1 ref={heading} tabIndex={-1}>{finished ? "Terminada." : celebrating === "enough" ? "Eso cuenta." : level ? `Versión ${{ min: "mínima", mid: "intermedia", full: "completa" }[level]} hecha.` : "¡Bien! Ya has avanzado un paso."}</h1>
         <p>{finished ? `«${task.title}» ya no ocupa sitio en tu cabeza.` : celebrating === "enough" ? "Lo que has hecho queda apuntado. Mañana será más fácil retomarlo." : complete ? "Has hecho todos los pasos. ¿La damos por terminada?" : level ? "Ya es un logro de hoy. ¿Quieres continuar o prefieres dejarlo aquí?" : "¿Quieres continuar o prefieres dejarlo aquí?"}</p>
         <div className="focus-actions">

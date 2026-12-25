@@ -1,5 +1,6 @@
 /**
  * What the browser runs apart to open Nexto without connection. It keeps only the app: pages, code, styles and letters.
+ * The images of the axolotl and its home are kept as they are seen, apart, because they do not change with each version of the app.
  * Never what the AI answers nor the user's data, which already lives in the browser.
  *
  * With connection the page always comes from the server, so nobody stays in an old version.
@@ -9,7 +10,7 @@ const SECTIONS = ["/", "/desbloquear", "/tareas", "/calendario", "/habitos", "/a
 const MOULD = "molde-nexto";
 const KINDS = ["/tareas/proyecto/", "/habitos/rutina/", "/empezar/rutina/", "/empezar/habito/", "/empezar/", "/tareas/", "/habitos/"];
 
-export const OFFLINE_WORKER = (build: string) => `const NAME = "nexto-${build}", MOULD = "${MOULD}";
+export const OFFLINE_WORKER = (build: string, art: string) => `const NAME = "nexto-${build}", ART = "nexto-arte-${art}", MOULD = "${MOULD}";
 const SECTIONS = ${JSON.stringify(SECTIONS)}, KINDS = ${JSON.stringify(KINDS)};
 const keep = async (cache, path) => {
   const reply = await fetch(path, { cache: "no-store" });
@@ -32,7 +33,7 @@ self.addEventListener("install", (event) => event.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener("activate", (event) => event.waitUntil((async () => {
-  for (const name of await caches.keys()) if (name.startsWith("nexto-") && name !== NAME) await caches.delete(name);
+  for (const name of await caches.keys()) if (name.startsWith("nexto-") && name !== NAME && name !== ART) await caches.delete(name);
   await self.clients.claim();
 })()));
 const kept = async (path) => {
@@ -45,10 +46,19 @@ const kept = async (path) => {
   if (!/^[\\w@:.-]+$/.test(id)) return cache.match("/");
   return new Response((await mould.text()).replaceAll(MOULD, id), { status: 200, headers: mould.headers });
 };
+// What was already on screen before this began.
+self.addEventListener("message", (event) => { if (Array.isArray(event.data?.seen)) event.waitUntil((async () => { const cache = await caches.open(ART); await Promise.all(event.data.seen.filter((url) => new URL(url).origin === location.origin && new URL(url).pathname.startsWith("/art/")).map(async (url) => (await cache.match(url)) ?? cache.add(url).catch(() => {}))); })()); });
 self.addEventListener("fetch", (event) => {
   const { request } = event, url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") event.respondWith(fetch(request).catch(async () => (await kept(url.pathname)) ?? Response.error()));
+  else if (url.pathname.startsWith("/art/")) event.respondWith((async () => {
+    const cache = await caches.open(ART), had = await cache.match(request.url);
+    if (had) return had;
+    const reply = await fetch(request);
+    if (reply.ok) await cache.put(request.url, reply.clone());
+    return reply;
+  })());
   // Its name changes when its content does, so what is kept is always right.
   else if (url.pathname.startsWith("/_next/static/")) event.respondWith((async () => (await (await caches.open(NAME)).match(url.pathname)) ?? fetch(request))());
 });

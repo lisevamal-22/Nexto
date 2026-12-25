@@ -20,4 +20,4 @@ export function proxy(request: NextRequest) {
   reply.headers.set("content-security-policy", policy);
   return reply;
 }
-export const config = { matcher: ["/((?!api/|_next/|sw\\.js|.*\\.(?:png|svg|ico|webmanifest)$).*)"] };
+export const config = { matcher: ["/((?!api/|_next/|sw\\.js|.*\\.(?:png|webp|svg|ico|webmanifest)$).*)"] };

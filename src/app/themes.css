@@ -53,9 +53,9 @@
   --step: #5fb0dc; --task: #1f5fa8; --habit: #3fa36b; --grid: #dfe9f0; --track: #e2ecf3; --part-done: #1f5a86; --part-doing: #5d9cc8; --part-todo: #a9c4d9;
   --level-1: #cfe0ec; --level-2: #9cc3de; --level-3: #5b9ac7; --level-4: #1f5a86; --on-level-1: #1e2a2f; --on-level-2: #1e2a2f; --on-level-3: #1e2a2f; --on-level-4: #fff;
   /* Marks of the projects, and the lines of the engravings and of the axolotl, which have their own light. */
-  --tone-blue: #a9c4d9; --tone-sage: #7f9a86; --tone-pale: #e8f2f8; --tone-ink: #1e2a2f; --drawn: #1e2a2f; --engraved: #a9c4d9; --engraved-2: #a3c7ae;
+  --tone-blue: #a9c4d9; --tone-sage: #7f9a86; --tone-pale: #e8f2f8; --tone-ink: #1e2a2f; --engraved: #a9c4d9; --engraved-2: #a3c7ae;
   /* The samples of each main colour, and what is behind the picture of the axolotl: they do not follow the theme. */
-  --dot-blue: linear-gradient(135deg, #a9c4d9 50%, #1f5a86 50%); --dot-sage: linear-gradient(135deg, #a3c7ae 50%, #3f6b52 50%); --dot-neutral: linear-gradient(135deg, #b5c3cc 50%, #415864 50%); --pet-back: #a9c4d9;
+  --dot-blue: linear-gradient(135deg, #a9c4d9 50%, #1f5a86 50%); --dot-sage: linear-gradient(135deg, #a3c7ae 50%, #3f6b52 50%); --dot-neutral: linear-gradient(135deg, #b5c3cc 50%, #415864 50%);
   color-scheme: light;
 }
 :root[data-accent="sage"] {
@@ -90,7 +90,7 @@
     --shine: inset 0 1px 0 rgb(200 232 250 / .1); --ring: 0 0 0 3px rgb(143 198 234 / .35); --pressed: inset 0 1px 3px rgb(0 0 0 / .4);
     --step: #52a6dc; --task: #3870c2; --habit: #3f9d6b; --grid: #2a3e4a; --track: #263b47; --part-done: #a5d0ea; --part-doing: #5a9cc8; --part-todo: #2f5f80;
     --level-1: #24404f; --level-2: #2f5f80; --level-3: #5a9cc8; --level-4: #a5d0ea; --on-level-1: #eaf2f6; --on-level-2: #eaf2f6; --on-level-3: #0f1b24; --on-level-4: #0f1b24;
-    --pet-back: #2b4a60; --tone-blue: #6fa3c8; --tone-pale: #cfe0ea; --tone-ink: #0b141a; --engraved: #2f5570; --engraved-2: #2f5a48;
+    --tone-blue: #6fa3c8; --tone-pale: #cfe0ea; --tone-ink: #0b141a; --engraved: #2f5570; --engraved-2: #2f5a48;
     color-scheme: dark;
   }
   :root[data-theme="dark"][data-accent="sage"] {

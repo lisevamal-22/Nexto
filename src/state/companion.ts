@@ -16,7 +16,8 @@ export function companionSlice({ set, get, uid, base, commit, event }: Core): Co
       timer = setTimeout(() => set({ moment: null }), LASTS);
     },
     greet() {
-      get().react("greeted");
+      // Touched while it rests, now and then it opens its eyes wide before greeting.
+      get().react(!get().moment && Math.random() < 0.2 ? "touched" : "greeted");
       // Greeting it is recognized once. Doing it often changes nothing, and neither does not doing it.
       if (!Object.values(get().snapshot.events).some((item) => item.type === "greeted")) commit({ events: event("greeted", null) }, SILENT);
     },

@@ -16,7 +16,7 @@ export function Welcome() {
   const habit = rankHabits({ snapshot, events: [], energy: "low", now: new Date() }).find((move) => !move.routine);
   return (
     <div className="page welcome">
-      <Companion place="petReturn" moment="returned" />
+      <Companion place="petReturn" moment="returned" sizes="190px" />
       <h1>¡Qué bien que estés por aquí!</h1>
       <p>No hace falta recuperar todo lo pendiente. Vamos a ver qué sigue teniendo sentido.</p>
       {easy && step ? <div className="welcome-step"><p>Si te apetece algo fácil:</p><strong>{step.title}</strong><small>{step.microId ? `Para ${easy.title}, ` : ""}{step.minutes} min</small>
