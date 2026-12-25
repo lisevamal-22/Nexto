@@ -1,4 +1,4 @@
-import { mergeChanges, type Changes } from "./changes";
+import type { Changes } from "./changes";
 import { withRelations, wouldLoop } from "./relations";
 import { COLLECTIONS, type CollectionName, type Snapshot, type Task } from "./types";
 
@@ -31,14 +31,21 @@ export function checkIntegrity(snapshot: Snapshot): Problem[] {
 
 /** The smallest changes that put things right. What a person wrote is never touched: only links to what is gone. */
 export function repairs(snapshot: Snapshot, problems = checkIntegrity(snapshot)): Changes {
-  let changes: Changes = {};
-  const put = (more: Changes) => { changes = mergeChanges(changes, more); };
+  const changes: Changes = {};
+  // Added to the same object: there may be thousands.
+  const put = (more: Changes) => { for (const [name, records] of Object.entries(more)) Object.assign(((changes as Record<string, object>)[name] ??= {}), records); };
   const task = (id: string): Task => changes.tasks?.[id] ?? snapshot.tasks[id]!;
   for (const { rule, collection, id } of problems) {
     if (rule === "key") continue;
     if (rule === "project" || rule === "waits" || rule === "loop") put({ tasks: { [id]: { ...task(id) } } });
     else if (rule === "finished") put({ tasks: { [id]: { ...task(id), completedAt: task(id).status === "done" ? task(id).createdAt : null } } });
-    else if (rule === "block" || rule === "record") put({ [collection]: { [id]: null } });
+    else if (rule === "block") put({ blocks: { [id]: null } });
+    else if (rule === "record") {
+      put({ [collection]: { [id]: null } });
+      // With its habit there, what was done is true: only its key was wrong. Never deleted, unless that day already has its own.
+      if (collection === "habitLogs") { const log = snapshot.habitLogs[id]!, key = `${log.habitId}@${log.day}`; if (snapshot.habits[log.habitId] && !snapshot.habitLogs[key]) put({ habitLogs: { [key]: { ...log, id: key } } }); }
+      else { const log = snapshot.routineLogs[id]!, key = `${log.routineId}@${log.day}`; if (snapshot.routines[log.routineId] && !snapshot.routineLogs[key]) put({ routineLogs: { [key]: { ...log, id: key } } }); }
+    }
     else if (rule === "routine") put({ routines: { [id]: { ...snapshot.routines[id]!, habitIds: snapshot.routines[id]!.habitIds.filter((habit) => snapshot.habits[habit]) } } });
     else if (rule === "points") put({ rewards: { [id]: { ...snapshot.rewards[id]!, sourceId: null } } });
     else if (rule === "activity") put({ events: { [id]: { ...snapshot.events[id]!, taskId: null } } });

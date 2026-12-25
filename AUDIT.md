@@ -70,6 +70,7 @@ Las cifras se calculan en un solo sitio, `src/domain/analytics`. `recorridos` co
 | 18 | Medio | Recargar perdía lo que se estaba escribiendo al asistente | Recorrido 8 | Arreglado (`recorridos`) |
 | 19 | Medio | Al abrir sin conexión, el asistente pasaba a modo demo sin preguntar | Recorrido 8 | Arreglado (`recorridos`) |
 | 20 | Bajo | Los puntos de una tarea borrada seguían apuntando a ella | Recorrido 7 | Arreglado (`recorridos`) |
+| 21 | Alto | El arreglo automático de datos sueltos, nuevo de esta fase, borraba un registro de hábito válido si su clave era otra, y con miles tardaba más de 8 s en abrir | 14.600 registros con otra clave | Arreglado antes de publicarse: se les pone la suya (`integrity`) |
 
 ## Lo que sigue abierto
 

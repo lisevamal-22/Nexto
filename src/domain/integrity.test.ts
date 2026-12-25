@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readCopy, writeCopy } from "@/data/backup";
 import { buildBlock, buildProject, buildTask, closeProject, eventFor, finishTask, planTask, postponeTask, skipOccurrence, stepDone, type Tools } from "./actions";
-import { applyChanges, undoChange, type ChangeEntry, type Changes } from "./changes";
+import { applyChanges, overlay, undoChange, type ChangeEntry, type Changes } from "./changes";
 import { addDays, dayOf } from "./dates";
 import { buildHabit, buildRoutine, changeRoutineHabits, closeRoutine, recordHabit } from "./habit-actions";
 import { ruleOf } from "./habits";
@@ -70,6 +70,15 @@ describe("los datos siempre encajan", () => {
       expect(settleRewards(before, changes), `semilla ${seed}, ${move}`).toEqual(settleRewards(before, changes, "", true));
     });
   }, 60_000);
+  it("miles de registros con otra clave se ponen bien, sin perder ninguno y sin hacer esperar", () => {
+    const tools: Tools = { id: () => "h", now: new Date("2026-03-02T10:00:00Z"), energy: "medium" }, snapshot = emptySnapshot();
+    snapshot.habits.h = { ...buildHabit("Leer", ruleOf({ kind: "every", every: 1 }), {}, snapshot, tools), id: "h" };
+    for (let index = 0; index < 8000; index++) { const day = addDays("2026-03-01", -index), id = `h:${day}`; snapshot.habitLogs[id] = { id, rev: "", createdAt: `${day}T10:00:00.000Z`, example: false, habitId: "h", day, state: "done", entries: [], target: null }; }
+    const start = performance.now(), after = overlay(snapshot, repairs(snapshot));
+    expect(performance.now() - start).toBeLessThan(1500);
+    expect(Object.values(after.habitLogs).map((log) => log.day).sort()).toEqual(Object.values(snapshot.habitLogs).map((log) => log.day).sort());
+    expect(checkIntegrity(after)).toEqual([]);
+  });
   it("deshacer lo último deja todo exactamente como estaba", () => {
     for (let seed = 1001; seed <= 1120; seed++) live(seed, 40, (before, after, entry, move) => {
       const back = undoChange(after, entry);

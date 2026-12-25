@@ -446,9 +446,9 @@ async function volume(b) {
   for (let k = 1; k < 730; k++) {
     const d = day(-k);
     for (let i = 0; i < 20; i++) {
-      logs.push({ ...log, id: `v${i}:${d}`, habitId: "v" + i, day: d, createdAt: d + "T10:00:00.000Z", updatedAt: d + "T10:00:00.000Z" });
+      logs.push({ ...log, id: `v${i}@${d}`, habitId: "v" + i, day: d, createdAt: d + "T10:00:00.000Z", updatedAt: d + "T10:00:00.000Z" });
       rows.push({
-        id: `habit:v${i}:${d}`,
+        id: `habit:v${i}@${d}`,
         rev: "s",
         example: false,
         createdAt: d + "T10:00:00.000Z",
