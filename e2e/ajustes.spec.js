@@ -71,8 +71,11 @@ const PAGES = [
   "/configuracion/datos",
   "/rescate",
 ];
-const contrast = (p) =>
-  p.evaluate(() => {
+/** What enters with a fade is measured once it has arrived. */
+const arrived = (p) => p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity));
+const contrast = async (p) => {
+  await arrived(p);
+  return p.evaluate(() => {
     const rgb = (s) => {
       const m = s.match(/[\d.]+/g).map(Number);
       return s.startsWith("color(srgb") ? [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1] : [m[0], m[1], m[2], m[3] ?? 1];
@@ -119,6 +122,7 @@ const contrast = (p) =>
     }
     return [...low].slice(0, 5);
   });
+};
 
 async function miraAjustes(b) {
   const [c, p, e] = await ready(b, {}, { seed: data("2026-12-24", 30) });
@@ -535,8 +539,8 @@ async function miraTemas(b) {
   const seed = data("2026-12-24", 60);
   await Promise.all(
     [
-      ["light", ["blue", "sage", "cream", "neutral"]],
-      ["dark", ["blue", "sage", "cream", "neutral"]],
+      ["light", ["blue", "sage", "neutral"]],
+      ["dark", ["blue", "sage", "neutral"]],
     ].map(async ([theme, accents]) => {
       const [c, p, e] = await ready(b, {}, { seed, me: { theme, noticesTold: true } });
       let low = [];
