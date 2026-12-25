@@ -1,7 +1,9 @@
 "use client";
 import { create } from "zustand";
 import { closeDoor, readDoor, sendCode } from "@/ai/client";
+import { askAccount } from "@/data/account";
 import { readCopy, writeCopy } from "@/data/backup";
+import { remote } from "@/data/sync";
 import { exampleData } from "@/data/example-data";
 import { createBrowserStore, failureOf, type DataStore } from "@/data/store";
 import { base as newRecord, buildTask, eventFor, type Tools } from "@/domain/actions";
@@ -19,6 +21,7 @@ import { isSensitive } from "@/domain/safety";
 import { lowerFirst } from "@/domain/text";
 import { guessCategory } from "@/domain/steps";
 import { COLLECTIONS, emptySnapshot, type EventType, type Preferences, type Snapshot, type Task } from "@/domain/types";
+import { accountSlice } from "./account";
 import { analysisSlice } from "./analysis";
 import { companionSlice } from "./companion";
 import { conversationSlice } from "./conversation";
@@ -76,7 +79,7 @@ export const useApp = create<AppState>((set, get) => {
 
   // --- Saving. The screen changes at once, and what one gesture writes is saved together, all or nothing.
   interface Batch { changes: Changes; entries: ChangeEntry[]; base: Changes }
-  let batch: Batch | null = null, saving: Promise<boolean> = Promise.resolve(true), failed: Batch | null = null, writes = 0;
+  let batch: Batch | null = null, saving: Promise<boolean> = Promise.resolve(true), failed: Batch | null = null, writes = 0, savedHere = () => {};
   /** `before`: the data these changes start from. The promise says whether they were saved. */
   function persist(changes: Changes, entries: ChangeEntry[] = [], before: Snapshot): Promise<boolean> {
     writes++;
@@ -99,6 +102,7 @@ export const useApp = create<AppState>((set, get) => {
         if (seen(gone)) get().notify("Esto se ha borrado en otra pestaña, así que tu cambio no se ha guardado.");
         else if (seen(joined)) get().notify("También lo habías cambiado en otra pestaña. He juntado los dos cambios.");
       }
+      savedHere();
       return true;
     } catch {
       failed = failed ? join(failed, current) : current;
@@ -125,6 +129,10 @@ export const useApp = create<AppState>((set, get) => {
     if (!problems.length) return;
     commit(repairs(snapshot, problems), { actor: "assistant", summary: problems.length === 1 ? "Arreglé un dato que no encajaba" : `Arreglé ${problems.length} datos que no encajaban`, why: "Apuntaban a algo que ya no existe. Lo que tú escribiste sigue igual." });
   }
+  async function door() {
+    const { mode, code, account } = await readDoor();
+    set({ mode: mode === "ai" ? "ai" : "demo", aiCode: account ? "account" : mode === "locked" ? "missing" : code ? "given" : "none" });
+  }
   const event = (type: EventType, task: Task | null, minutes: number | null = null, stepId?: string) => eventFor(type, task, tools(), minutes, stepId);
   function withTask(id: string, action: (task: Task) => void) {
     const task = get().snapshot.tasks[id];
@@ -134,9 +142,12 @@ export const useApp = create<AppState>((set, get) => {
   function savePreferences(patch: Partial<Preferences>, events?: Changes["events"]) {
     commit({ preferences: { [PREFERENCES]: { ...preferencesOf(get().snapshot), ...patch } }, ...(events ? { events } : {}) }, SILENT);
   }
-  const core: Core = { set, get, uid, store: () => store, tools, base, commit, persist, whenSaved: (then) => void saving.then((ok) => { if (ok) then(); }), event, withTask, newTask, savePreferences };
+  const core: Core = { set, get, uid, store: () => store, tools, base, commit, persist, reload: async () => { await refresh(); mend(); }, readDoor: door, onSaved: (then) => { savedHere = then; }, whenSaved: (then) => void saving.then((ok) => { if (ok) then(); }), event, withTask, newTask, savePreferences };
+
+  const { startAccount, ...account } = accountSlice(core);
 
   return {
+    ...account,
     status: "loading", failure: null, mode: "demo", aiCode: "none", snapshot: emptySnapshot(), log: [], toast: null, unsaved: null, news: null, moment: null, thinking: false,
     skipped: new Set(), rejections: 0, situation: {}, sessionTone: null, rescueOffered: false, returning: false,
 
@@ -162,8 +173,7 @@ export const useApp = create<AppState>((set, get) => {
         set({ status: "failed", failure: failureOf(error) });
         return;
       }
-      const { mode, code } = await readDoor();
-      set({ mode: mode === "ai" ? "ai" : "demo", aiCode: mode === "locked" ? "missing" : code ? "given" : "none" });
+      await Promise.all([door(), startAccount().catch(() => {})]);
     },
 
     notify: (text, undo = null) => set({ toast: { id: uid(), text, undo } }),
@@ -186,6 +196,7 @@ export const useApp = create<AppState>((set, get) => {
       batch = batch ? join(again, batch) : again;
       void (saving = Promise.resolve().then(flush)).then((ok) => { if (ok) get().notify("Guardado."); });
     },
+    settledSaving: () => saving,
     giveUpSaving() { failed = null; set({ unsaved: null }); },
     rawCopy: () => store.raw(),
 
@@ -217,6 +228,11 @@ export const useApp = create<AppState>((set, get) => {
     },
     exportCopy() { savePreferences({ lastCopy: new Date().toISOString() }); return writeCopy(get().snapshot, new Date()); },
     async deleteEverything() {
+      // The account goes first: if it cannot be emptied, nothing is touched and it can be tried again.
+      if (get().account.status === "on") {
+        try { await remote.empty(); } catch { return get().notify("Para borrarlo también de tu cuenta hace falta conexión y la sesión abierta. No he borrado nada."); }
+        await askAccount({ do: "leave" });
+      }
       try { await store.wipe(); } catch { return get().notify("No se ha podido borrar. Tus datos siguen como estaban."); }
       localStorage.clear(); sessionStorage.clear();
       location.replace("/");
@@ -227,6 +243,7 @@ export const useApp = create<AppState>((set, get) => {
       try { await store.replace(snapshot); } catch { get().notify("No se ha podido guardar la copia. Tus datos siguen como estaban."); return false; }
       sessionStorage.removeItem(SKIPPED);
       set({ snapshot, log: [], news: null, skipped: new Set(), rejections: 0, situation: {} });
+      savedHere();
       if (!countPast("Copia recuperada. ")) get().notify("Copia recuperada.");
       return true;
     },

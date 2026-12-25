@@ -5,7 +5,7 @@
  *
  * With connection the page always comes from the server, so nobody stays in an old version.
  */
-const SECTIONS = ["/", "/desbloquear", "/tareas", "/calendario", "/habitos", "/analisis", "/analisis/informe", "/ajolote", "/avisos", "/rescate", "/repaso", "/configuracion", ...["sobre-ti", "tiempo", "asistente", "habitos", "avisos", "ajolote", "apariencia", "datos"].map((slug) => `/configuracion/${slug}`)];
+const SECTIONS = ["/", "/desbloquear", "/tareas", "/calendario", "/habitos", "/analisis", "/analisis/informe", "/ajolote", "/avisos", "/rescate", "/repaso", "/configuracion", "/cuenta", "/privacidad", ...["sobre-ti", "tiempo", "asistente", "habitos", "avisos", "ajolote", "apariencia", "datos"].map((slug) => `/configuracion/${slug}`)];
 /** Pages of one thing. They are all alike but for its id, so one of each kind is kept as a mould. */
 const MOULD = "molde-nexto";
 const KINDS = ["/tareas/proyecto/", "/habitos/rutina/", "/empezar/rutina/", "/empezar/habito/", "/empezar/", "/tareas/", "/habitos/"];

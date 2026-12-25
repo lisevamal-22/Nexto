@@ -6,8 +6,14 @@ import type { Stored } from "./types";
  */
 type Value = unknown;
 type Item = Record<string, Value>;
-const same = (a: Value, b: Value) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const isItem = (value: Value): value is Item => typeof value === "object" && value !== null && !Array.isArray(value);
+/** The same, whatever the order of their fields: a database may give them back in another one. What is `undefined` is not there. */
+export function same(a: Value, b: Value): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((value, index) => same(value, b[index]));
+  if (!isItem(a) || !isItem(b)) return false;
+  return Object.keys(a).every((key) => same(a[key], b[key])) && Object.keys(b).every((key) => b[key] === undefined || a[key] !== undefined);
+}
 /** What tells the elements of a list apart: steps, dependencies, the times a habit was noted, its plans. */
 const keyOf = (value: Value) => (isItem(value) ? value.id ?? value.taskId ?? value.at ?? value.from : value) as string | number | undefined;
 

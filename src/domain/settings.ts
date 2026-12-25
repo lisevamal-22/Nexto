@@ -16,7 +16,7 @@ export interface Setting { section: Section; title: string; text: string; keys: 
 
 const at = (section: Section, title: string, text: string, keys: (keyof Preferences)[], words = "", more = false): Setting => ({ section, title, text, keys, words, more });
 export const SETTINGS = {
-  nombre: at("sobre-ti", "Tu nombre", "Lo uso para saludarte. Se queda en este navegador y la IA no lo recibe.", ["name"], "llamarme saludo apodo"),
+  nombre: at("sobre-ti", "Tu nombre", "Lo uso para saludarte. La IA no lo recibe.", ["name"], "llamarme saludo apodo"),
   imagen: at("sobre-ti", "Tu imagen", "Es la entrada a Configuración. La foto se reduce aquí mismo y pierde los datos del lugar donde se hizo.", ["picture", "photo"], "foto avatar inicial perfil"),
   zona: at("sobre-ti", "Zona horaria", "Los días y las horas siguen esta zona desde que la eliges. Lo anterior se queda en su día.", ["zones", "zoneRefused"], "pais viaje hora local reloj canarias mexico"),
   hora: at("sobre-ti", "Cómo escribo la hora", "Con 24 horas o con mañana y tarde.", ["hour12"], "formato am pm 12 24 reloj"),
@@ -80,14 +80,16 @@ export const SETTINGS = {
   contraste: at("apariencia", "Más contraste", "Textos secundarios y líneas más marcados.", ["contrast"], "ver leer vista accesibilidad", true),
   espacio: at("apariencia", "Más junto", "Menos aire entre las cosas, sin botones más pequeños.", ["compact"], "compacto densidad espacio", true),
 
-  "lo-que-hay": at("datos", "Lo que hay guardado", "Todo está en este navegador.", [], "registros cuanto"),
+  cuenta: at("datos", "Dónde están tus datos", "Solo en este navegador, o también en tu cuenta.", [], "cuenta entrar salir sesion contraseña correo sincronizar movil ordenador servidor"),
+  "lo-que-hay": at("datos", "Lo que hay guardado", "Lo que tienes en este navegador.", [], "registros cuanto"),
   "lo-que-sale": at("datos", "Lo que sale de aquí", "Exactamente lo que recibe la IA en cada caso.", [], "privacidad ia enviar internet compartir"),
   copia: at("datos", "Copia de seguridad", "Un archivo con todo lo tuyo, para guardarlo o llevarlo a otro navegador.", ["lastCopy"], "exportar importar descargar restaurar recuperar movil ordenador"),
   proteger: at("datos", "Que el navegador no lo borre", "Algunos navegadores limpian los datos de las páginas que se usan poco.", [], "perder almacenamiento persistente"),
-  permisosnavegador: at("datos", "Permisos del navegador", "Notificaciones y micrófono, tal como están ahora.", [], "microfono dictado voz"),
+  permisosnavegador: at("datos", "Permisos del navegador", "Notificaciones y micrófono, tal como están ahora.", [], "microfono dictado voz", true),
+  contar: at("datos", "Contar un problema", "Algo que falla, que no se entiende o que echas en falta.", [], "ayuda soporte error sugerencia opinion"),
   borrar: at("datos", "Borrar", "Por partes o todo de una vez.", [], "eliminar conversacion ejemplos empezar de cero reiniciar"),
-  registro: at("datos", "Registro de cambios", "Cada cambio, por qué se hizo y cómo deshacerlo.", [], "historial deshacer"),
-  fallos: at("datos", "Fallos técnicos", "Los últimos cincuenta, solo en este navegador. Sin títulos ni textos tuyos.", [], "error problema dañado tal como estan", true),
+  registro: at("datos", "Registro de cambios", "Cada cambio, por qué se hizo y cómo deshacerlo.", [], "historial deshacer", true),
+  fallos: at("datos", "Fallos técnicos", "Los últimos cincuenta de este navegador. Sin títulos ni textos tuyos.", [], "error problema dañado tal como estan", true),
 } satisfies Record<string, Setting>;
 export type SettingId = keyof typeof SETTINGS;
 export const settingsIn = (section: Section) => (Object.entries(SETTINGS) as [SettingId, Setting][]).filter(([, setting]) => setting.section === section);

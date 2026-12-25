@@ -1,4 +1,6 @@
+import type { ReportKind } from "@/data/account";
 import type { DataStore, Failure } from "@/data/store";
+import type { Account } from "./account";
 import type { Tools } from "@/domain/actions";
 import type { ChangeEntry, Changes } from "@/domain/changes";
 import type { Moment } from "@/domain/companion";
@@ -24,7 +26,8 @@ export interface AppState {
   failure: Failure | null;
   mode: "ai" | "demo";
   /** This installation asks for a code to use the AI, and whether it is still to be written here. */
-  aiCode: "none" | "missing" | "given";
+  aiCode: "none" | "missing" | "given" | "account";
+  account: Account;
   snapshot: Snapshot;
   log: ChangeEntry[];
   toast: Toast | null;
@@ -46,6 +49,18 @@ export interface AppState {
   /** Null when the code is right. If not, what to say. */
   openAi(code: string): Promise<string | null>;
   closeAi(): Promise<void>;
+  /** `sent`: there is an e-mail on its way. */
+  enterAccount(asked: { do: "enter" | "create"; email: string; password: string } | { do: "forgot"; email: string }): Promise<{ problem?: string; sent?: boolean; entered?: boolean }>;
+  openAccountLink(kind: "signup" | "recovery" | "invite", token: string): Promise<{ problem?: string; /** A password has to be chosen now. */ choose?: boolean }>;
+  /** Null when it is done, as in the ones below. `old` is not needed right after opening a link. */
+  changePassword(password: string, old?: string): Promise<string | null>;
+  /** `clean`: takes the data away from this browser too. */
+  leaveAccount(clean: boolean): Promise<void>;
+  deleteAccount(password: string): Promise<string | null>;
+  syncNow(): Promise<void>;
+  report(kind: ReportKind, text: string, details: Record<string, string>): Promise<string | null>;
+  /** Resolves once nothing is left to be written here. */
+  settledSaving(): Promise<unknown>;
   retrySaving(): void;
   giveUpSaving(): void;
   /** Everything as it is stored, even if it cannot be opened. */
@@ -195,6 +210,11 @@ export interface Core {
   persist(changes: Changes, entries: ChangeEntry[] | undefined, before: Snapshot): Promise<boolean>;
   /** Runs once what has just been written is really saved, and never if it could not be. */
   whenSaved(then: () => void): void;
+  /** Reads again what is stored and puts right the links that no longer lead anywhere. */
+  reload(): Promise<void>;
+  /** Asks again whether the AI can be used. */
+  readDoor(): Promise<void>;
+  onSaved(then: () => void): void;
   event(type: EventType, task: Task | null, minutes?: number | null, stepId?: string): Changes["events"];
   withTask(id: string, action: (task: Task) => void): void;
   newTask(title: string, over?: Partial<Task>): Task;

@@ -40,3 +40,8 @@
 .settings a:not(.button, .settings-list a, .back), .notices .muted a, .review-page p > a:not(.button) { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; text-underline-offset: 3px; } .settings .rows a:has(small) { display: inline-flex; flex-direction: column; align-items: flex-start; }
 .reminder small a { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width: 420px) { :root[data-text="larger"] .energy > div { flex-direction: column; } :root[data-text="larger"] .energy label + label { margin-top: 2px; } :root[data-text="larger"] .energy > div { border-radius: var(--r-l); } }
+
+/* The account. One column, in the order in which it is read. */
+.account-form { display: grid; justify-items: start; gap: var(--s4); margin-top: var(--s4); } .account-field { width: 100%; } .account-field label { font-weight: 650; } .account-field .choices { margin-top: var(--s1); flex-wrap: nowrap; } .account-field .text-field { flex: 0 1 24rem; min-width: 0; } .account-field textarea { width: 100%; margin-top: var(--s1); }
+.account-page > p:not(.account-other) { margin-top: var(--s3); max-width: 58ch; } .account-other { display: flex; flex-wrap: wrap; gap: 0 var(--s5); margin-top: var(--s6); } .account-other a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 3px; }
+.privacy section { max-width: 64ch; } .privacy section h2 { font-size: 1.375rem; } .privacy section :is(p, ul) { margin-top: var(--s2); } .privacy ul { padding-left: 1.2em; } .privacy a { text-underline-offset: 3px; }

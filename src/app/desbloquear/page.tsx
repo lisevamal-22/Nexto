@@ -30,7 +30,7 @@ export default function Conversation() {
   const editing = last?.block?.status === "open" && ["review", "steps"].includes(last.block.type);
   return (
     <div className={`page unload${messages.length ? " talking" : ""}${editing ? " editing" : ""}`}>
-      <header><div className="unload-title"><h1>Desbloquear</h1><Companion place="petHome" moment={writing ? "writing" : "nothing"} /></div><p>{mode === "demo" ? <><span className="tag">Asistente en modo demo</span> Entiende frases sencillas con reglas, sin IA. Puede equivocarse más.{aiCode === "missing" && <> <Link href={hrefOf("acceso")}>Escribir el código de la IA</Link></>}</> : "Con IA. Recibe lo que escribes y los títulos de las tareas relacionadas."}</p></header>
+      <header><div className="unload-title"><h1>Desbloquear</h1><Companion place="petHome" moment={writing ? "writing" : "nothing"} /></div><p>{mode === "demo" ? <><span className="tag">Asistente en modo demo</span> Entiende frases sencillas con reglas, sin IA. Puede equivocarse más.{aiCode === "account" && <> <Link href="/cuenta">Entrar para usar la IA</Link></>}{aiCode === "missing" && <> <Link href={hrefOf("acceso")}>Escribir el código de la IA</Link></>}</> : "Con IA. Recibe lo que escribes y los títulos de las tareas relacionadas."}</p></header>
       {messages.length > shown.length && <button type="button" className="button quiet earlier" onClick={() => setAll(true)}>Ver mensajes anteriores</button>}
       {messages.length > 0 && <ol className="thread" aria-live="polite" aria-relevant="additions">{shown.map((message, index) => (
         <li key={message.id} className={message.role} ref={index === Math.max(0, shown.length - (last?.role === "assistant" && shown.at(-2)?.role === "user" ? 2 : 1)) ? end : undefined}>

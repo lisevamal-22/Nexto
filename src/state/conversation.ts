@@ -179,8 +179,8 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
         return { ok: true };
       } catch (error) {
         const reason = error instanceof AssistantError ? error.reason : "unavailable";
-        if (reason === "locked") set({ mode: "demo", aiCode: "missing" });
-        return controller.signal.aborted ? { ok: false, message: "" } : { ok: false, canGoOffline: true, message: `${WHY_NOT[reason]} Tu texto sigue aquí y el resto de la app funciona igual.` };
+        if (reason === "locked") set({ mode: "demo", aiCode: get().account.status === "off" ? "missing" : "account" });
+        return controller.signal.aborted ? { ok: false, message: "" } : { ok: false, canGoOffline: true, message: `${reason === "locked" && get().account.status !== "off" ? "Para usar la IA hay que volver a entrar en tu cuenta." : WHY_NOT[reason]} Tu texto sigue aquí y el resto de la app funciona igual.` };
       } finally { if (request === controller) { request = null; set({ thinking: false }); } }
     },
     cancel: () => request?.abort(),

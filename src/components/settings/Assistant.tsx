@@ -33,8 +33,9 @@ export function AssistantSettings() {
 
 /** A lock for one's own installation. Without it, whoever found the address could spend the key. */
 function Access() {
-  const { aiCode, openAi, closeAi } = useApp(), [code, setCode] = useState(""), [problem, setProblem] = useState(""), [busy, setBusy] = useState(false);
+  const { mode, aiCode, openAi, closeAi } = useApp(), [code, setCode] = useState(""), [problem, setProblem] = useState(""), [busy, setBusy] = useState(false);
   if (aiCode === "none") return <p className="muted">Aquí no hace falta ninguno.</p>;
+  if (aiCode === "account") return mode === "ai" ? <p role="status">La IA está abierta con tu cuenta. No hace falta ningún código.</p> : <><p>Aquí la IA se abre con tu cuenta, sin código.</p><Link className="button" href="/cuenta">Entrar</Link></>;
   if (aiCode === "given") return <><p role="status">La IA está abierta en este navegador. El permiso dura un mes.</p><button type="button" className="button" onClick={() => void closeAi()}>Cerrarla aquí</button></>;
   return <form className="access" onSubmit={async (event) => { event.preventDefault(); setBusy(true); setProblem(await openAi(code.trim()) ?? ""); setBusy(false); }}>
     <label htmlFor="codigo-ia">Escribe el código para usar la IA en este navegador</label>
