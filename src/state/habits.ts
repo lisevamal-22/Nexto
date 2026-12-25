@@ -45,8 +45,9 @@ export function habitsSlice({ set, get, tools, commit, event }: Core): Habits {
 
   return {
     addHabit({ name, rule, measure = null, time = null, routineId = null }) {
-      const text = name.replace(/\s+/g, " ").trim();
+      const text = name.replace(/\s+/g, " ").trim().slice(0, 120);
       if (!text) return null;
+      if ([rule.every, rule.times, rule.min, rule.max].some((times) => !Number.isInteger(times) || times < 1 || times > 365)) { get().notify("Esa frecuencia no puede ser."); return null; }
       const { snapshot } = get();
       const twin = Object.values(snapshot.habits).find((habit) => habit.status === "active" && plain(habit.name) === plain(text));
       if (twin) { get().notify(`«${twin.name}» ya existe, así que no lo repito.`); return twin.id; }
@@ -58,6 +59,7 @@ export function habitsSlice({ set, get, tools, commit, event }: Core): Habits {
       return habit.id;
     },
     logHabit: (habitId, input, day = today()) => withHabit(habitId, (habit) => {
+      if (!isDay(day)) return get().notify("Falta el día.");
       if (day > today()) return get().notify("Ese día todavía no ha llegado.");
       const [text, summary] = words(input, habit.name, day);
       saveRecord(recordHabit(habit, day, input, get().snapshot, tools()), text, summary, input.do === "clear" ? undefined : input.do === "skip" ? "skipped" : input.do === "partial" ? "partial" : "habit");
@@ -113,7 +115,7 @@ export function habitsSlice({ set, get, tools, commit, event }: Core): Habits {
 
     addRoutine({ name, part = null, days }) {
       if (!name.trim()) return null;
-      const routine = buildRoutine(name, { part, ...(days?.length ? { days } : {}) }, tools());
+      const routine = buildRoutine(name.trim().slice(0, 120), { part, ...(days?.length ? { days } : {}) }, tools());
       commit({ routines: { [routine.id]: routine } }, { summary: `Creaste la rutina «${routine.name}»`, why: "La escribiste tú.", toast: "Rutina creada. Ahora, sus pasos." });
       return routine.id;
     },

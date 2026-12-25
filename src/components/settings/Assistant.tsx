@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { ALONE, ALWAYS_ASKS, NEVER_ALONE } from "@/domain/autonomy";
 import { clock, dayOf } from "@/domain/dates";
 import { planAt, ruleText } from "@/domain/habits";
@@ -24,9 +25,22 @@ export function AssistantSettings() {
       <Memory />
       <More>
         <Switch id="comentarios" name="aiComments" note={mode === "demo" ? "Ahora no hay IA conectada, así que no cambia nada." : undefined} />
+        <Setting id="acceso"><Access /></Setting>
       </More>
     </>
   );
+}
+
+/** A lock for one's own installation. Without it, whoever found the address could spend the key. */
+function Access() {
+  const { aiCode, openAi, closeAi } = useApp(), [code, setCode] = useState(""), [problem, setProblem] = useState(""), [busy, setBusy] = useState(false);
+  if (aiCode === "none") return <p className="muted">Aquí no hace falta ninguno.</p>;
+  if (aiCode === "given") return <><p role="status">La IA está abierta en este navegador. El permiso dura un mes.</p><button type="button" className="button" onClick={() => void closeAi()}>Cerrarla aquí</button></>;
+  return <form className="access" onSubmit={async (event) => { event.preventDefault(); setBusy(true); setProblem(await openAi(code.trim()) ?? ""); setBusy(false); }}>
+    <label htmlFor="codigo-ia">Escribe el código para usar la IA en este navegador</label>
+    <div className="choices"><input id="codigo-ia" type="password" autoComplete="current-password" required maxLength={200} value={code} aria-describedby={problem ? "codigo-ia-error" : undefined} aria-invalid={problem ? true : undefined} onChange={(event) => { setCode(event.target.value); setProblem(""); }} /><button type="submit" className="button primary" disabled={busy}>{busy ? "Comprobando…" : "Abrir la IA"}</button></div>
+    {problem && <p id="codigo-ia-error" className="composer-error" role="alert">{problem}</p>}
+    <p className="hint">Mientras tanto, el asistente sigue en modo demo. Es un cierre para tu propia instalación, no una cuenta.</p></form>;
 }
 
 /** All that is used about the user, where it comes from and whether the model gets it. */

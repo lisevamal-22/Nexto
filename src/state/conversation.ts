@@ -1,4 +1,4 @@
-import { askAssistant } from "@/ai/client";
+import { AssistantError, askAssistant } from "@/ai/client";
 import { CommentSchema, MAX_TEXT, normalizeSteps, normalizeUnderstood, StepsSchema, UnderstoodSchema, type Understood } from "@/ai/contract";
 import { understandLocally } from "@/ai/local-understanding";
 import { perform, performAll, permissionOf, problemWith, versionOf } from "@/domain/actions";
@@ -20,6 +20,10 @@ import { SILENT, type AppState, type Core } from "./types";
 type Conversation = Pick<AppState, "send" | "cancel" | "choose" | "answerConfirm" | "updateReview" | "saveReview" | "dismissReview" | "discuss" | "deleteHistory" | "split">;
 let request: AbortController | null = null;
 
+const WHY_NOT: Record<AssistantError["reason"], string> = {
+  locked: "Hay que volver a escribir el código de la IA, en Configuración.", minute: "Vamos muy deprisa. Espera un minuto antes de volver a preguntar a la IA.", day: "La IA ya no contesta más hoy: se ha llegado al límite del día. Mañana vuelve.",
+  offline: "Sin conexión, la IA no puede contestar.", unavailable: "La IA no responde ahora mismo.",
+};
 export function conversationSlice({ set, get, uid, tools, base, commit, persist, event, withTask }: Core): Conversation {
   const tone = () => get().sessionTone ?? preferencesOf(get().snapshot).tone;
   const context = (refs: ReadonlyMap<string, string> = new Map(), source: Context["source"] = "demo"): Context => ({ snapshot: get().snapshot, tone: tone(), now: new Date(), refs, source, rescueOffered: get().rescueOffered, newId: uid });
@@ -173,8 +177,10 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
         set({ thinking: false });
         await takeTurn(text, understood, refs, "ai");
         return { ok: true };
-      } catch {
-        return controller.signal.aborted ? { ok: false, message: "" } : { ok: false, canGoOffline: true, message: "La IA no responde ahora mismo. Tu texto sigue aquí y el resto de la app funciona igual." };
+      } catch (error) {
+        const reason = error instanceof AssistantError ? error.reason : "unavailable";
+        if (reason === "locked") set({ mode: "demo", aiCode: "missing" });
+        return controller.signal.aborted ? { ok: false, message: "" } : { ok: false, canGoOffline: true, message: `${WHY_NOT[reason]} Tu texto sigue aquí y el resto de la app funciona igual.` };
       } finally { if (request === controller) { request = null; set({ thinking: false }); } }
     },
     cancel: () => request?.abort(),

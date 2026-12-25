@@ -82,7 +82,8 @@ export function createClaudeProvider(): AssistantProvider {
       // If a safety classifier declines by mistake, another model answers in the same call.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-    });
+      // With a retry in between, all of it must still end before the server is cut off.
+    }, { signal: AbortSignal.timeout(55_000) });
     if (response.stop_reason !== "end_turn" || !response.parsed_output) throw new Error(`unusable reply: ${response.stop_reason}`);
     return schema.parse(response.parsed_output);
   }

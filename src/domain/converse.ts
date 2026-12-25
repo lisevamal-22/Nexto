@@ -132,7 +132,7 @@ export function resolveIntent(intent: TaskIntent, taskId: string, extra: Extra, 
       return active.length ? { text: `¿En qué proyecto pongo ${name}?`, action: null, block: choice(active.map((item) => option(item.name, { do: "act", action: { type: "assign", taskId, projectId: item.id }, reply: `Hecho, está en «${item.name}».` }))) } : { text: "Todavía no tienes proyectos activos.", action: null, block: null };
     }
     case "repeat": return propose({ type: "repeat", taskId, repeat: extra.repeat ?? null }, "", extra.repeat ? `¿Repito ${name}?` : `¿Dejo de repetir ${name}?`);
-    case "prioritize": { const level = ({ high: 3, medium: 2, low: 1 } as const)[extra.value as "high"]; return level ? propose({ type: "prioritize", taskId, priority: level }, `Tenido en cuenta para ${name}.`, "") : { text: "", action: null, block: null }; }
+    case "prioritize": { const level = new Map([["high", 3], ["medium", 2], ["low", 1]] as const).get(extra.value as "high"); return level ? propose({ type: "prioritize", taskId, priority: level }, `Tenido en cuenta para ${name}.`, "") : { text: "", action: null, block: null }; }
     case "tag": return propose({ type: "tag", taskId, tag: extra.value ?? "" }, `Etiqueta puesta en ${name}.`, "");
     case "archive": return propose({ type: "archive", taskId }, "", `¿Archivo ${name}?`);
     case "decompose": return { text: "", action: null, block: null };

@@ -23,6 +23,8 @@ export interface AppState {
   /** Why the data could not be opened. */
   failure: Failure | null;
   mode: "ai" | "demo";
+  /** This installation asks for a code to use the AI, and whether it is still to be written here. */
+  aiCode: "none" | "missing" | "given";
   snapshot: Snapshot;
   log: ChangeEntry[];
   toast: Toast | null;
@@ -41,6 +43,9 @@ export interface AppState {
   returning: boolean;
   start(): Promise<void>;
   notify(text: string, undo?: string | null): void;
+  /** Null when the code is right. If not, what to say. */
+  openAi(code: string): Promise<string | null>;
+  closeAi(): Promise<void>;
   retrySaving(): void;
   giveUpSaving(): void;
   /** Everything as it is stored, even if it cannot be opened. */

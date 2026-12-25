@@ -1,5 +1,6 @@
 "use client";
 import { create } from "zustand";
+import { closeDoor, readDoor, sendCode } from "@/ai/client";
 import { readCopy, writeCopy } from "@/data/backup";
 import { exampleData } from "@/data/example-data";
 import { createBrowserStore, failureOf, type DataStore } from "@/data/store";
@@ -136,7 +137,7 @@ export const useApp = create<AppState>((set, get) => {
   const core: Core = { set, get, uid, store: () => store, tools, base, commit, persist, whenSaved: (then) => void saving.then((ok) => { if (ok) then(); }), event, withTask, newTask, savePreferences };
 
   return {
-    status: "loading", failure: null, mode: "demo", snapshot: emptySnapshot(), log: [], toast: null, unsaved: null, news: null, moment: null, thinking: false,
+    status: "loading", failure: null, mode: "demo", aiCode: "none", snapshot: emptySnapshot(), log: [], toast: null, unsaved: null, news: null, moment: null, thinking: false,
     skipped: new Set(), rejections: 0, situation: {}, sessionTone: null, rescueOffered: false, returning: false,
 
     async start() {
@@ -161,12 +162,19 @@ export const useApp = create<AppState>((set, get) => {
         set({ status: "failed", failure: failureOf(error) });
         return;
       }
-      const response = await fetch("/api/assistant").then((reply) => reply.json()).catch(() => null);
-      if (response?.mode === "ai") set({ mode: "ai" });
+      const { mode, code } = await readDoor();
+      set({ mode: mode === "ai" ? "ai" : "demo", aiCode: mode === "locked" ? "missing" : code ? "given" : "none" });
     },
 
     notify: (text, undo = null) => set({ toast: { id: uid(), text, undo } }),
     dismissToast: () => set({ toast: null }),
+
+    async openAi(code) {
+      const problem = await sendCode(code);
+      if (!problem) set({ mode: "ai", aiCode: "given" });
+      return problem;
+    },
+    async closeAi() { if (await closeDoor()) { set({ mode: "demo", aiCode: "missing" }); get().notify("La IA queda cerrada en este navegador."); } else get().notify("No he podido cerrarla ahora. Prueba dentro de un momento."); },
 
     retrySaving() {
       const again = failed;

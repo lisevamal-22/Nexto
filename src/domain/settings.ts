@@ -50,6 +50,7 @@ export const SETTINGS = {
   permisos: at("asistente", "Lo que hace sin preguntar", "Puedes pedir que te pregunte antes. Lo que ya te pregunta siempre no se puede soltar.", ["askFirst"], "autonomia permiso confirmar automatico solo"),
   memoria: at("asistente", "Lo que recuerdo de ti", "Lo que uso para proponerte cosas, de dónde sale y cuándo lo recibe la IA.", ["detectPatterns", "keptPrivate"], "memoria patrones olvidar aprende privado"),
   comentarios: at("asistente", "Que la IA comente tus datos", "Si le preguntas por tu progreso, recibe los totales de esa respuesta, sin nombres, y añade una frase.", ["aiComments"], "inteligencia artificial analisis estadisticas", true),
+  acceso: at("asistente", "Código de la IA", "Solo si quien instaló Nexto ha puesto uno.", [], "clave contraseña entrar acceso conectar", true),
 
   "habitos-calendario": at("habitos", "En el calendario", "Los hábitos y rutinas salen también en el calendario.", ["habitsInCalendar"], "ver mostrar"),
   "habitos-vista": at("habitos", "Hábitos se abre en", "La vista que ves al entrar en Hábitos.", ["habitView"], "vista rutinas ritmo todos"),

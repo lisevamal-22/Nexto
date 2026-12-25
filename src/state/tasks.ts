@@ -3,7 +3,7 @@ import { SmallerSchema } from "@/ai/contract";
 import { buildBlock, buildProject, buildTask, finishTask, halfDone, halfStep, nextMonday, postponeTask, setProjectStatus, stepDone } from "@/domain/actions";
 import { pauseHabit } from "@/domain/habit-actions";
 import { applyChanges, mergeChanges, type ChangeEntry, type Changes } from "@/domain/changes";
-import { addDays, dayOf, instantAt, isDay, longDay } from "@/domain/dates";
+import { addDays, dayOf, instantAt, isDay, isTime, longDay } from "@/domain/dates";
 import { allStepsDone, isOpen, taskProgress } from "@/domain/progress";
 import { withRelations, wouldLoop } from "@/domain/relations";
 import { currentStep, guessCategory, insertStep, shorterStep, smallerStep } from "@/domain/steps";
@@ -21,7 +21,11 @@ const addMinutes = (task: Task, minutes: number | null) => (minutes === null ? t
 
 export function tasksSlice({ set, get, uid, tools, base, commit, persist, event, withTask, newTask }: Core): Tasks {
   const nextWeek = (today: string) => workDayFrom(preferencesOf(get().snapshot), nextMonday(today), addDays);
+  /** A second tap on the same button is not a second time, not even in a task that repeats and is already waiting for the next one. */
+  let finished = { id: "", at: 0 };
   function finish(task: Task, minutes: number | null) {
+    if (task.status === "done" || (task.repeat && finished.id === task.id && Math.abs(Date.now() - finished.at) < 700)) return;
+    finished = { id: task.id, at: Date.now() };
     commit(finishTask({ ...task, actualMin: addMinutes(task, minutes) }, get().snapshot, tools(), minutes), { summary: `Terminaste «${task.title}»`, why: "La diste por terminada.", toast: task.repeat ? "Hecha. La siguiente ya está en su día." : "Tarea terminada.", moment: "task" });
   }
   return {
@@ -73,6 +77,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
       commit(postponeTask(task, instantAt(day, 6), get().snapshot, tools()), { summary: `Dejaste «${task.title}» para más adelante`, why: "Elegiste el día. La fecha límite no cambia.", toast: `No la verás hasta el ${longDay(day)}.` });
     }),
     archive: (taskId) => withTask(taskId, (task) => {
+      if (task.status === "archived") return;
       commit({ tasks: { [taskId]: { ...task, status: "archived" } }, events: event("archived", task) }, { summary: `Archivaste «${task.title}»`, why: "La descartaste. Puedes recuperarla en Tareas.", toast: "Archivada. Puedes recuperarla en Tareas." });
     }),
     restore: (taskId) => withTask(taskId, (task) => { commit({ tasks: { [taskId]: { ...task, status: task.microactions.some((step) => step.doneAt || step.half) ? "doing" : "todo", completedAt: null, postponedUntil: null } } }, { summary: `Recuperaste «${task.title}»`, why: "La trajiste de vuelta.", toast: "Recuperada." }); }),
@@ -80,6 +85,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
     addTask({ title, deadline = null, plan = null, appointment = false, projectId = null, inbox = false }) {
       const text = capitalize(title.replace(/\s+/g, " ").trim()).slice(0, 200);
       if (!text) return null;
+      if ((deadline && !isDay(deadline)) || (plan && (!isDay(plan.day) || (plan.start !== null && !isTime(plan.start))))) { get().notify("Falta el día."); return null; }
       const { snapshot } = get();
       const category = projectId ? snapshot.projects[projectId]?.category ?? guessCategory(text) : guessCategory(text);
       const task = buildTask(text, category, { deadline, deadlineConfirmed: !!deadline, appointment: appointment && !!plan, projectId, status: inbox ? "inbox" : "todo", ...(appointment ? { microactions: [] } : {}) }, tools());
@@ -143,7 +149,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
 
     rename(itemId, value) {
       const item = findItem(get().snapshot, itemId);
-      const title = value.trim();
+      const title = value.replace(/\s+/g, " ").trim().slice(0, item?.type === "task" || item?.type === "project" ? 200 : 2000);
       if (!item || !title || title === itemTitle(item)) return;
       const changes: Changes = item.type === "task" ? { tasks: { [itemId]: { ...item.record, title } } } : item.type === "project" ? { projects: { [itemId]: { ...item.record, name: title } } } : { notes: { [itemId]: { ...item.record, text: title } } };
       commit(changes, { summary: `Cambiaste el texto a «${title}»`, why: "Lo editaste tú." });
