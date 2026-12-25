@@ -169,6 +169,11 @@ export function isMoment(routine: Routine, now: Date): boolean {
   if (routine.time) { const away = toMinutes(timeOf(now)) - toMinutes(routine.time); return away >= -30 && away <= 120; }
   return routine.part === null || routine.part === dayPartOf(now);
 }
+/** The moment that a name says by itself. Null when it says none: it is not made up. */
+export function partIn(name: string): DayPart | null {
+  const flat = plain(name);
+  return /\b(noche|dormir|acostar\w*|cenar?)\b/.test(flat) ? "evening" : /\b(manana|mananas|desayun\w*|despert\w*|levantar\w*)\b/.test(flat) ? "morning" : /\b(tarde|tardes|mediodia|comer|comida|merienda)\b/.test(flat) ? "afternoon" : null;
+}
 export const PART_TEXT: Record<DayPart, string> = { morning: "Por la mañana", afternoon: "Por la tarde", evening: "Por la noche" };
 const order = (routine: Routine) => (routine.time ? toMinutes(routine.time) : { morning: 480, afternoon: 900, evening: 1260 }[routine.part as DayPart] ?? 720);
 export const byMoment = (a: Routine, b: Routine) => order(a) - order(b) || a.createdAt.localeCompare(b.createdAt);

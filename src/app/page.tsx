@@ -29,11 +29,12 @@ export default function Home() {
         <div><p>{capitalize(longDay(today))}</p><h1>{hour < 6 || hour >= 21 ? "Buenas noches" : hour < 14 ? "Buenos días" : "Buenas tardes"}{name && `, ${name}`}</h1></div>
         <EnergyPicker />
       </header>
-      <HomeNotes now={now} />
       <div className={pet ? "stage" : "stage stage-alone"}>
         {pet && <><button type="button" className="pet" aria-label="Saludar al ajolote" onClick={greet}><Companion place="petHome" moment={moment?.what ?? (writing ? "writing" : resting ? "empty" : "nothing")} /></button>
           <div className="pet-line"><p role="status">{line}</p><Link href="/ajolote">{points ? `Nivel ${levelOf(snapshot.rewards).level}, su cuarto` : "Su cuarto"}</Link></div></>}
         <NextMove />
+        {/* After the next step, so that it never pushes it down. Where there is room, it is drawn beside the axolotl. */}
+        <HomeNotes now={now} />
       </div>
       <p className="rescue-link">¿Hoy es demasiado? <Link href="/rescate">Entrar en modo rescate</Link></p>
       <div className="floating"><Composer variant="bar" onDone={() => router.push("/desbloquear")} /></div>

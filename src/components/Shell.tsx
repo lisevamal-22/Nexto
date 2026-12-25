@@ -83,7 +83,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
 /** The bell and the user's picture. A dot, never a number: how many there are says nothing about what matters. */
 function Entrances({ path }: { path: string }) {
-  const fresh = useApp((state) => state.status === "ready" && unread(state.snapshot).length > 0), now = useNow();
+  const fresh = useApp((state) => state.status === "ready" && unread(state.snapshot, Date.now()).length > 0), now = useNow();
   const silent = useApp((state) => state.status === "ready" && (!preferencesOf(state.snapshot).reminders || isSilenced(preferencesOf(state.snapshot), Math.max(now.getTime(), Date.now()))));
   const Icon = silent ? BellOff : Bell;
   return <>

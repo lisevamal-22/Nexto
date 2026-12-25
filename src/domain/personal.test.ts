@@ -12,7 +12,7 @@ import { addDays, clock, dayOf, instantOf, longDay, setFormats, setZones, shortD
 import { calendarFile } from "./ics";
 import { mergeMoves } from "./habit-moves";
 import { pressing, rankTasks, tasteOf } from "./next-move";
-import { decide, isLive, isQuietTime, laterOptions, NEUTRAL, noticeFrom, noticeText, type Due } from "./notices";
+import { decide, isLive, unread, isQuietTime, laterOptions, NEUTRAL, noticeFrom, noticeText, type Due } from "./notices";
 import { cleanPreferences, DEFAULT_PREFERENCES, hoursOn, preferencesOf } from "./preferences";
 import { focusWeek, offerFor, openToday, toDecide } from "./review";
 import { findSettings, INTERNAL, keysToReset, SECTIONS, SETTINGS, settingsIn, summaryOf } from "./settings";
@@ -220,6 +220,12 @@ describe("avisos", () => {
     expect(live({ ...again, tasks: { t: { ...again.tasks.t!, status: "done" } } }, at("10:30"), at("12:00")).given).toEqual([]);
     expect(isLive(notice!, { ...after, tasks: {} }, at("10:01"))).toBe(false);
     expect(laterOptions(new Date(at("19:30"))).map(({ label }) => label)).toEqual(["En 10 minutos", "En una hora"]);
+  });
+  it("lo que ya está hecho, se ha movido o era de otro día no pide que se lea", () => {
+    const eve = at("09:00"), snapshot = world({ tasks: [task("t", { title: "Informe", deadline: addDays(TODAY, 1), deadlineConfirmed: true })] }), { world: after } = live(snapshot, eve - 60_000, eve + 60_000), left = (over: Partial<Task>, now = eve) => unread({ ...after, tasks: { t: { ...after.tasks.t!, ...over } } }, now).length;
+    expect(left({})).toBe(1); expect(left({ status: "done" })).toBe(0); expect(left({ status: "archived" })).toBe(0); expect(left({ deadline: addDays(TODAY, 9) })).toBe(0); expect(left({}, eve + 3 * 864e5)).toBe(0);
+    const habit = live(appendHabit(world({}), "Leer", "11:00"), at("10:59"), at("11:01")).world;
+    expect(unread(habit, at("12:00"))).toHaveLength(1); expect(unread(habit, at("12:00") + 864e5)).toHaveLength(0);
   });
   it("los niveles y las clases mandan, y apagarlos apaga todo", () => {
     const snapshot = (me: Partial<Preferences>) => world({ tasks: [appointment, task("t", { reminder: { day: TODAY, time: "16:45" } })], blocks: [block("cita", TODAY, "17:00")], me }), names = (me: Partial<Preferences>) => decide(snapshot(me), at("16:44"), at("16:45"), idle).pop.map(({ recordId }) => recordId).sort();

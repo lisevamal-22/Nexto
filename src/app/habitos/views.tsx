@@ -10,7 +10,7 @@ import { dayProgress, RoutineToday, routineWhen } from "@/components/habits/Rout
 import { ProjectMark } from "@/components/ProjectMark";
 import { dayOf } from "@/domain/dates";
 import { PART_LABEL } from "@/domain/dayparts";
-import { byMoment, habitsToday, historyOf, isMoment, isRoutineDay, number, pausedOn, planAt, rhythmOf, routineDay, ruleOf, ruleText } from "@/domain/habits";
+import { byMoment, habitsToday, historyOf, isMoment, isRoutineDay, number, partIn, pausedOn, planAt, rhythmOf, routineDay, ruleOf, ruleText } from "@/domain/habits";
 import type { DayPart, Habit } from "@/domain/types";
 import { useApp } from "@/state/app-store";
 
@@ -55,7 +55,7 @@ const PARTS: [DayPart | "", string][] = [["morning", "Por la mañana"], ["aftern
 export function RoutinesView({ now }: View) {
   const { snapshot, addRoutine, editRoutine } = useApp();
   const router = useRouter();
-  const [name, setName] = useState(""), [part, setPart] = useState<DayPart | "">("morning"), [days, setDays] = useState([0, 1, 2, 3, 4, 5, 6]);
+  const [name, setName] = useState(""), [chosen, setPart] = useState<DayPart | "" | null>(null), part = chosen ?? partIn(name) ?? "", [days, setDays] = useState([0, 1, 2, 3, 4, 5, 6]);
   const today = dayOf(now), all = Object.values(snapshot.routines).sort(byMoment);
   const live = all.filter((routine) => routine.status !== "archived"), archived = all.filter((routine) => routine.status === "archived");
   return (

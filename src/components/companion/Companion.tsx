@@ -19,7 +19,7 @@ export function useCompanion(place: PlaceName): boolean {
 export function useMood(moment: Moment, hour = hourOf(new Date())): Mood {
   const { celebrations } = preferencesOf(useApp((state) => state.snapshot));
   const mood = moodOf(moment, hour);
-  return mood === "celebrating" && !celebrations ? "happy" : mood;
+  return (mood === "celebrating" || mood === "excited") && !celebrations ? "happy" : mood;
 }
 /** The axolotl in one of its places, or nothing at all. */
 export function Companion({ place, moment, className, sizes }: { place: PlaceName; moment: Moment; className?: string; sizes?: string }) {

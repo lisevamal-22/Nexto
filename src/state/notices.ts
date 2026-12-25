@@ -22,7 +22,7 @@ export function noticesSlice({ set, get, uid, store, commit, persist, whenSaved,
     },
     readNotices(ids) { const waiting = ids.filter((id) => get().snapshot.notices[id]?.read === false); if (waiting.length) commit(change(waiting, { read: true }), SILENT); },
     readAllNotices() {
-      const ids = [...unread(get().snapshot).map(({ id }) => id)];
+      const ids = [...unread(get().snapshot, Date.now()).map(({ id }) => id)];
       if (ids.length) commit(change(ids, { read: true }), { summary: "Marcaste los avisos como leídos", why: "Lo pediste tú.", toast: "Todos leídos." });
     },
     removeNotice: (id) => { commit(change([id], { removed: true, read: true, again: null }), { summary: "Quitaste un aviso", why: "Lo pediste tú.", toast: "Quitado." }); },

@@ -1,5 +1,5 @@
+import { partIn } from "@/domain/habits";
 import { capitalize, mentioned, plain, roots, sharedRoots } from "@/domain/text";
-import type { DayPart } from "@/domain/types";
 import type { Understood } from "./contract";
 import { CHORE, PRACTICE, readAmount, readFrequency, readHabit, readPastDay, readUntil } from "./habit-words";
 import { isInfinitive, readWhen } from "./local-parser";
@@ -17,7 +17,6 @@ function about(phrase: string, habits: Known[]): Known[] {
   const best = Math.max(0, ...scored.map(({ score }) => score));
   return scored.filter(({ score }) => score === best).map(({ habit }) => habit);
 }
-const partOf = (flat: string): DayPart | null => (/\b(noche|dormir|acostar\w*|cenar)\b/.test(flat) ? "evening" : /\b(manana|mananas|desayun\w*|despert\w*|levantar\w*)\b/.test(flat) ? "morning" : /\b(tarde|comer|mediodia)\b/.test(flat) ? "afternoon" : null);
 const list = (text: string) => text.split(/,| y (?=\p{L})/u).map((step) => step.trim().replace(/^(?:y |de )/i, "")).filter((step) => step.length > 1).map(capitalize);
 
 const ROUTINE_NEW = /^(?:(?:puedes |podrias |me )?(?:crea|creame|crear|creas|haz|hazme|hacer|prepara|preparame|monta|montame|nueva|quiero|quiero crear|quiero tener|necesito|ayudame a crear)) (?:una |la )?(?:nueva )?rutina\b ?/;
@@ -41,7 +40,7 @@ export function habitSentence(sentence: string, flat: string, { habits, routines
   if (fresh) {
     const rest = sentence.slice(fresh[0].length), at = rest.search(/(?::| con | que (?:tenga|incluya) )/i);
     const name = (at < 0 ? rest : rest.slice(0, at)).replace(/^\s*(?:para|de|llamada|que se llame)\s+(?:la |el )?/i, "").trim();
-    return add(blank("routine_create", { name: capitalize(name), part: partOf(flat), steps: at < 0 ? [] : list(rest.slice(at).replace(/^(?::| con | que (?:tenga|incluya) )/i, "")) }));
+    return add(blank("routine_create", { name: capitalize(name), part: partIn(flat), steps: at < 0 ? [] : list(rest.slice(at).replace(/^(?::| con | que (?:tenga|incluya) )/i, "")) }));
   }
   if (/\brutina\b/.test(flat) && routines.length) {
     const named = routines.map((routine) => ({ routine, score: sharedRoots(flat, routine.name) + (flat.includes(plain(routine.name)) ? 3 : 0) })).filter(({ score }) => score > 0).sort((a, b) => b.score - a.score)[0]?.routine ?? (routines.length === 1 ? routines[0] : undefined);

@@ -108,7 +108,7 @@ function classify(idea: string, dated: boolean): ItemType {
   return dated || isInfinitive(flat.match(/^[a-z]+/)?.[0]) || /^(cita|reunion)\b/.test(flat) ? "task" : "info";
 }
 function taskTitle(idea: string): string {
-  const match = plain(idea).match(/^(?:hoy |hoy tambien )?(?:(?:y )?(?:tengo que|tenemos que|hay que|debo|necesito|me falta|me toca|quiero|acordarme de|recordar|que no se me olvide|pendiente:?)\s+)+/);
+  const match = plain(idea).match(/^(?:hoy |hoy tambien )?(?:(?:y )?(?:tengo que|tenemos que|hay que|debo|necesito|me falta|me toca|quiero|quisiera|me gustaria|querria|voy a|acordarme de|recordar|que no se me olvide|pendiente:?)\s+)+/);
   return capitalize((match && match[0].length < idea.length ? idea.slice(match[0].length) : idea).replace(/^[,\s]+|[,\s]+$/g, ""));
 }
 function intentionStep(text: string): string {
@@ -146,7 +146,7 @@ export function organizeLocally(text: string, today: string, tone: Tone): Organi
   const items = splitIdeas(text).map((idea): OrganizedItem => {
     const when = readWhen(idea, today);
     const type = classify(idea, !!when.day);
-    const title = type === "task" ? taskTitle(when.rest) || capitalize(idea) : capitalize(idea);
+    const title = type === "task" ? taskTitle(when.rest) || capitalize(idea) : type === "project" ? taskTitle(idea) || capitalize(idea) : capitalize(idea);
     const guess = estimate(title);
     return {
       type, title,

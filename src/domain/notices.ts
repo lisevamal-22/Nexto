@@ -182,6 +182,8 @@ export function isLive(notice: Pick<Notice, "of" | "kind" | "recordId" | "id">, 
   if (notice.of === "routine") { const routine = world.routines[id]; return routine?.status === "active" && !routineDay(routine, world, today).closed; }
   const task = world.tasks[id];
   if (!task || !isOpen(task)) return false;
+  // Moved, or gone by: "es para mañana" is no longer true.
+  if (notice.kind === "deadline") { const date = notice.id.split("~")[0]!.split("|")[2]!; return task.deadline === date && today <= date; }
   if (notice.kind !== "appointment") return true;
   const [day, time] = notice.id.split("~")[0]!.split("|")[2]!.split("T");
   return now < Date.parse(instantOf(day!, time!)) + MINUTE;
@@ -215,6 +217,9 @@ export const noticeHref = (notice: Pick<Notice, "of" | "recordId">, world: Pick<
 /** Awards that were taken back by undoing leave no trace. */
 export const isShown = (notice: Notice, snapshot: Pick<Snapshot, "rewards">) => !notice.removed && (notice.kind !== "award" || !!snapshot.rewards[notice.recordId ?? ""] );
 export const awardNotice = (rewardId: string, text: string, now: Date): Notice => ({ id: `award|${rewardId}`, rev: "", createdAt: now.toISOString(), example: false, kind: "award", of: "pet", recordId: rewardId, text, day: dayOf(now), time: timeOf(now), read: false, shown: false, missed: false, again: null, removed: false });
-export const unread = (snapshot: Pick<Snapshot, "notices" | "rewards">) => Object.values(snapshot.notices).filter((notice) => !notice.read && notice.kind !== "award" && isShown(notice, snapshot));
+/** Still waiting to be read. What was done, moved or belonged to another day stays in the list, but asks for nothing. */
+export const isUnread = (notice: Notice, snapshot: Parameters<typeof isLive>[1] & Pick<Snapshot, "rewards">, now: number) =>
+  !notice.read && notice.kind !== "award" && isShown(notice, snapshot) && (notice.recordId === null || (isLive(notice, snapshot, now) && (notice.of === "task" || notice.day === dayOf(new Date(now)))));
+export const unread = (snapshot: Parameters<typeof isLive>[1] & Pick<Snapshot, "notices" | "rewards">, now: number) => Object.values(snapshot.notices).filter((notice) => isUnread(notice, snapshot, now));
 /** Older ones clean themselves up. */
 export const KEEP_DAYS = 30;

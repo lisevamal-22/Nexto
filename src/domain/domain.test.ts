@@ -38,6 +38,7 @@ describe("clasificación en modo demo", () => {
   });
   it.each([["Renovar el pasaporte antes del 10 de enero", "Renovar el pasaporte"], ["Tengo que pagar la luz antes del viernes", "Pagar la luz"], ["Enviar la solicitud hasta el día 30", "Enviar la solicitud"]])("título limpio: %s", (text, title) =>
     expect(organizeLocally(text, TODAY, "adaptive").items[0]!.title).toBe(title));
+  it("un proyecto se llama como lo que es, sin el «quiero»", () => expect(organizeLocally("Quiero organizar la mudanza", TODAY, "adaptive").items[0]).toMatchObject({ type: "project", title: "Organizar la mudanza" }));
   it("no parte enumeraciones", () => expect(splitIdeas("comprar pan, leche y huevos")).toEqual(["comprar pan, leche y huevos"]));
   it.each([
     ["informe para el lunes", "2026-12-28", null], ["cita el jueves", "2026-12-31", null], ["pasarla al viernes", "2026-12-25", null], ["pagar antes del 5 de enero", "2027-01-05", null],

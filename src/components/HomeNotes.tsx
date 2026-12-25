@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { clock, dayOf } from "@/domain/dates";
-import { isShown } from "@/domain/notices";
+import { unread } from "@/domain/notices";
 import { zoneOf } from "@/domain/preferences";
 import { offerFor } from "@/domain/review";
 import { hrefOf, zoneName } from "@/domain/settings";
@@ -12,7 +12,7 @@ import { DaysPicker } from "./habits/RuleEditor";
 import { Hours } from "./settings/parts";
 
 const saveQuietly = (patch: Partial<Preferences>) => useApp.getState().settle(patch);
-/** At most one thing above the rest of Inicio, and each one a single time. */
+/** At most one thing next to the next step, and each one a single time. */
 export function HomeNotes({ now }: { now: Date }) {
   const { snapshot, setZone, configure } = useApp(), preferences = preferencesOf(snapshot);
   const [device, setDevice] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export function HomeNotes({ now }: { now: Date }) {
   const own = zoneOf(preferences);
   if (device && device !== own && device !== preferences.zoneRefused && !sameClock(device, own, now)) return <Card text={`Tu dispositivo está en la hora de ${zoneName(device, now)}. ¿Quieres usarla?`}>
     <button type="button" className="button" onClick={() => setZone(device)}>Usarla desde ahora</button><button type="button" className="button quiet" onClick={() => saveQuietly({ zoneRefused: device })}>Seguir con la mía</button></Card>;
-  const missed = Object.values(snapshot.notices).filter((notice) => notice.missed && !notice.read && isShown(notice, snapshot)).length;
+  const missed = unread(snapshot, now.getTime()).filter((notice) => notice.missed).length;
   if (missed) return <Card text={missed === 1 ? "Mientras no estabas quedó un aviso." : "Mientras no estabas quedaron unos avisos."}><Link className="button" href="/avisos">Verlos</Link></Card>;
   if (!preferences.noticesTold) return <Card text="Nexto también te avisa ahora de tus citas y de las fechas límite, mientras lo tengas abierto.">
     <button type="button" className="button" onClick={() => saveQuietly({ noticesTold: true, lastOffer: dayOf(now) })}>Vale</button><Link className="button quiet" href={hrefOf("clases")} onClick={() => saveQuietly({ noticesTold: true, lastOffer: dayOf(now) })}>Elegir cuáles</Link></Card>;
