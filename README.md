@@ -14,13 +14,15 @@ npm install
 npm run dev
 ```
 
+Lo nuevo de cada versión está en `NOVEDADES.md`.
+
 Abre http://localhost:3000. Sin clave de IA, el asistente funciona en modo demo.
 
 Para usar IA, copia `.env.example` como `.env.local`, pon tu `ANTHROPIC_API_KEY` y reinicia. Para usarla a diario, ponerla en internet, actualizarla o volver atrás, sigue `DEPLOY.md`: allí está también el código de acceso, sin el cual la IA no funciona fuera del modo de desarrollo.
 
 ## Tus datos y las copias
 
-Todo se guarda solo en este navegador. **No hay copias automáticas**, ni forma de volver a un día anterior si no es con una copia tuya.
+Todo se guarda en este navegador y, si alguien pone las cuentas en marcha y entras en la tuya, también en ella para tenerlo en varios aparatos. **No hay copias automáticas**, ni forma de volver a un día anterior si no es con una copia tuya.
 
 - **Qué lleva una copia:** todo lo que hay en la app (tareas, proyectos, hábitos, historial, puntos, cuarto, conversación, ajustes y foto). No lleva la lista de cambios para deshacer.
 - **Cada cuánto:** una vez a la semana si la usas a diario, y siempre antes de actualizar o de cambiar de navegador. Es un archivo sin cifrar: guárdalo donde guardas lo privado.
@@ -32,7 +34,7 @@ Todo se guarda solo en este navegador. **No hay copias automáticas**, ni forma 
 npm run check
 ```
 
-Hace todo seguido: tipos, revisión del código (`npm run lint`), lógica (`npm test`), construcción y navegador (`npm run e2e`). Tarda unos seis minutos. La primera vez hace falta el navegador de pruebas: `npx playwright install chromium`. La evaluación con la IA real gasta saldo y va aparte: `npm run eval`.
+Hace todo seguido: tipos, revisión del código (`npm run lint`), lógica (`npm test`), construcción y navegador (`npm run e2e`). Tarda unos seis minutos. La primera vez hace falta el navegador de pruebas: `npx playwright install chromium`. Las pruebas de las cuentas usan los servicios de Supabase en tu propio ordenador: hacen falta PostgreSQL 16 y Docker. Sin ellos, `SIN_CUENTAS=1 npm run check` hace todas las demás. La evaluación con la IA real gasta saldo y va aparte: `npm run eval`.
 
 El estado de cada parte, con lo que se ha comprobado, está en `AUDIT.md`, las decisiones en `DECISIONS.md` y el diseño en `DESIGN.md`.
 

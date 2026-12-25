@@ -195,13 +195,15 @@ The modules form one system: completing something updates the task, the event lo
 
 - TypeScript, React and Next.js, with server routes for AI. If the project already uses another stack, keep it and tell me.
 - Domain logic (scoring, recurrence, rewards, analytics) in pure functions, separate from the interface and covered by tests.
-- Storage behind a single data-access layer, so it can change without touching screens. First version: persistent in the browser (IndexedDB). Later: PostgreSQL with user accounts.
+- Storage behind a single data-access layer: persistent in the browser (IndexedDB), and with an optional account also in PostgreSQL.
 - Core entities: User, Preferences, Project, Task, Microaction, Habit, HabitLog, Routine, RoutineStep, EnergyLog, ScheduledBlock, ConversationMessage, ActivityEvent, Memory, Reward, PetState.
 - AI provider behind an interface, with the model name in an environment variable. Check the provider's current documentation before integrating it.
 - Without a key, the assistant uses a simple local parser and the interface says "Asistente en modo demo". Never pass this off as AI.
 - Private content is not written to server logs or analytics services.
 - **Saving.** Everything goes through `commit`, and it is only said to be saved once it is. A new kind of record needs its schema in `backup.ts`, its rules in `integrity.ts` and its place in `COLLECTIONS`. A new achievement declares `one` or `reads`, or the random test fails.
 - **AI route.** `guard.ts` decides who enters. In production, without `ACCESS_CODE`, no request reaches the provider. Nothing in the reply of a model is trusted: `hostile.test.ts` must keep passing.
+- **Accounts** (optional, `src/server/accounts.ts`, `src/data/sync.ts`, `supabase/`). The browser holds everything; the account is a copy. All that is written goes through `store.ts`, which notes what has to be sent in the same transaction. Whatever joins two versions is in `merge.ts`. Example data never leaves the browser. The secret key of Supabase is never used. A new table needs row level security, its grants and its line in the test of the wall. Migrations only add, and those applied are not touched. `FORMAT` in `sync.ts` goes up with the version of the copies.
+- **Logs** go through `note`, with words of ours and figures only.
 - **Content policy** (`src/proxy.ts`): no inline script without its nonce and nothing that writes code while running. Do not loosen it to make a library work.
 - **Speed limits**, with the processor four times slower, 3,000 tasks and 20 habits: Inicio 2 s, changing section 500 ms, marking 100 ms, typing 50 ms.
 - **Checks.** `npm run check` runs everything. A fault gets first a test that fails. A test that fails sometimes is a failure. Never real data, keys or fixed waits in `e2e/`.

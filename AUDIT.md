@@ -86,12 +86,30 @@ Las cifras se calculan en un solo sitio, `src/domain/analytics`. `recorridos` co
 | 27 | Bajo | «Quiero organizar la mudanza» creaba un proyecto con el «Quiero» | Arreglado (`domain`) |
 | 28 | Medio | En un portátil bajo, un título de tres líneas dejaba «Empezar» fuera de la pantalla. Lo encontró la comprobación de GitHub, donde la letra sale algo más ancha | Arreglado: ahí el título es más pequeño (`pantallas`, también con títulos largos) |
 
+## Fase 12: cuentas y salida a internet
+
+| Parte | Estado |
+|---|---|
+| Cuentas: crear, confirmar, entrar, salir, recuperar, cambiar contraseña y borrar | Hecho y probado con los servicios de Supabase en local (`cuenta`) |
+| Cada persona solo ve lo suyo, también yendo directo a la base de datos | Hecho y probado (`cuenta`) |
+| Varios aparatos, sin conexión, cambios a la vez, respuestas perdidas | Hecho y probado (`sync`, `cuenta`) |
+| Límite de IA por persona, contar un problema, salud y registros | Hecho y probado con una IA falsa |
+| Copia cifrada y recuperación en otra base | Ensayado en local. En el Supabase de verdad, no |
+| Publicación, dominio, IA de verdad, correo propio, prueba con personas | **No hecho.** Necesita cuentas, claves y permiso |
+
 ## Lo que sigue abierto
+
+**De las cuentas**
+
+- Al cambiar la contraseña, otro aparato ya abierto puede seguir dentro hasta una hora, lo que dura su pase.
+- Supabase cuenta los intentos por dirección de internet, y a todos los verá venir desde Vercel. Para unas pocas personas sobra; antes de abrirla hay que subir esos límites en «Authentication, Rate Limits».
+- Los datos no van cifrados con la clave de cada persona: quien administra la base puede leerlos.
+- Si se recupera una copia antigua de la base, lo borrado después puede volver a aparecer.
 
 | Gravedad | Qué | Efecto | Qué haría falta |
 |---|---|---|---|
 | Medio | La IA de verdad nunca se ha probado con la app | No se sabe cuánto acierta. Lo que devuelva se comprueba igual que lo del modelo falso | Una clave y ejecutar `npm run eval`, que cuesta dinero |
-| Medio | Los datos viven en un solo navegador y no hay copias automáticas | Si se borran sus datos, se pierde todo lo que no esté en una copia | Cuentas (`DECISIONS.md`) |
-| Bajo | Los límites de la IA se cuentan en la memoria del servidor | Reiniciar los pone a cero | Un límite de gasto en la web del proveedor |
+| Medio | Sin cuenta, los datos viven en un solo navegador y no hay copias automáticas | Si se borran sus datos, se pierde todo lo que no esté en una copia | Cuentas (`DECISIONS.md`) |
+| Bajo | Sin cuentas, los límites de la IA se cuentan en la memoria del servidor | Reiniciar los pone a cero | Un límite de gasto en la web del proveedor |
 | Bajo | No se ha probado con un lector de pantalla de verdad, ni en un móvil o un Safari reales | Puede haber detalles que el navegador de pruebas no enseña | Media hora con un iPhone y VoiceOver |
 | Bajo | Abrir Inicio con 3.000 tareas en un procesador cuatro veces más lento tarda entre 1,9 y 2,9 s, según el momento, y el límite propio es 2 s | `rapidez` puede fallar en ese punto. Con la versión de la fase 9 pasa lo mismo, medidas alternadas | Repartir el arranque: no hay una causa única |

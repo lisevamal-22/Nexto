@@ -159,7 +159,7 @@ A server that knows the time of each notice, a service worker, Web Push keys, th
 
 ### What accounts would need
 
-They are left out on purpose: they change what Nexto is, and cost money every month.
+Written before phase 12, which did the first two steps of the order below.
 
 - **Data.** The same records in PostgreSQL, each with its owner, its version and the date it was deleted. `store.ts` is the only door, and `merge.ts` already joins changes from two places: it would do the same between two devices.
 - **Moving.** The first time someone signs in, their browser uploads a copy with the format it already has. Nothing is deleted from the browser until the server confirms the same number of records.
@@ -207,6 +207,24 @@ Speed, phase 9 and phase 10 taking turns in one browser with the processor four 
 | A routine takes its moment from its name, and has none if the name does not say it | The morning by default was made up, and it decided what was proposed |
 | A notice stops asking to be read when it no longer holds. It stays in the list | Nothing is queued, but what had been given kept asking |
 | Thirteen simulated days count the records without the code of the app | Using the same code on both sides would hide its mistakes |
+
+## Phase 12: accounts and the way to the internet
+
+| Decision | Why |
+|---|---|
+| The account is optional and the browser goes on holding everything | Nexto works without connection and at once. The account is a copy that joins devices, not the place where things happen |
+| Supabase: PostgreSQL, accounts and an address for the data in one service | Writing our own sign-in would be worse and longer. Everything ours is plain SQL that can be taken elsewhere |
+| The browser only talks to Nexto, which carries the session in a cookie no page can read | The content policy stays closed and a script that got in could not take the session away. It costs one more step for each call |
+| One table for all the records, as they are kept in the browser | The shape already has one definition (`backup.ts`) and one way of changing. Sixteen tables would be a second one to keep the same |
+| The database checks who each row belongs to, and the app has no key that can see everything | A mistake in the app cannot show somebody else's data |
+| Each record says which version it started from. If it is no longer that one, it is not written: it is joined on the device, field by field | Two devices without connection for days both keep what they did. Clocks are not trusted |
+| What is waiting to be sent is written in the same operation as the data | Closing the page at any moment loses nothing |
+| Deleted wins over changed, except what is made again on purpose | The same as between tabs since phase 8 |
+| Replacing or deleting everything gives the account another epoch | The other devices know that what they had no longer counts, and still send what nobody had seen |
+| Not encrypted with the password of each person, and said so | Forgetting it would mean losing everything. It can be revisited |
+| Limits of AI and of attempts are counted in the database | In memory each server would count its own |
+| No notices with the app closed, no figures about what people do, no error service | New features, or more places where data goes. Logs say what fails without saying whose it is |
+| Tests run the real services of Supabase | An imitation would hide what matters: who can see what |
 
 ## Measuring the real AI
 
