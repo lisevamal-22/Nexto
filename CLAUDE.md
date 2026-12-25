@@ -145,13 +145,15 @@ Compute everything from a log of real events, recorded from the first version. S
 
 ## A9. Companion: the axolotl
 
-**Personality:** loving, curious, playful, gentle, expressive, supportive. Its affection never depends on productivity. It never dies, leaves, gets ill, goes hungry or becomes sad because of the user.
+**Personality:** loving, curious, playful, gentle, expressive, supportive. Its affection never depends on productivity. It never dies, leaves, gets ill, goes hungry, needs care or becomes sad because of the user.
 
-**Anatomy:** large rounded head, compact slightly chubby body, four short legs, six external gill branches (three on each side), short curved tail, large dark expressive eyes, small mouth, subtle rosy cheeks. Organic and creature-like. Not gelatinous, translucent, plastic or candy-like.
+**The character:** mint green, with a round head wider than its body, large dark eyes set wide apart, a thin wavy smile, soft rosy cheeks, three leaf-shaped sage gills on each side and a leaf-shaped tail. Matte skin. It is one 3D model, kept as code in `art/` and rendered beforehand to images in layers (`public/art/`). A pose turns or slides parts; it never changes a size. Nobody draws it again by hand: a new pose is added to `art/scene.py` and rendered. It is not interactive 3D and is never called that.
 
-**Behavior:** eight moods, decided by `moodOf` from what is happening now and the time of day. That function receives nothing about absence or productivity, on purpose. Each action gives one single reaction. Big things wait while the user writes, during "Empezar" and in rescue mode. With serious distress there is no axolotl, points or celebration. Its movement, celebrations, sound and each of its places can be turned off; the system setting for reduced motion always wins.
+**Behavior:** ten moods, decided by `moodOf` from what is happening now and the time of day. That function receives nothing about absence or productivity, on purpose. Each action gives one single reaction. Big things wait while the user writes, during "Empezar" and in rescue mode. With serious distress there is no axolotl, points or celebration. Its movement, celebrations, sound and each of its places can be turned off, and without movement every mood still reads.
 
-**Room:** a bed, a rug, toys and a few decorations, coordinated with the app palette, with limited personalization. Seven places, one item in each, always one of ours. Every item not yet available says how it arrives. It creates no chores or obligations.
+**Movement:** a new mood changes the image. The rest (breathing, blinking, gills, tail, hops) moves the layers with `transform` and `opacity` only, is almost still most of the time, and stops out of view.
+
+**Home:** a rounded nook by the water, in cool white, pale mint, sage and light blue: no cream, beige or yellow. Two compositions, wide and tall. Eight places, one item in each, always one of ours; each item is rendered in its place with its own shadow, so any mixture goes together. Every item not yet available says how it arrives. The ids of the items never change. It creates no chores or obligations.
 
 ## A10. Visual design
 
@@ -163,7 +165,7 @@ Cool, clear and deep, like light through water. Refined, contemporary, memorable
 - **Glass:** the navigation and the assistant bar only, two surfaces at most.
 - **Organic shapes:** behind the content, two per screen at most, and in progress moments. Never behind long text.
 
-**Color.** Blue leads, green accompanies and means done. The brand colors are blue `#A9C4D9` and green `#7F9A86`; their ramps come from them. Neutrals are cool: no cream, beige or warm grey in the interface. The axolotl and its room keep their own warm colors. Color has a fixed meaning and never carries information alone. Avoid excessive pink and stereotypically feminine aesthetics.
+**Color.** Blue leads, green accompanies and means done. The brand colors are blue `#A9C4D9` and green `#7F9A86`; their ramps come from them. Neutrals are cool: no cream, beige or warm grey in the interface. The axolotl and its home have their own cool palette (A9). Color has a fixed meaning and never carries information alone. Avoid excessive pink and stereotypically feminine aesthetics.
 
 **Typography.** One expressive typeface for headings and one highly legible typeface for the interface. Both must support Spanish characters.
 

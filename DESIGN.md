@@ -1,6 +1,6 @@
 # Design system
 
-The look of Nexto, in one page. The values are in `src/app/themes.css`; no other file writes a color, gradient, shadow, curve or blur by hand (`src/domain/design.test.ts` checks it). The axolotl and its room have their own art and are outside this system.
+The look of Nexto, in one page. The values are in `src/app/themes.css`; no other file writes a color, gradient, shadow, curve or blur by hand (`src/domain/design.test.ts` checks it). The axolotl and its home are rendered images with their own cool palette (`art/`, `CLAUDE.md` A9) and are outside this system.
 
 **Idea:** light through water. A cool white surface, blue that leads, green that accompanies, and depth where it matters.
 

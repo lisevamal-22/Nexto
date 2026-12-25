@@ -181,6 +181,23 @@ They are left out on purpose: they change what Nexto is, and cost money every mo
 | The axolotl and its room are identical, pixel by pixel | They were not part of the change |
 | The styles weigh 29 % more, about 5 KB compressed. The aim was 15 % | They are the tokens of the dark theme and of each main color, and nothing in them is unused |
 
+## Phase 10: the 3D axolotl and its home
+
+| Decision | Why |
+|---|---|
+| One 3D model written as code (`art/`), rendered with Blender to images. No 3D engine in the browser | Skin like this needs light calculated slowly. An engine would weigh hundreds of KB, spend battery and look worse |
+| Each pose comes in up to six layers: shadow, tail, body, lids and gills of each side | The small movement is made in the browser without rendering frames, and the layers together give back the whole render |
+| The sad face of the reference is not used | It is never sad because of the user |
+| Moods `excited` (a new level) and `surprised` (touched at rest, now and then). "Asleep" has a drowsy image before | Ten moods, each told apart from its image alone |
+| An eighth place, `cushion`, with three items. The other 25 keep id, place and how they arrive | Nobody loses anything. An old room or copy opens with the first cushion |
+| "Pared crema" is now "Pared blanca", with the id it had | There is no cream any more, and stored rooms must not break |
+| What is new is not saved as new data: no change of database version | A place nobody has chosen shows its first item, as always |
+| Images carry the version of all of them in their address, and the service worker keeps them apart from the app | They are kept for good, and a new version of the app does not download them again |
+| The light of each hour multiplies the colors of the room with a filter, and what is seen outside is left as it is | A colored veil on top made the axolotl gray and cut its head where the opening is |
+| The reference image is not in the repository | The repository is public, and the image is the user's |
+
+Speed, phase 9 and phase 10 taking turns in one browser with the processor four times slower, nine visits each (2026-12-25): second visit to Inicio 2.68 s and 2.63 s, opening Análisis 524 ms and 465 ms. The home opens in 356–384 ms (before 411–449). On the machine used, `rapidez.spec.js` stays around the limits of Inicio (2,000 ms) and Análisis (500 ms) with both versions, so it can fail there.
+
 ## Measuring the real AI
 
 `src/ai/eval/messages.ts` holds 99 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.
