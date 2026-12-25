@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import { data } from "./data";
@@ -70,10 +70,13 @@ async function match(b) {
     .map((l) => l.split(";"));
   check("23 CSV por días", days.length === 24 && days.reduce((s, r) => s + Number(r[1]), 0) === x.tasks, n2);
   await p.pdf({ path: out("e6.pdf"), preferCSSPageSize: true, printBackground: true });
-  const pdf = execSync(`pdftotext -layout "${out("e6.pdf")}" -`).toString();
+  const file = await getDocument({ url: out("e6.pdf"), verbosity: 0 }).promise, pages = [];
+  for (let n = 1; n <= file.numPages; n++) pages.push((await (await file.getPage(n)).getTextContent()).items.map((item) => `${item.str}${item.hasEOL ? "\n" : ""}`).join(""));
+  const pdf = pages.join("\n");
   check(
     "23 PDF leído",
     /Del 1 al 24 de diciembre/.test(pdf) && pdf.replace(/\s+/g, " ").includes(`${x.tasks} tareas`) && /Cómo se ha calculado/.test(pdf) && !/Imprimir o guardar|Desbloquear/.test(pdf),
+    pdf.slice(0, 600),
   );
   await p.getByLabel(/Con los nombres/).click();
   await settled(p);
