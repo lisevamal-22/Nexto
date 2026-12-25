@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { MAX_TEXT } from "@/ai/contract";
 import { useApp } from "@/state/app-store";
 
+const DRAFT = "nexto-borrador";
 interface Recognition extends EventTarget {
   lang: string; continuous: boolean; interimResults: boolean;
   start(): void; stop(): void; abort(): void;
@@ -29,6 +30,9 @@ export function Composer({ variant, label = "Vale, cuéntame. ¿Qué tenemos hoy
     setCanDictate("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
     return () => recognition.current?.abort();
   }, []);
+  // What is being written survives reloading or going to another page, in this tab only.
+  useEffect(() => { try { setText((now) => now || (sessionStorage.getItem(DRAFT) ?? "")); } catch { /* Without it, it just is not kept. */ } }, []);
+  function write(next: string) { setText(next); try { if (next) sessionStorage.setItem(DRAFT, next); else sessionStorage.removeItem(DRAFT); } catch { /* The same. */ } }
   useEffect(() => {
     const element = area.current;
     if (!element) return;
@@ -42,7 +46,7 @@ export function Composer({ variant, label = "Vale, cuéntame. ¿Qué tenemos hoy
     setError(""); setCanGoOffline(false); setSending(true);
     const result = await unload(text, offline);
     setSending(false);
-    if (result.ok) { setText(""); onDone?.(); }
+    if (result.ok) { write(""); onDone?.(); }
     else { setError(result.message); setCanGoOffline(!!result.canGoOffline); }
     // On touch screens the keyboard would cover the reply.
     if (result.ok && matchMedia("(pointer: coarse)").matches) area.current?.blur(); else area.current?.focus();
@@ -58,7 +62,7 @@ export function Composer({ variant, label = "Vale, cuéntame. ¿Qué tenemos hoy
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const said = event.results[i]![0]!.transcript.trim();
         // Each pause becomes a line, which also helps to tell ideas apart.
-        if (event.results[i]!.isFinal && said) setText((current) => (current.trim() ? `${current.trimEnd()}\n${said}` : said));
+        if (event.results[i]!.isFinal && said) { const current = area.current?.value ?? ""; write(current.trim() ? `${current.trimEnd()}\n${said}` : said); }
       }
     };
     session.onend = () => setListening(false);
@@ -74,7 +78,7 @@ export function Composer({ variant, label = "Vale, cuéntame. ¿Qué tenemos hoy
       <div className="composer-row">
         <textarea id={id} ref={area} rows={variant === "bar" ? 1 : 5} maxLength={MAX_TEXT} value={text} disabled={thinking} aria-describedby={error ? `${id}-error` : undefined}
           placeholder={variant === "bar" ? "Suéltalo todo, sin ordenar" : "Escríbelo como te salga. Tareas, preocupaciones, ideas sueltas…"}
-          onChange={(event) => { setText(event.target.value); if (error) setError(""); }}
+          onChange={(event) => { write(event.target.value); if (error) setError(""); }}
           onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey || (variant === "bar" && !event.shiftKey))) { event.preventDefault(); void send(); } }} />
         <div className="composer-actions">
           {canDictate && <button type="button" className="button quiet icon-only" aria-pressed={listening} aria-label={listening ? "Parar dictado" : "Dictar"} onClick={dictate}>{listening ? <Square size={18} aria-hidden /> : <Mic size={20} aria-hidden />}</button>}

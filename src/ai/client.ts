@@ -18,7 +18,18 @@ export async function askAssistant<Schema extends z.ZodType>(request: AssistantR
   return schema.parse(await response.json());
 }
 export type Door = "demo" | "locked" | "ai";
-export const readDoor = (): Promise<{ mode: Door; code: boolean }> => fetch("/api/assistant").then((reply) => reply.json()).catch(() => ({ mode: "demo", code: false }));
+const DOOR = "nexto-ia";
+/** Without connection there is no way to know, so it is what it was the last time: never the demo without having asked. */
+export async function readDoor(): Promise<{ mode: Door; code: boolean }> {
+  try {
+    const door = await fetch("/api/assistant").then((reply) => reply.json()) as { mode: Door; code: boolean };
+    localStorage.setItem(DOOR, JSON.stringify(door));
+    return door;
+  } catch {
+    try { const known = JSON.parse(localStorage.getItem(DOOR) ?? "null"); if (["ai", "locked"].includes(known?.mode)) return { mode: known.mode, code: !!known.code }; } catch { /* Nothing kept. */ }
+    return { mode: "demo", code: false };
+  }
+}
 /** Null when the code opens it. */
 export async function sendCode(code: string): Promise<string | null> {
   const reply = await fetch("/api/assistant/access", { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ code }) }).catch(() => null);

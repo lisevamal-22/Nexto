@@ -96,6 +96,11 @@ export function withRelations(snapshot: Snapshot, given: Changes, since?: string
     for (const link of task.dependsOn) if (after.tasks[link.taskId] && !dependsOn.some((other) => other.taskId === link.taskId) && !wouldLoop(working, task.id, link.taskId)) dependsOn.push(link);
     if (projectId !== task.projectId || dependsOn.length !== task.dependsOn.length) (extra.tasks ??= {})[task.id] = { ...task, projectId, dependsOn };
   }
+  if (goneTasks.length || goneProjects.length) {
+    const gone = new Set([...goneTasks, ...goneProjects]);
+    // What was achieved stays, without pointing to what is no longer there.
+    for (const reward of Object.values(after.rewards)) if (reward.sourceId && gone.has(reward.sourceId)) (extra.rewards ??= {})[reward.id] = { ...reward, sourceId: null };
+  }
   if (goneTasks.length) {
     const gone = new Set(goneTasks);
     for (const block of Object.values(after.blocks)) if (block.taskId && gone.has(block.taskId)) (extra.blocks ??= {})[block.id] = null;
