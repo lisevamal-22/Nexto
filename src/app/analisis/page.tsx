@@ -45,7 +45,7 @@ function Nothing() {
   return <div className="analysis-empty"><Companion place="petHome" moment="empty" /><div><p className="headline">Aquí irás viendo cómo avanzas, a tu manera.</p><p>Empieza con lo que ya haces: marca un paso, una tarea o un hábito y aparecerá aquí. Los ejemplos no cuentan, y no hay nada que cumplir.</p><p className="choices"><Link className="button primary" href="/">Ir a Inicio</Link></p></div></div>;
 }
 function Summary({ world, grain, tools, wider }: View & { tools: React.ReactNode; wider: string }) {
-  const seen = useInsights(world.today).slice(0, 2), notable = moments(world), quiet = !world.list.length;
+  const seen = useInsights(world.today, true).slice(0, 2), notable = moments(world), quiet = !world.list.length;
   return (
     <>
       <p className="headline">{summary(world)}</p>

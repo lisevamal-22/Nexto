@@ -32,15 +32,22 @@ function each(changes: Changes, fn: (name: CollectionName, id: string, value: St
 /** The snapshot as it would look with these changes, without versions or log. */
 export function overlay(snapshot: Snapshot, changes: Changes): Snapshot {
   const next = { ...snapshot } as unknown as Record<string, Record<string, Stored>>;
-  for (const [name, records] of Object.entries(changes as Loose)) {
-    const collection = { ...next[name] };
-    for (const [id, value] of Object.entries(records ?? {})) {
-      if (value === null) delete collection[id];
-      else collection[id] = value;
-    }
-    next[name] = collection;
-  }
+  for (const [name, records] of Object.entries(changes as Loose)) next[name] = patched(next[name] ?? {}, records ?? {});
   return next as unknown as Snapshot;
+}
+type Records = Record<string, Stored>;
+/** Years of records are long to copy, and one gesture looks at the same result several times: the last copy is kept. */
+const lastCopy = new WeakMap<Records, { patch: Record<string, Stored | null>; copy: Records }>();
+/** Which records changed from one collection to the next, for whoever keeps an index of the previous one. Only one step back, so nothing old stays in memory. */
+export const cameFrom = new WeakMap<object, { base: object; ids: string[] }>();
+function patched(base: Records, patch: Record<string, Stored | null>): Records {
+  const known = lastCopy.get(base), ids = Object.keys(patch);
+  if (known && Object.keys(known.patch).length === ids.length && ids.every((id) => id in known.patch && known.patch[id] === patch[id])) return known.copy;
+  const copy = { ...base };
+  for (const id of ids) { const value = patch[id]; if (value) copy[id] = value; else delete copy[id]; }
+  lastCopy.set(base, { patch: { ...patch }, copy });
+  cameFrom.delete(base); cameFrom.set(copy, { base, ids });
+  return copy;
 }
 
 export function applyChanges(

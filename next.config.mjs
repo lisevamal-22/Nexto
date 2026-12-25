@@ -8,7 +8,6 @@ const headers = [
   { key: "Strict-Transport-Security", value: "max-age=31536000" },
 ];
 export default {
-  devIndicators: false,
   poweredByHeader: false,
   headers: async () => [{ source: "/:path*", headers }],
   // Each build is told apart, so a browser that keeps the app for when there is no connection knows when it is old.

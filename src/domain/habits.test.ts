@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readCopy, writeCopy } from "@/data/backup";
 import { perform, permissionOf, problemWith, versionOf, type Tools } from "./actions";
 import { entriesBetween, loadOf, progressDays } from "./calendar";
-import { applyChanges, canUndo, undoChange, type Changes } from "./changes";
+import { applyChanges, canUndo, overlay, undoChange, type Changes } from "./changes";
 import { addDays, dayOf } from "./dates";
 import { buildHabit, buildRoutine, changeRoutineHabits, closeRoutine, countForYesterday, recordHabit } from "./habit-actions";
 import { mergeMoves, rankHabits } from "./habit-moves";
@@ -10,7 +10,7 @@ import { activityOf, habitsToday, historyOf, isDue, isTreatment, logId, nextDay,
 import { rankTasks } from "./next-move";
 import { withRelations } from "./relations";
 import { pointsOf } from "./rewards";
-import { emptySnapshot, type Action, type Habit, type HabitInput, type HabitRule, type Routine, type Snapshot } from "./types";
+import { emptySnapshot, type Action, type Habit, type HabitInput, type HabitLog, type HabitRule, type Routine, type Snapshot } from "./types";
 import { buildTask } from "./actions";
 
 let count = 0;
@@ -353,4 +353,14 @@ describe("guardar y volumen", () => {
     console.log(`apuntar con ${Object.keys(snapshot.habitLogs).length} registros: ${Math.round(took)} ms`);
     expect(took).toBeLessThan(1500);
   });
+});
+it("el historial puesto al día con un cambio es el mismo que rehecho entero", () => {
+  const log = (habitId: string, day: string, state: "done" | "skipped" = "done") => ({ id: `${habitId}@${day}`, rev: "", createdAt: `${day}T10:00:00.000Z`, example: false, habitId, day, state, entries: [] }) as unknown as HabitLog;
+  let snapshot = { ...emptySnapshot(), habitLogs: Object.fromEntries(["a", "b", "c"].flatMap((id) => ["2026-03-02", "2026-03-05", "2026-03-09"].map((day) => [`${id}@${day}`, log(id, day)]))) };
+  historyOf(snapshot.habitLogs, "a");
+  for (const habitLogs of [{ "a@2026-03-04": log("a", "2026-03-04") }, { "a@2026-03-05": null, "b@2026-03-01": log("b", "2026-03-01") }, { "b@2026-03-05": log("b", "2026-03-05", "skipped") }, { "c@2026-03-02": null, "c@2026-03-05": null, "c@2026-03-09": null }, { "d@2026-03-01": log("d", "2026-03-01") }] as Record<string, HabitLog | null>[]) {
+    snapshot = overlay(snapshot, { habitLogs });
+    const again = { ...snapshot.habitLogs };
+    for (const id of ["a", "b", "c", "d"]) expect(historyOf(snapshot.habitLogs, id)).toEqual(historyOf(again, id));
+  }
 });

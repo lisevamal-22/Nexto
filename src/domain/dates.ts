@@ -35,18 +35,19 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.Da
   return known;
 }
 
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
 /** Calendar date (yyyy-mm-dd) in the user's time zone. */
 export function dayOf(instant: Date, timeZone = zoneAt(instant)): string {
-  return formatter("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
+  let known = dayFormats.get(timeZone);
+  if (!known) dayFormats.set(timeZone, known = formatter("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }));
+  return known.format(instant);
 }
 export function hourOf(instant: Date, timeZone = zoneAt(instant)): number {
   return Number(formatter("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(instant));
 }
 /** Calendar arithmetic runs in UTC so daylight saving changes never shift a day. */
 export function addDays(day: string, amount: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + amount);
-  return date.toISOString().slice(0, 10);
+  return new Date(Date.parse(day) + amount * 86_400_000).toISOString().slice(0, 10);
 }
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -101,7 +102,13 @@ export const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Numbe
 export const toTime = (minutes: number) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 export const isDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
 export const isTime = (value: unknown): value is string => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-export const mondayOf = (day: string) => addDays(day, -((weekday(day) + 6) % 7));
+const mondays = new Map<string, string>();
+/** Asked once for each record of years, and there are few days. */
+export function mondayOf(day: string): string {
+  let monday = mondays.get(day);
+  if (!monday) { if (mondays.size > 20_000) mondays.clear(); mondays.set(day, monday = addDays(day, -((weekday(day) + 6) % 7))); }
+  return monday;
+}
 export function addMonths(day: string, amount: number, monthDay = Number(day.slice(8))): string {
   const month = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + amount;
   const last = new Date(Date.UTC(Math.floor(month / 12), (month % 12) + 1, 0)).getUTCDate();

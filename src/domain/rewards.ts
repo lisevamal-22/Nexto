@@ -1,6 +1,6 @@
 import { ACHIEVEMENTS, achievementOf } from "./achievements";
 import { overlay, type Changes } from "./changes";
-import { dayOf, daysBetween, mondayOf } from "./dates";
+import { addDays, dayOf, daysBetween, mondayOf } from "./dates";
 import { historyOf, logId, logOn, routineDay } from "./habits";
 import { achievementId, LEVELS, levelId, pointsOf, REWARDS } from "./recognition";
 import type { ActivityEvent, Category, EventType, Habit, Reward, RewardReason, Snapshot, Task } from "./types";
@@ -17,15 +17,18 @@ const PROGRESS = new Set<EventType>(["micro_done", "partial", "task_done"]);
  * The rewards that follow from what is written in `changes`. Marking, correcting and undoing all pass through here,
  * so they always agree with what was done, in whatever order it happens.
  */
-/** `since`: when what is being undone happened. Anything recognized before it had nothing to do with it, and stays. */
-export function settleRewards(before: Snapshot, changes: Changes, since = ""): Changes["rewards"] {
+/**
+ * `whole`: look at everything for each achievement, not only at what has just changed. Slow, for what was never counted.
+ * `since`: when what is being undone happened. Anything recognized before it had nothing to do with it, and stays.
+ */
+export function settleRewards(before: Snapshot, changes: Changes, since = "", whole = false): Changes["rewards"] {
   if (!changes.rewards && !TOUCHES.some((name) => changes[name] && Object.keys(changes[name]).length)) return undefined;
   const after = overlay(before, changes);
   const result: Settled = { ...settleTasks(after, changes), ...settleHabits(before, after, changes) };
   const back = comingBack(before, changes);
   if (back && !after.rewards[back.id]) result[back.id] = back;
   else Object.assign(result, notBackAfterAll(after, result));
-  recognize(before, after, changes, result, since);
+  recognize(before, after, changes, result, since, whole);
   // Taking something back never earns anything new: it only returns what there was.
   if (since) for (const [id, value] of Object.entries(result)) if (value && !before.rewards[id] && !changes.rewards?.[id]) delete result[id];
   return Object.keys(result).length ? result : undefined;
@@ -89,8 +92,10 @@ function comingBack(before: Snapshot, changes: Changes): Reward | null {
   for (const [id, log] of Object.entries(changes.habitLogs ?? {})) if (log && !log.example && !log.imported && log.state !== "skipped" && !before.habitLogs[id]) consider(log.day, log.entries.at(-1)?.at ?? log.createdAt);
   const now = first as { day: string; at: string } | null;
   if (!now) return null;
+  // Anything recent settles it, and there nearly always is.
+  const lately = addDays(now.day, -REWARDS.returnAfter);
   let last = "", lastAt = "";
-  for (const log of Object.values(before.habitLogs)) if (log.day > last && !log.example && log.state !== "skipped") last = log.day;
+  for (const log of Object.values(before.habitLogs)) if (log.day > last && !log.example && log.state !== "skipped") { if (log.day >= lately) return null; last = log.day; }
   for (const event of Object.values(before.events)) if (event.createdAt > lastAt && isProgress(event)) lastAt = event.createdAt;
   if (lastAt) { const day = dayOf(new Date(lastAt)); if (day > last) last = day; }
   if (!last || daysBetween(last, now.day) <= REWARDS.returnAfter) return null;
@@ -106,18 +111,27 @@ function notBackAfterAll(after: Snapshot, result: Settled): Settled {
   return Object.fromEntries(alone.map((day) => [`return:${day}`, null]));
 }
 
+/** Only the records that have just changed. A habit changes with its records. */
+function recent(settled: Snapshot, changes: Changes, result: Settled): Partial<Record<keyof Snapshot, Record<string, unknown>>> {
+  const near: Partial<Record<keyof Snapshot, Record<string, unknown>>> = {};
+  for (const [name, records] of Object.entries({ ...changes, rewards: { ...changes.rewards, ...result } }) as [keyof Snapshot, Record<string, unknown>][]) if (Object.keys(records ?? {}).length) near[name] = Object.fromEntries(Object.keys(records).flatMap((id) => (settled[name][id] ? [[id, settled[name][id]]] : [])));
+  for (const log of Object.values(changes.habitLogs ?? {})) { const habit = log && settled.habits[log.habitId]; if (habit) (near.habits ??= {})[habit.id] = habit; }
+  return near;
+}
 /** Levels and achievements. They arrive once, and only leave when what brought them is corrected. */
-function recognize(before: Snapshot, after: Snapshot, changes: Changes, result: Settled, since: string) {
-  const settled = overlay(after, { rewards: result });
+function recognize(before: Snapshot, after: Snapshot, changes: Changes, result: Settled, since: string, whole: boolean) {
+  const settled = Object.keys(result).length ? overlay(after, { rewards: result }) : after;
   const corrected = [...Object.entries(changes.rewards ?? {}), ...Object.entries(result)].some(([id, value]) => value === null && before.rewards[id] && !before.rewards[id].example);
   const stamp = latest(changes);
   const today = dayOf(new Date(stamp));
-  for (const { id } of ACHIEVEMENTS) {
+  // Looking through years of records at every tap was what made it slow.
+  const near = whole || corrected ? null : recent(settled, changes, result);
+  for (const { id, check, one, reads } of ACHIEVEMENTS) {
     const key = achievementId(id), held = settled.rewards[key];
     if (held && !corrected) continue;
-    const { check } = achievementOf(id)!;
+    if (near && reads && !reads.some((name) => near[name])) continue;
     const reached = (snapshot: Snapshot) => { const { done, total } = check(snapshot, today); return done >= total; };
-    if (!held) { if (reached(settled)) result[key] = reward(key, "achievement", 0, stamp, { sourceId: id }); }
+    if (!held) { if (reached(near && one ? { ...settled, ...Object.fromEntries(one.map((name) => [name, near[name] ?? {}])) } : settled)) result[key] = reward(key, "achievement", 0, stamp, { sourceId: id }); }
     else if (held.createdAt >= since && before.rewards[key] && !reached(settled) && reached(before)) result[key] = null;
   }
   const points = pointsOf(settled.rewards), earlier = corrected ? pointsOf(before.rewards) : 0;
@@ -190,7 +204,7 @@ export function rewardPast(snapshot: Snapshot, now: Date): Changes {
   const { tasks, projects } = snapshot;
   const events = Object.fromEntries(Object.entries(snapshot.events).filter(([, event]) => event.type === "partial"));
   const at = now.toISOString(), day = dayOf(now);
-  const rewards = settleRewards(snapshot, { tasks, projects, events });
+  const rewards = settleRewards(snapshot, { tasks, projects, events }, "", true);
   if (!rewards) return {};
   return { rewards: Object.fromEntries(Object.entries(rewards).map(([id, value]) => [id, value && (value.reason === "level" || value.reason === "achievement") ? { ...value, createdAt: at, day } : value])) };
 }

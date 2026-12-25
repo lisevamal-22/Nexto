@@ -8,6 +8,7 @@ import { ruleOf } from "./habits";
 import { checkIntegrity, readable, repairs } from "./integrity";
 import { mergeRecords } from "./merge";
 import { withRelations } from "./relations";
+import { settleRewards } from "./rewards";
 import { COLLECTIONS, emptySnapshot, type Snapshot, type Task } from "./types";
 
 /** Always the same numbers for the same seed, so a failure can be repeated. */
@@ -62,6 +63,12 @@ describe("los datos siempre encajan", () => {
       expect(checkIntegrity(end), `semilla ${seed}`).toEqual([]);
       expect(readCopy(writeCopy(end, new Date("2026-03-20T10:00:00Z"))), `copia de la semilla ${seed}`).toEqual(end);
     }
+  }, 60_000);
+  it("mirar solo lo que ha cambiado da los mismos premios que mirarlo todo", () => {
+    for (let seed = 2001; seed <= 2300; seed++) live(seed, 40, (before, after, entry, move) => {
+      const changes = Object.fromEntries(Object.entries(entry.before).filter(([name]) => name !== "rewards").map(([name, records]) => [name, Object.fromEntries(Object.keys(records!).map((id) => [id, (after as never as Record<string, Record<string, unknown>>)[name]![id] ?? null]))]));
+      expect(settleRewards(before, changes), `semilla ${seed}, ${move}`).toEqual(settleRewards(before, changes, "", true));
+    });
   }, 60_000);
   it("deshacer lo último deja todo exactamente como estaba", () => {
     for (let seed = 1001; seed <= 1120; seed++) live(seed, 40, (before, after, entry, move) => {

@@ -1,6 +1,7 @@
 import { currentDay, nextOccurrence } from "./calendar";
 import { addDays, dayOf, daysBetween, hourOf, mondayOf, timeOf, toMinutes, weekday } from "./dates";
-import { dayPartOf } from "./dayparts";
+import { cameFrom } from "./changes";
+import { dayPartOf, localDay, localPart } from "./dayparts";
 import { plain } from "./text";
 import type { ActivityEvent, Category, DayPart, EffortLevel, Habit, HabitInput, HabitLog, HabitPlan, HabitRule, Measure, Repeat, Routine, RoutineLog, Snapshot, Stored } from "./types";
 
@@ -15,14 +16,25 @@ export const windowFor = (max: number) => ruleOf({ kind: "flexible", min: Math.m
 
 // --- History -------------------------------------------------------------------
 
+const byDay = (a: HabitLog, b: HabitLog) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+/** The index of the collection this one came from, with only the habits that changed done again. */
+function moved(logs: Logs): Map<string, HabitLog[]> | null {
+  const from = cameFrom.get(logs), before = from && cache.get(from.base as Logs);
+  if (!before) return null;
+  const index = new Map(before), ids = new Set(from.ids);
+  for (const habitId of new Set(from.ids.flatMap((id) => [logs[id]?.habitId ?? [], (from.base as Logs)[id]?.habitId ?? []].flat()))) {
+    const list = [...(before.get(habitId) ?? []).filter((log) => !ids.has(log.id)), ...from.ids.flatMap((id) => (logs[id]?.habitId === habitId ? [logs[id]] : []))].sort(byDay);
+    if (list.length) index.set(habitId, list); else index.delete(habitId);
+  }
+  return index;
+}
 const cache = new WeakMap<Logs, Map<string, HabitLog[]>>();
 /** The records of a habit, oldest first. */
 export function historyOf(logs: Logs, habitId: string): HabitLog[] {
   let index = cache.get(logs);
   if (!index) {
-    index = new Map();
-    for (const log of Object.values(logs)) { const list = index.get(log.habitId); if (list) list.push(log); else index.set(log.habitId, [log]); }
-    for (const list of index.values()) list.sort((a, b) => a.day.localeCompare(b.day));
+    index = moved(logs) ?? new Map();
+    if (!index.size) { for (const log of Object.values(logs)) { const list = index.get(log.habitId); if (list) list.push(log); else index.set(log.habitId, [log]); } for (const list of index.values()) list.sort(byDay); }
     cache.set(logs, index);
   }
   return index.get(habitId) ?? [];
@@ -209,11 +221,16 @@ export function activityOf(snapshot: Pick<Snapshot, "events" | "habitLogs" | "ha
 
 export interface Rhythm { total: number; weeks: number; perWeek: number | null; interval: number | null; part: DayPart | "night" | null; /** Enough real data to say something. */ ready: boolean; /** A calmer rule that matches what really happens. */ offer: HabitRule | null }
 /** Observations about what was done. It never says what was not. */
+/** Enough records to say something. */
+export function knowsRhythm(habit: Habit, history: HabitLog[], today: string): boolean {
+  const useful = history.filter((log) => log.state !== "skipped");
+  return !habit.example && !!useful[0] && daysBetween(useful[0].day, today) >= 14 && useful.length >= 10;
+}
 export function rhythmOf(habit: Habit, history: HabitLog[], today: string): Rhythm {
   const done = history.filter((log) => log.state === "done"), useful = history.filter((log) => log.state !== "skipped");
   const weeks = new Set(useful.map((log) => mondayOf(log.day)));
   const first = useful[0]?.day;
-  const ready = !habit.example && !!first && daysBetween(first, today) >= 14 && useful.length >= 10;
+  const ready = knowsRhythm(habit, useful, today);
   // Rest is not part of the rhythm, so gaps with a pause inside are left out.
   const gaps = done.slice(1).flatMap((log, index) => { const from = done[index]!.day; return habit.pauses.some((pause) => pause.from < log.day && (pause.to === null || pause.to > from)) ? [] : [daysBetween(from, log.day)]; }).sort((a, b) => a - b);
   const interval = gaps.length ? gaps[Math.floor(gaps.length / 2)]! : null;
@@ -225,7 +242,7 @@ export function rhythmOf(habit: Habit, history: HabitLog[], today: string): Rhyt
   }
   const perWeek = full.length ? full.reduce((sum, value) => sum + value, 0) / full.length : null;
   const parts = new Map<DayPart | "night", number>(); let timed = 0;
-  for (const log of useful) for (const entry of log.entries) if (dayOf(new Date(entry.at)) === log.day) { const part = dayPartOf(new Date(entry.at)); parts.set(part, (parts.get(part) ?? 0) + 1); timed++; }
+  for (const log of useful) for (const entry of log.entries) if (localDay(entry.at) === log.day) { const part = localPart(entry.at); parts.set(part, (parts.get(part) ?? 0) + 1); timed++; }
   const top = [...parts].sort((a, b) => b[1] - a[1])[0];
   const { rule } = planAt(habit, today);
   let offer: HabitRule | null = null;

@@ -1,7 +1,8 @@
 import { addDays, daysBetween, mondayOf, weekday } from "../dates";
 import { byMoment, historyOf, isTreatment, pausedOn, planAt, routineDay, ruleText, sameRule, weekOf } from "../habits";
 import type { DayPart, Habit, HabitLog, Routine } from "../types";
-import { localDay, localPart, within, type Span } from "./facts";
+import { localDay, localPart } from "../dayparts";
+import { within, type Span } from "./facts";
 import type { World } from "./metrics";
 import { decimal, median, PART_NAMES, plural } from "./words";
 

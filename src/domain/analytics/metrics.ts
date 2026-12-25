@@ -1,7 +1,8 @@
 import { clock, shortDay, timeOf } from "../dates";
 import { achievementOf } from "../achievements";
 import type { Snapshot } from "../types";
-import { factsIn, factsOf, localDay as spanDay, within, type Fact, type Facts, type Kind, type Span } from "./facts";
+import { localDay as spanDay } from "../dayparts";
+import { factsIn, factsOf, within, type Fact, type Facts, type Kind, type Span } from "./facts";
 import { before, buckets, grainOf, spanText, type Bucket, type Grain, type Period } from "./periods";
 import { areaText, GONE, join, plural } from "./words";
 

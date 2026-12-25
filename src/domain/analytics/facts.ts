@@ -1,5 +1,4 @@
-import { dayOf, zonesVersion } from "../dates";
-import { dayPartOf } from "../dayparts";
+import { localDay, localPart } from "../dayparts";
 import { isTreatment } from "../habits";
 import type { ActivityEvent, Category, DayPart, Energy, Habit, HabitLog, Snapshot, Task } from "../types";
 
@@ -47,23 +46,7 @@ export interface Facts {
   finished: Map<string, ActivityEvent>;
 }
 
-const days = new Map<string, string>(), parts = new Map<string, DayPart | "night">();
-let version = zonesVersion;
-function fresh() { if (version !== zonesVersion) { version = zonesVersion; days.clear(); parts.clear(); } }
-/** Turning instants into local days is the slow part, and it never changes. */
-export function localDay(at: string): string {
-  fresh();
-  let day = days.get(at);
-  if (!day) { if (days.size > 100_000) days.clear(); days.set(at, day = dayOf(new Date(at))); }
-  return day;
-}
-export function localPart(at: string): DayPart | "night" {
-  fresh();
-  let part = parts.get(at);
-  if (!part) { if (parts.size > 100_000) parts.clear(); parts.set(at, part = dayPartOf(new Date(at))); }
-  return part;
-}
-
+const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 type Source = Pick<Snapshot, "tasks" | "events" | "habitLogs" | "habits" | "rewards">;
 let known: { source: Source; facts: Facts } | null = null;
 /** Kept in memory while its records are the same ones, so it renews itself when anything changes. */
@@ -78,7 +61,7 @@ function read({ tasks, events, habitLogs, habits, rewards }: Source): Facts {
   const archivedOn = new Map<string, string>(), finished = new Map<string, ActivityEvent>(), byStep = new Map<string, ActivityEvent>(), byMoment = new Map<string, ActivityEvent>(), lastPartial = new Map<string, string>();
   let first: string | null = null;
   const see = (day: string) => { if (!first || day < first) first = day; };
-  const orphans: ActivityEvent[] = [];
+  const orphans: ActivityEvent[] = [], treatments = new Set(Object.values(habits).filter((habit) => isTreatment(habit.name)).map((habit) => habit.id));
   for (const event of Object.values(events)) {
     if (event.example) continue;
     const day = localDay(event.createdAt);
@@ -92,7 +75,7 @@ function read({ tasks, events, habitLogs, habits, rewards }: Source): Facts {
     if (event.type === "micro_done") { if (event.stepId) byStep.set(event.stepId, event); byMoment.set(`${event.taskId}|${event.createdAt}`, event); }
     if (event.type === "partial") for (const key of event.stepId ? [event.stepId, event.taskId] : [event.taskId]) if (event.createdAt > (lastPartial.get(key) ?? "")) lastPartial.set(key, event.createdAt);
   }
-  declared.sort((a, b) => a.at.localeCompare(b.at));
+  declared.sort((a, b) => order(a.at, b.at));
   const energies = new Map<string, Declared[]>();
   for (const item of declared) energies.set(item.day, [...(energies.get(item.day) ?? []), item]);
   const energyAt = (day: string, at: string | null) => (at ? energies.get(day)?.findLast((item) => item.at <= at)?.energy ?? null : null);
@@ -128,14 +111,14 @@ function read({ tasks, events, habitLogs, habits, rewards }: Source): Facts {
     if (log.example || log.state === "skipped") continue;
     see(log.day);
     const habit = habits[log.habitId], at = log.imported ? null : log.entries.findLast((entry) => localDay(entry.at) === log.day)?.at ?? null;
-    add({ id: `habit:${log.id}`, kind: "habit", day: log.day, at, half: log.state === "partial", category: habit?.category ?? null, projectId: null, taskId: null, habitId: log.habitId, title: habit?.name ?? null, of: null, minutes: null, size: null, treatment: !!habit && isTreatment(habit.name) });
+    add({ id: `habit:${log.id}`, kind: "habit", day: log.day, at, half: log.state === "partial", category: habit?.category ?? null, projectId: null, taskId: null, habitId: log.habitId, title: habit?.name ?? null, of: null, minutes: null, size: null, treatment: !!habit && treatments.has(habit.id) });
   }
   // A deleted habit takes its records with it. What is left of what was done is that it was recognized.
   for (const reward of Object.values(rewards)) if (reward.reason === "habit" && !reward.sourceId && !reward.example) {
     see(reward.day);
     add({ id: `gone:${reward.id}`, kind: "habit", day: reward.day, at: null, half: reward.points < 10, category: reward.category ?? null, projectId: null, taskId: null, habitId: null, title: null, of: null, minutes: null, size: null });
   }
-  list.sort((a, b) => a.day.localeCompare(b.day) || (a.at ?? "").localeCompare(b.at ?? "") || a.id.localeCompare(b.id));
+  list.sort((a, b) => order(a.day, b.day) || order(a.at ?? "", b.at ?? "") || order(a.id, b.id));
   return { list, first, declared, postponed, timed, archivedOn, finished };
 }
 

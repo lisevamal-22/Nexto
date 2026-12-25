@@ -1,18 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { startTransition, useEffect, useMemo, useState } from "react";
 import { savedInsights, insightsOf, type Insight } from "@/domain/analytics/insights";
 import { spanText } from "@/domain/analytics/periods";
 import { viewHref } from "@/domain/analytics/answers";
 import { isSensitive } from "@/domain/safety";
 import { shortDay } from "@/domain/dates";
-import { localDay } from "@/domain/analytics/facts";
+import { localDay } from "@/domain/dayparts";
 import { preferencesOf, useApp } from "@/state/app-store";
 
-export function useInsights(today: string): Insight[] {
-  const snapshot = useApp((state) => state.snapshot);
-  return useMemo(() => (isSensitive(snapshot, new Date()) ? [] : insightsOf(snapshot, today)), [snapshot, today]);
+/** `after`: once the figures are on the screen, because looking for what repeats goes through every record. */
+export function useInsights(today: string, after = false): Insight[] {
+  const snapshot = useApp((state) => state.snapshot), [ready, setReady] = useState(!after);
+  useEffect(() => { const frame = requestAnimationFrame(() => startTransition(() => setReady(true))); return () => cancelAnimationFrame(frame); }, []);
+  return useMemo(() => (!ready || isSensitive(snapshot, new Date()) ? [] : insightsOf(snapshot, today)), [ready, snapshot, today]);
 }
 export function Observation({ item, today }: { item: Insight; today: string }) {
   const { keepInsight, dismissInsight, send } = useApp(), router = useRouter(), thinking = useApp((state) => state.thinking);
