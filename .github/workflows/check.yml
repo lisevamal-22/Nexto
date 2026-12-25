@@ -21,7 +21,7 @@ jobs:
       - run: npm audit --audit-level=high
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,5 +29,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
+      # The real services of Supabase, on this same machine and with made-up people. PostgreSQL is already here.
+      - run: docker pull -q public.ecr.aws/supabase/gotrue:v2.200.0 && docker pull -q public.ecr.aws/supabase/postgrest:v16.8
       # Speed is measured on one's own computer (npm run e2e): there, the machine is shared and the figures would mean nothing.
       - run: npx playwright test --project=recorridos
