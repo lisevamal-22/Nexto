@@ -112,34 +112,40 @@ function notBackAfterAll(after: Snapshot, result: Settled): Settled {
 }
 
 /** Only the records that have just changed. A habit changes with its records. */
-function recent(settled: Snapshot, changes: Changes, result: Settled): Partial<Record<keyof Snapshot, Record<string, unknown>>> {
+function recent(after: Snapshot, changes: Changes, result: Settled): Partial<Record<keyof Snapshot, Record<string, unknown>>> {
   const near: Partial<Record<keyof Snapshot, Record<string, unknown>>> = {};
-  for (const [name, records] of Object.entries({ ...changes, rewards: { ...changes.rewards, ...result } }) as [keyof Snapshot, Record<string, unknown>][]) if (Object.keys(records ?? {}).length) near[name] = Object.fromEntries(Object.keys(records).flatMap((id) => (settled[name][id] ? [[id, settled[name][id]]] : [])));
-  for (const log of Object.values(changes.habitLogs ?? {})) { const habit = log && settled.habits[log.habitId]; if (habit) (near.habits ??= {})[habit.id] = habit; }
+  for (const [name, records] of Object.entries({ ...changes, rewards: { ...changes.rewards, ...result } }) as [keyof Snapshot, Record<string, unknown>][]) if (Object.keys(records ?? {}).length) near[name] = Object.fromEntries(Object.keys(records).flatMap((id) => { const now = name === "rewards" && id in result ? result[id] : after[name][id]; return now ? [[id, now]] : []; }));
+  for (const log of Object.values(changes.habitLogs ?? {})) { const habit = log && after.habits[log.habitId]; if (habit) (near.habits ??= {})[habit.id] = habit; }
   return near;
 }
+const counted = (value: Reward | null | undefined) => (value && !value.example ? value.points : 0);
 /** Levels and achievements. They arrive once, and only leave when what brought them is corrected. */
 function recognize(before: Snapshot, after: Snapshot, changes: Changes, result: Settled, since: string, whole: boolean) {
-  const settled = Object.keys(result).length ? overlay(after, { rewards: result }) : after;
+  const given = { ...result };
+  // Copying years of rewards is only worth it when someone has to go through them.
+  let copy: Snapshot | null = null;
+  const settled = () => (copy ??= Object.keys(given).length ? overlay(after, { rewards: given }) : after);
+  const now = (id: string) => (id in given ? given[id] : after.rewards[id]);
   const corrected = [...Object.entries(changes.rewards ?? {}), ...Object.entries(result)].some(([id, value]) => value === null && before.rewards[id] && !before.rewards[id].example);
   const stamp = latest(changes);
   const today = dayOf(new Date(stamp));
   // Looking through years of records at every tap was what made it slow.
-  const near = whole || corrected ? null : recent(settled, changes, result);
+  const near = whole || corrected ? null : recent(after, changes, given);
   for (const { id, check, one, reads } of ACHIEVEMENTS) {
-    const key = achievementId(id), held = settled.rewards[key];
+    const key = achievementId(id), held = now(key);
     if (held && !corrected) continue;
     if (near && reads && !reads.some((name) => near[name])) continue;
     const reached = (snapshot: Snapshot) => { const { done, total } = check(snapshot, today); return done >= total; };
-    if (!held) { if (reached(near && one ? { ...settled, ...Object.fromEntries(one.map((name) => [name, near[name] ?? {}])) } : settled)) result[key] = reward(key, "achievement", 0, stamp, { sourceId: id }); }
-    else if (held.createdAt >= since && before.rewards[key] && !reached(settled) && reached(before)) result[key] = null;
+    if (!held) { if (reached(near && one ? { ...after, ...Object.fromEntries(one.map((name) => [name, near[name] ?? {}])) } : settled())) result[key] = reward(key, "achievement", 0, stamp, { sourceId: id }); }
+    else if (held.createdAt >= since && before.rewards[key] && !reached(settled()) && reached(before)) result[key] = null;
   }
-  const points = pointsOf(settled.rewards), earlier = corrected ? pointsOf(before.rewards) : 0;
+  const points = corrected ? pointsOf(settled().rewards) : pointsOf(after.rewards) + Object.entries(given).reduce((sum, [id, value]) => sum + counted(value) - counted(after.rewards[id]), 0), earlier = corrected ? pointsOf(before.rewards) : 0;
   LEVELS.forEach(({ from }, index) => {
     const key = levelId(index + 1);
     if (index === 0) return;
-    if (!settled.rewards[key]) { if (points >= from) result[key] = reward(key, "level", 0, stamp, { amount: index + 1 }); }
-    else if (settled.rewards[key].createdAt >= since && points < from && earlier >= from) result[key] = null;
+    const held = now(key);
+    if (!held) { if (points >= from) result[key] = reward(key, "level", 0, stamp, { amount: index + 1 }); }
+    else if (held.createdAt >= since && points < from && earlier >= from) result[key] = null;
   });
 }
 /** When the change happened, taken from what it writes. */

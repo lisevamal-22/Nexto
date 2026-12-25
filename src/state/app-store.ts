@@ -5,7 +5,7 @@ import { readCopy, writeCopy } from "@/data/backup";
 import { exampleData } from "@/data/example-data";
 import { createBrowserStore, failureOf, type DataStore } from "@/data/store";
 import { base as newRecord, buildTask, eventFor, type Tools } from "@/domain/actions";
-import { applyChanges, mergeChanges, overlay, undoChange, type ChangeEntry, type Changes } from "@/domain/changes";
+import { applyChanges, mergeChanges, overlay, stamped, undoChange, type ChangeEntry, type Changes } from "@/domain/changes";
 import { isReturning } from "@/domain/converse";
 import { achievementOf } from "@/domain/achievements";
 import { dayOf, setFormats, setZones } from "@/domain/dates";
@@ -43,7 +43,7 @@ export const useApp = create<AppState>((set, get) => {
 
   function commit(changes: Changes, meta: Meta): string {
     const id = meta.id ?? uid();
-    const before = get().snapshot, complete = withRelations(before, changes);
+    const before = get().snapshot, complete = withRelations(before, stamped(changes, id));
     const result = applyChanges(before, complete, { id, at: new Date().toISOString(), actor: meta.actor ?? "user", summary: meta.summary, why: meta.why });
     const logged = meta.log !== false;
     set((state) => ({ snapshot: result.snapshot, log: logged ? [result.entry, ...state.log] : state.log }));

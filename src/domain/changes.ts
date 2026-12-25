@@ -50,6 +50,10 @@ function patched(base: Records, patch: Record<string, Stored | null>): Records {
   return copy;
 }
 
+/** The mark of the change that wrote each record, given from the start so the same records are not copied twice. */
+export function stamped(changes: Changes, rev: string): Changes {
+  return Object.fromEntries(Object.entries(changes as Loose).map(([name, records]) => [name, Object.fromEntries(Object.entries(records ?? {}).map(([id, value]) => [id, value && { ...value, rev }]))])) as Changes;
+}
 export function applyChanges(
   snapshot: Snapshot,
   changes: Changes,
@@ -59,7 +63,7 @@ export function applyChanges(
   const written: Loose = {};
   each(changes, (name, id, value) => {
     (before[name] ??= {})[id] = (snapshot[name][id] as Stored | undefined) ?? null;
-    (written[name] ??= {})[id] = value && { ...value, rev: meta.id };
+    (written[name] ??= {})[id] = value && (value.rev === meta.id ? value : { ...value, rev: meta.id });
   });
   return {
     snapshot: overlay(snapshot, written as Changes),

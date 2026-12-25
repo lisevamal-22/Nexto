@@ -81,7 +81,8 @@ function read({ tasks, events, habitLogs, habits, rewards }: Source): Facts {
   const energyAt = (day: string, at: string | null) => (at ? energies.get(day)?.findLast((item) => item.at <= at)?.energy ?? null : null);
   const add = (fact: Omit<Fact, "day" | "part" | "energy" | "treatment" | "at"> & { day?: string; at: string | null; treatment?: boolean }) => {
     const day = fact.day ?? localDay(fact.at!);
-    list.push({ treatment: false, ...fact, day, part: fact.at ? localPart(fact.at) : null, energy: energyAt(day, fact.at) });
+    // Written on the same object: copying each of twenty thousand is what took the time.
+    list.push(Object.assign(fact, { day, part: fact.at ? localPart(fact.at) : null, energy: energies.size ? energyAt(day, fact.at) : null, treatment: fact.treatment ?? false }));
   };
 
   const seen = new Set<string>();
@@ -118,8 +119,11 @@ function read({ tasks, events, habitLogs, habits, rewards }: Source): Facts {
     see(reward.day);
     add({ id: `gone:${reward.id}`, kind: "habit", day: reward.day, at: null, half: reward.points < 10, category: reward.category ?? null, projectId: null, taskId: null, habitId: null, title: null, of: null, minutes: null, size: null });
   }
-  list.sort((a, b) => order(a.day, b.day) || order(a.at ?? "", b.at ?? "") || order(a.id, b.id));
-  return { list, first, declared, postponed, timed, archivedOn, finished };
+  // By days first: comparing within one day is short, and all of them at once is not.
+  const byDay = new Map<string, Fact[]>();
+  for (const fact of list) { const same = byDay.get(fact.day); if (same) same.push(fact); else byDay.set(fact.day, [fact]); }
+  const sorted = [...byDay.keys()].sort().flatMap((day) => byDay.get(day)!.sort((a, b) => order(a.at ?? "", b.at ?? "") || order(a.id, b.id)));
+  return { list: sorted, first, declared, postponed, timed, archivedOn, finished };
 }
 
 export interface Span { from: string; to: string }

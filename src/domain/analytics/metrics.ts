@@ -45,15 +45,16 @@ export function worldOf(snapshot: Snapshot, period: Period, today: string): Worl
   return { snapshot, facts, list: factsIn(facts, period), period, today, previous: before(period, facts.first) };
 }
 
+/** The rows are only written when someone opens them. */
 function countKind(id: MetricId, kind: Kind, list: Fact[]): Figure {
   const own = list.filter((fact) => fact.kind === kind), done = own.filter((fact) => !fact.half), half = own.filter((fact) => fact.half);
-  return { id, value: done.length, half: half.length, rows: done.map(rowOf), halfRows: half.map(rowOf) };
+  return { id, value: done.length, half: half.length, get rows() { return done.map(rowOf); }, get halfRows() { return half.map(rowOf); } };
 }
 /** For tasks, "in part" is a task that moved forward and is still open. */
 function tasksFigure(snapshot: Snapshot, list: Fact[]): Figure {
   const figure = countKind("tasks", "task", list), moved = new Map<string, Row>();
   for (const { taskId, kind, of } of list) if (kind === "step" && taskId && !snapshot.tasks[taskId]?.completedAt && !moved.has(taskId)) moved.set(taskId, { id: taskId, title: of ?? GONE, detail: `${plural(list.filter((fact) => fact.taskId === taskId).length, "avance", "avances")}`, href: `/tareas/${taskId}` });
-  return { ...figure, half: moved.size, halfRows: [...moved.values()] };
+  return { id: figure.id, value: figure.value, half: moved.size, halfRows: [...moved.values()], get rows() { return figure.rows; } };
 }
 function projectsFigure(snapshot: Snapshot, list: Fact[]): Figure {
   const counts = new Map<string, number>();

@@ -88,7 +88,7 @@ export function withRelations(snapshot: Snapshot, given: Changes, since?: string
   const goneProjects = Object.keys(changes.projects ?? {}).filter((id) => changes.projects![id] === null);
   // Only what changed can be wrong, unless something was deleted.
   const suspects = goneTasks.length || goneProjects.length ? Object.values(after.tasks) : Object.keys(changes.tasks ?? {}).flatMap((id) => after.tasks[id] ?? []);
-  const working = { ...after.tasks };
+  const working = suspects.length ? { ...after.tasks } : {};
   for (const task of suspects) {
     const projectId = task.projectId && after.projects[task.projectId] ? task.projectId : null;
     const dependsOn: Dependency[] = [];
