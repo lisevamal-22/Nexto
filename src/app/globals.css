@@ -183,6 +183,8 @@ main:focus, h1:focus { outline: none; }
 }
 /* With little height, what floats would cover what is being read. */
 /* With little height, what matters is seeing the whole next step. */
+/* On a low laptop the title gives way, so that starting is in view however long it is. */
+@media (min-width: 1001px) and (max-height: 860px) { .home .move h2:not([data-long]) { font-size: min(4rem, 4.6vw); } }
 @media (max-height: 820px) { .floating { position: static; margin-top: var(--s5); background: var(--surface); backdrop-filter: none; } }
 @media (max-width: 760px) {
   .shell { display: block; padding-bottom: calc(88px + env(safe-area-inset-bottom)); } .shell-focused { padding-bottom: 0; } .sidebar { display: none; }

@@ -84,6 +84,7 @@ Las cifras se calculan en un solo sitio, `src/domain/analytics`. `recorridos` co
 | 25 | Medio | Un aviso de algo ya hecho, movido o de otro día seguía pidiendo que se leyera | Arreglado (`personal`, `semana`) |
 | 26 | Medio | «Antes de dormir» se creaba como rutina de la mañana y se proponía a las once | Arreglado: el momento sale del nombre y, si no lo dice, no se inventa (`semana`) |
 | 27 | Bajo | «Quiero organizar la mudanza» creaba un proyecto con el «Quiero» | Arreglado (`domain`) |
+| 28 | Medio | En un portátil bajo, un título de tres líneas dejaba «Empezar» fuera de la pantalla. Lo encontró la comprobación de GitHub, donde la letra sale algo más ancha | Arreglado: ahí el título es más pequeño (`pantallas`, también con títulos largos) |
 
 ## Lo que sigue abierto
 

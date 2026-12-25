@@ -41,11 +41,13 @@ test.describe("Pantallas", () => {
   });
   test("Empezar se ve entero sin bajar", async ({ browser }) => {
     // Also with something to say beside it, as on the way back, and with little energy.
-    for (const [name, width, height, over] of [...SIZES.slice(0, 5), ...[["portátil", 1366, 768], ["portátil pequeño", 1280, 720], ["ventana", 1280, 860], ...SIZES.slice(0, 5)].flatMap(([name, ...size]) => [[`${name} con nota`, ...size, { noticesTold: false }], [`${name} la primera vez`, ...size, { setup: "open" }]])]) {
+    for (const [name, width, height, over] of [...SIZES.slice(0, 5), ...[["portátil", 1366, 768], ["portátil pequeño", 1280, 720], ["ventana", 1280, 860], ["ventana baja", 1280, 822], ["portátil estrecho", 1024, 768], ...SIZES.slice(0, 5)].flatMap(([name, ...size]) => [[`${name} con nota`, ...size, { noticesTold: false }], [`${name} la primera vez`, ...size, { setup: "open" }]])]) {
       const [context, page] = await open(browser, { viewport: { width, height }, hasTouch: width < 1100 });
       await go(page, "/", ".move h2"); await prefs(page, { setup: "done", noticesTold: true, ...over }); await go(page, "/", ".move h2"); await settled(page);
       const [end, bar] = await page.evaluate(() => [document.querySelector(".move .primary").getBoundingClientRect().bottom, Math.min(innerHeight, ...[...document.querySelectorAll(".bottom-bar, .floating")].filter((item) => getComputedStyle(item).position === "fixed" && item.checkVisibility()).map((item) => item.getBoundingClientRect().top))]);
       check(name, end <= bar, `${end} de ${bar}`);
+      // The letters are a little wider on other systems, and other titles are longer: one more line has to fit too.
+      if (width > 1000) { const tall = await page.evaluate(() => { document.querySelector(".move h2").firstChild.data = "Marca el número de teléfono y di solo para qué llamas hoy"; return document.querySelector(".move .primary").getBoundingClientRect().bottom; }); check(`${name}, título largo`, tall <= bar, `${tall} de ${bar}`); }
       await context.close();
     }
   });
