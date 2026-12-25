@@ -18,7 +18,7 @@ describe("el sistema de diseño", () => {
         if (/#[0-9a-f]{3,8}\b|\b(rgb|hsl|oklch)a?\(/i.test(value)) loose.push(`${file} ${selector}: ${part.trim()}`);
         if (/gradient\(/.test(value) && !paper) loose.push(`${file} ${selector}: ${part.trim()}`);
         if (name.trim() === "box-shadow" && !/^(none|(var\(--[a-z-]+\)(, )?)+|inset 0 0 0 1px var\(--[a-z-]+\))$/.test(value)) loose.push(`${file} ${selector}: ${part.trim()}`);
-        if (/border.*radius/.test(name) && /\d+px/.test(value)) loose.push(`${file} ${selector}: ${part.trim()}`);
+        if (/border.*radius/.test(name) && /\d(px|rem)/.test(value)) loose.push(`${file} ${selector}: ${part.trim()}`);
         if (name.trim() === "backdrop-filter" && !/^(none|var\(--blur\))$/.test(value)) loose.push(`${file} ${selector}: ${part.trim()}`);
       }
     }

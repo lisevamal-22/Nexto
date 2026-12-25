@@ -47,7 +47,7 @@
   --shine: inset 0 1px 0 rgb(255 255 255 / .75); --ring: 0 0 0 3px rgb(64 137 191 / .28); --pressed: inset 0 1px 3px rgb(18 48 74 / .16); --blur: blur(16px) saturate(1.35);
 
   /* Shape */
-  --r-xs: 6px; --r-s: 10px; --r-m: 14px; --r-l: 22px; --r-xl: 30px; --r-pill: 999px; --r-circle: 50%; --r-organic: 58% 42% 55% 45% / 52% 60% 40% 48%; --r-tide: 54% 0 0 46% / 38% 0 0 62%;
+  --r-xs: 6px; --r-s: 10px; --r-m: 14px; --r-l: 22px; --r-xl: 30px; --r-button: 1.75rem; --r-pill: 999px; --r-circle: 50%; --r-organic: 58% 42% 55% 45% / 52% 60% 40% 48%; --r-tide: 54% 0 0 46% / 38% 0 0 62%;
 
   /* Charts. Steps, tasks and habits, checked together for colour blindness. */
   --step: #5fb0dc; --task: #1f5fa8; --habit: #3fa36b; --grid: #dfe9f0; --track: #e2ecf3; --part-done: #1f5a86; --part-doing: #5d9cc8; --part-todo: #a9c4d9;

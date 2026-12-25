@@ -36,7 +36,7 @@ The ramps (`--blue-*`, `--green-*`, `--cool-*`) feed these names. Components nev
 
 ## Shape, type and movement
 
-- Curves: `--r-s` small pieces, `--r-m` fields, `--r-l` blocks, `--r-xl` sheets, `--r-pill` buttons and tabs, `--r-organic` and `--r-tide` the water shapes.
+- Curves: `--r-s` small pieces, `--r-m` fields, `--r-l` blocks, `--r-xl` sheets, `--r-button` buttons, `--r-pill` tabs, `--r-organic` and `--r-tide` the water shapes.
 - Type: Bricolage Grotesque for titles and Atkinson Hyperlegible for the rest. `--step-micro` (14 px) is the smallest text of the interface.
 - Movement: `--quick` for an answer, `--calm` for something that enters, `--slow` for progress. With reduced motion nothing moves.
 
