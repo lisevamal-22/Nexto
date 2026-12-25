@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "nextjs", "jsx-a11y", "import"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/exhaustive-deps": "error", "react/rules-of-hooks": "error", "eslint/eqeqeq": ["error", "smart"], "eslint/no-console": "error",
+    "eslint/no-unused-vars": ["error", { "ignoreRestSiblings": true, "argsIgnorePattern": "^_" }],
+    // These are for the React compiler, which is not used here.
+    "react/purity": "off", "react/set-state-in-effect": "off", "react/immutability": "off", "react/preserve-manual-memoization": "off",
+    // Checked on the real page instead, with axe and with the keyboard alone (e2e/teclado.spec.js, e2e/pantallas.spec.js): these do not see through components.
+    "jsx-a11y/prefer-tag-over-role": "off", "jsx-a11y/no-autofocus": "off", "jsx-a11y/label-has-associated-control": "off", "jsx-a11y/control-has-associated-label": "off",
+    "jsx-a11y/click-events-have-key-events": "off", "jsx-a11y/no-static-element-interactions": "off", "jsx-a11y/no-noninteractive-element-interactions": "off", "jsx-a11y/role-has-required-aria-props": "off", "jsx-a11y/autocomplete-valid": "off",
+    // The photo is kept in the browser, and an error page must load everything again.
+    "nextjs/no-img-element": "off", "nextjs/no-html-link-for-pages": "off"
+  },
+  "overrides": [
+    { "files": ["src/app/api/**", "src/**/*.test.ts", "src/ai/eval/**"], "rules": { "eslint/no-console": "off" } },
+    { "files": ["e2e/**"], "rules": { "eslint/no-console": "off", "eslint/no-unused-vars": "off", "eslint/no-unused-expressions": "off", "react/rules-of-hooks": "off" } }
+  ],
+  "ignorePatterns": [".next", "node_modules", ".playwright"]
+}

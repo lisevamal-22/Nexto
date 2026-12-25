@@ -53,7 +53,7 @@ export function RoomScene({ items, mood, hour, tall, label }: { items: RoomItems
   const part = partOf(hour), night = part === "night", dark = night || part === "dusk";
   const bed = BEDS[items.bed ?? ""] ?? BEDS["cama-cojin"]!, asleep = mood === "asleep";
   const lights = garland(at.width);
-  const [wx, wy, ww, wh] = at.window;
+  const [wx, , ww] = at.window;
   const beam = `M${wx + 50} ${at.floor}H${wx + ww + 66}L${wx + ww + 190} ${at.height}H${wx + 130}Z`;
   // The bowl is low, so it goes in front of the bed. Taller plants stay behind.
   const plant = items.plant && PLANTS[items.plant] && <g transform={place(items.plant === "nenufar" ? at.bowl : at.plant)}><ellipse className="rm-shadow" cx="4" cy="-2" rx="58" ry="8" />{PLANTS[items.plant]}</g>;

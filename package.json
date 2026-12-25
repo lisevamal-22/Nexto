@@ -1,5 +1,5 @@
 {
-  "name": "organizacion-personal",
+  "name": "nexto",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,7 +9,9 @@
     "test": "vitest run",
     "eval": "EVAL_AI=1 vitest run src/ai/eval",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test --project=recorridos --project=velocidad"
+    "e2e": "playwright test --project=recorridos --project=velocidad",
+    "lint": "oxlint",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e -- --trace off"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -31,7 +33,11 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "fake-indexeddb": "^6.2.9",
+    "oxlint": "^1.99.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

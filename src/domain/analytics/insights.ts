@@ -4,7 +4,7 @@ import { CATEGORIES, type DayPart, type SavedInsight, type Snapshot } from "../t
 import { factsIn, factsOf, type Fact, type Facts, type Span } from "./facts";
 import { routineViews } from "./habits";
 import { measured, precisionOf, putOff, ratioText } from "./tasks";
-import { decimal, median, PART_NAMES, percent, plainWeekday, plural, WEEKDAYS } from "./words";
+import { decimal, median, percent, plainWeekday, plural, WEEKDAYS } from "./words";
 import { isTreatment } from "../habits";
 
 /** When something is worth saying. All together, so they can be read and tuned at once. */

@@ -1,14 +1,13 @@
 "use client";
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLine, useMedia, useMood } from "@/components/companion/Companion";
 import { Mark } from "@/components/companion/Marks";
 import { RoomScene } from "@/components/room/RoomScene";
 import { Thumb } from "@/components/room/Thumb";
 import { useNow } from "@/components/useNow";
 import { ACHIEVEMENT_GROUPS, achievementsOf } from "@/domain/achievements";
-import type { Moment } from "@/domain/companion";
 import { addDays, dayOf, hourOf, relativeDay } from "@/domain/dates";
 import { LEVELS, levelOf, REWARDS, tally, totalsOf } from "@/domain/recognition";
 import { rewardText } from "@/domain/rewards";

@@ -28,7 +28,7 @@ export default function HabitPage() {
   const habit = app.snapshot.habits[id];
   const [pausing, setPausing] = useState(false);
   if (!habit) return <div className="page notice"><h1>Este hábito ya no existe.</h1><p><Link href="/habitos">Volver a Hábitos</Link></p></div>;
-  const today = dayOf(now), history = historyOf(app.snapshot.habitLogs, id), resting = pausedOn(habit, today), active = habit.status === "active";
+  const today = dayOf(now), resting = pausedOn(habit, today), active = habit.status === "active";
   return (
     <div className="page sheet habit-page" key={id}>
       <nav className="crumbs" aria-label="Dónde estás"><Link href="/habitos"><ArrowLeft size={18} aria-hidden /> Hábitos</Link></nav>

@@ -217,7 +217,6 @@ export function converse(understood: Understood, context: Context): TurnResult {
   const drafts = draftsFrom(understood, context);
   const already = drafts.filter((draft) => draft.sameAs && draft.useExisting);
   const fresh = drafts.filter((draft) => !already.includes(draft));
-  const tasks = drafts.filter((draft) => draft.type === "task");
   const review = drafts.length >= 3 || fresh.some(isDoubtful) || already.some((draft) => draft.deadline && draft.deadline !== snapshot.tasks[draft.sameAs!]!.deadline) || (fresh.length > 0 && permissionOf({ type: "create", drafts: fresh, reviewed: false }, snapshot) !== "direct");
   let saved = false;
   if (review) {

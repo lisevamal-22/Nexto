@@ -11,7 +11,6 @@ const N = `(\\d{1,5}(?:[.,]\\d+)?|${Object.keys(NUMBER).join("|")})`;
 const value = (word: string) => NUMBER[word] ?? Number(word.replace(",", "."));
 const WEEK = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
 const DAY = "(?:domingo|lunes|martes|miercoles|jueves|viernes|sabado)s?";
-const ALL = [0, 1, 2, 3, 4, 5, 6];
 const PARTS: Record<string, DayPart> = { manana: "morning", tarde: "afternoon", noche: "evening" };
 
 export interface Frequency { rule: HabitRule; part: DayPart | null; at: number; length: number }
