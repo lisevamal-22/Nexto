@@ -72,7 +72,11 @@ function forgetNames(snapshot: Snapshot, changes: Changes): Changes {
   const names = (["tasks", "projects", "habits", "routines"] as const).flatMap((key) => [...gone(changes[key])].flatMap((id) => nameOf(snapshot[key][id]) ?? []));
   const clean = (text: string) => names.reduce((all, name) => all.replaceAll(`«${name}»`, "algo que ya no tienes"), text);
   const touched = names.length ? Object.values(snapshot.insights).filter((item) => clean(item.title + item.text + item.facts.join()) !== item.title + item.text + item.facts.join()) : [];
-  return touched.length ? { insights: Object.fromEntries(touched.map((item) => [item.id, { ...item, title: clean(item.title), text: clean(item.text), facts: item.facts.map(clean) }])) } : {};
+  // A notice about it also loses its name. It says so when it is opened.
+  const lost = new Set((["tasks", "projects", "habits", "routines"] as const).flatMap((key) => [...gone(changes[key])]));
+  const told = lost.size ? Object.values(snapshot.notices).filter((notice) => notice.recordId && lost.has(notice.recordId)) : [];
+  const notices = told.length ? { notices: Object.fromEntries(told.map((notice) => [notice.id, { ...notice, text: "Era sobre algo que ya no tienes.", recordId: null, read: true, again: null }])) } : {};
+  return { ...notices, ...(touched.length ? { insights: Object.fromEntries(touched.map((item) => [item.id, { ...item, title: clean(item.title), text: clean(item.text), facts: item.facts.map(clean) }])) } : {}) };
 }
 
 /** Completes a set of changes so nothing points to a record that is gone and no dependency runs in circles. */

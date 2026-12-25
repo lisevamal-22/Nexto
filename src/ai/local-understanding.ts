@@ -43,7 +43,7 @@ const MAYBE = /^(igual|quiza|quizas|a lo mejor|tal vez|puede que|y si)\b/;
 const BEFORE = /^(antes de|para) ([a-z]+(?:ar|er|ir)\w* .+?),? (?:primero |antes )?(?:tengo que|necesito|hay que|debo) (.+)$/;
 
 export function understandLocally({ text, today, tasks, projects = [], habits = [], routines = [], focus }: Input): Understood {
-  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], project_actions: [], habit_actions: [], asks_day: null, asks_app: null, asks_item: null, asks_period: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { reminder: false, question: null } };
+  const result: Understood = { urgent_help: false, emotion: "none", reply: "", new_items: [], task_actions: [], project_actions: [], habit_actions: [], asks_day: null, asks_app: null, asks_item: null, asks_period: null, app_request: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, local: { question: null } };
   const act = (intent: TaskIntent, phrase: string, date: string | null = null, more: Partial<Understood["task_actions"][number]> = {}) => {
     const found = mentioned(phrase, tasks).map((task) => task.ref);
     // "Ya está" or "me he atascado", with nothing else, talks about the current task.
@@ -66,6 +66,9 @@ export function understandLocally({ text, today, tasks, projects = [], habits = 
     if (!flat) continue;
     const about = appQuestion(sentence, flat);
     if (about) { result.asks_app = about.kind; result.asks_item = about.item; result.asks_period = about.period ?? null; continue; }
+    const request = appRequest(flat);
+    if (request) { result.app_request = request; continue; }
+    if (NO_REMINDER.test(flat) && known(sentence.replace(NO_REMINDER_SAID, ""))) { act("remind", sentence.replace(NO_REMINDER_SAID, ""), null, { value: "off" }); continue; }
     if (habitSentence(sentence, flat, world)) continue;
     if (NEXT.test(flat) && !/no se por donde/.test(flat)) { result.wants_next = true; if (READY.test(flat) && result.emotion === "none") result.emotion = "ready"; continue; }
     const asked = flat.match(WHAT_DAY);
@@ -142,14 +145,24 @@ export function understandLocally({ text, today, tasks, projects = [], habits = 
         continue;
       }
 
-      const reminder = said.match(REMIND), note = said.match(NOTE_DOWN), pressing = said.match(PRESSING);
+      const wanted = said.match(REMIND);
+      // About a task that already exists, the reminder goes there.
+      if (wanted) { const { day, time, rest } = when(idea.slice(wanted[0].length), today); if (mentioned(rest, tasks).length) { act("remind", rest, day, { time }); continue; } }
+      const reminder = wanted, note = said.match(NOTE_DOWN), pressing = said.match(PRESSING);
       const body = reminder ? idea.slice(reminder[0].length) : note ? idea.slice(note[0].length) : pressing ? idea.slice(pressing[0].length) : idea;
       const before = result.new_items.length;
       addItems(reminder || note || pressing ? `tengo que ${body}` : body);
       const added = result.new_items.slice(before);
       if (pressing) for (const item of added) item.priority = 3;
       if (reminder) {
-        result.local!.reminder = true;
+        for (const item of added) {
+          if (item.type !== "task") continue;
+          item.remind = { day: item.deadline, time: item.time };
+          // "El jueves" says when to be told. "Para el jueves" or an appointment is about the thing itself.
+          if (item.date_kind === "appointment") item.remind = null;
+          else if (!/\b(antes del?|para) (el |la |manana|hoy|pasado)/.test(said)) Object.assign(item, { deadline: null, time: null, date_kind: "deadline", deadline_explicit: false });
+          else item.remind = { day: null, time: null };
+        }
         for (const item of added) if (!isInfinitive(plain(item.title).split(" ")[0])) item.title = `Acordarme de ${lowerFirst(item.title)}`.replace(/ de el /, " del ");
       }
       // "Mañana tengo que A, B y C": the date probably covers the whole list, but it was only said once.
@@ -162,6 +175,36 @@ export function understandLocally({ text, today, tasks, projects = [], habits = 
     }
   }
   return result;
+}
+
+const NO_REMINDER = /^(?:ya no (?:me )?(?:avises|recuerdes)|(?:no me avises|no me recuerdes)(?: mas)?|quita(?:me)?(?: el| la)? (?:aviso|recordatorio|alarma)) (?:de |del |lo de |lo del )?/, NO_REMINDER_SAID = /^\s*(?:ya no (?:me )?(?:avises|recuerdes)|no me (?:avises|recuerdes)(?: más)?|quita(?:me)?(?: el| la)? (?:aviso|recordatorio|alarma)) (?:de |del )?/i;
+const PLACES_SAID: [RegExp, NonNullable<Understood["app_request"]>][] = [
+  [/\b(que recuerdas|lo que recuerdas|la memoria|lo que sabes de mi)\b/, "open_memory"], [/\b(avis\w+|notificacion\w*|recordatorios|horario tranquilo|silencio|repasos?)\b/, "open_notices"], [/\b(tema|colou?r\w*|letra|texto|modo oscuro|apariencia|inicio|contraste)\b/, "open_look"],
+  [/\b(nombre|foto|zona horaria|hora local|formato|fecha)\b/, "open_about"], [/\b(horario|dias de trabajo|energia|calendario|duracion)\b/, "open_time"], [/\b(tono|asistente|como me hablas|lo que haces solo|permisos?)\b/, "open_assistant"],
+  [/\b(ajolote|puntos|sonido|celebraciones|logros)\b/, "open_pet"], [/\b(copia|datos|privacidad)\b/, "open_data"], [/\bhabitos?\b/, "open_habits"],
+];
+/** Only sentences about the app itself. "Silenciar el grupo" or "cambiar el tema de la reunión" are the user's things. */
+function appRequest(flat: string): Understood["app_request"] {
+  if (/^(pon(me|lo|la)?|activa|usa|quiero|cambia(lo|me)?( a)?|pasa(lo)?( a)?) (el |la |un )?(tema|modo|apariencia) (en )?(oscur|nocturn|noche)\w*$/.test(flat)) return "theme_dark";
+  if (/^(pon(me|lo|la)?|activa|usa|quiero|vuelve al?|cambia(lo|me)?( a)?|pasa(lo)?( a)?) (el |la |un )?(tema|modo|apariencia) (en )?(clar|dia)\w*$|^quita (el )?(tema|modo) oscuro$/.test(flat)) return "theme_light";
+  if (/^(pon|usa) (el )?tema (como|del|de mi) (el |mi )?(dispositivo|movil|ordenador|sistema)( .*)?$/.test(flat)) return "theme_system";
+  if (/^(pon(me)?|haz(me)?|quiero|sube|aumenta) (la |el |una )?(letra|texto|tamano de letra)( un poco)?( mas)?( grande)?$/.test(flat) && !/^(pon(me)?|quiero) (la |el )?(letra|texto)$/.test(flat)) return "text_bigger";
+  if (/^(pon(me)?|haz(me)?|quiero|baja|reduce) (la |el |una )?(letra|texto|tamano de letra)( un poco)? mas (pequen|chic)\w*$|^(baja|reduce) (la letra|el tamano de letra)$/.test(flat)) return "text_smaller";
+  if (/^(pon(me)?|vuelve a) (la )?letra (normal|como antes)$/.test(flat)) return "text_normal";
+  const hush = /^(silencia(me)?( los)?( avisos| notificaciones)?|no me avises( de nada)?|no me molestes|calla(te)?( los avisos)?|pausa los avisos|sin avisos)(?: (?:de |durante |por )?(?<rest>.*))?$/.exec(flat);
+  if (hush) {
+    const rest = (hush.groups!.rest ?? "").trim();
+    if (/^((una|1) hora|un rato|ahora)$/.test(rest)) return "silence_hour";
+    if (/^(hoy|hasta manana|(por|el resto de) (hoy|dia)|(el )?resto del dia|(esta|la) (tarde|noche))$/.test(rest)) return "silence_tomorrow";
+    if (!rest && !/^silencia(me)?$/.test(flat) || /^hasta (que (te |yo )?(lo )?dig\w+|nuevo aviso)$/.test(rest)) return "silence_on";
+  }
+  if (/^(activa|reactiva|vuelve a activar|pon otra vez) (los )?(avisos|notificaciones)$|^(ya )?puedes (volver a )?avisarme$|^quita el silencio$/.test(flat)) return "silence_off";
+  const where = /^(donde|como) (puedo |se )?(cambi\w+|configur\w+|ajust\w+|pong\w+|pon\w+|quit\w+|activ\w+|desactiv\w+|modific\w+|apag\w+|encuentr\w+|veo|esta\w*) (.+)$/.exec(flat) ?? /^(abre|llevame a|ensename) (la |las |el |los )?()(configuracion|ajustes)( .*)?$/.exec(flat);
+  if (!where) return null;
+  const about = where[0].slice(where[0].indexOf(where[4]!));
+  // "Cómo cambio la rueda" is not about the app, so only what the app has counts.
+  if (/^(la |las |el |los |mi |mis |tu |lo |que |de )*([a-z]+ ?){1,5}$/.test(about)) return PLACES_SAID.find(([words]) => words.test(about))?.[1] ?? (/configuracion|ajustes/.test(about) ? "open_about" : null);
+  return null;
 }
 
 const PERIOD_WORDS: [RegExp, NonNullable<Understood["asks_period"]>][] = [[/\bsemana pasada\b/, "semana-pasada"], [/\besta semana\b/, "semana"], [/\bmes pasado\b/, "mes-pasado"], [/\beste mes\b/, "mes"], [/\b(3|tres) (ultimos )?meses\b|\btrimestre\b/, "3-meses"], [/\b(6|seis) (ultimos )?meses\b/, "6-meses"], [/\beste ano\b/, "ano"]];

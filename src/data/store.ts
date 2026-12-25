@@ -1,7 +1,7 @@
 import { openDB, type IDBPDatabase } from "idb";
 import type { ChangeEntry, Changes } from "@/domain/changes";
 import { upgradeEntry, upgradeMessage, upgradeProject, upgradeTask } from "@/domain/migrate";
-import { COLLECTIONS, emptySnapshot, type Snapshot } from "@/domain/types";
+import { COLLECTIONS, emptySnapshot, type Notice, type Snapshot } from "@/domain/types";
 
 /** The only door to stored data. Phase 4 can replace it without touching any screen. */
 export interface DataStore {
@@ -10,8 +10,12 @@ export interface DataStore {
   save(changes: Changes, entries?: ChangeEntry[]): Promise<void>;
   /** Swaps all the data for another copy, or changes nothing if it fails. */
   replace(snapshot: Snapshot): Promise<void>;
-  /** Called when another tab has written something. */
-  onExternalChange(listener: () => void): () => void;
+  /** Stores the notices nobody has given yet, in one go, and says which ones they were. Two tabs never get the same. */
+  claim(notices: Notice[]): Promise<Notice[]>;
+  /** Leaves nothing behind. */
+  wipe(): Promise<void>;
+  /** Called when another tab has written something, or has deleted everything. */
+  onExternalChange(listener: (wiped: boolean) => void): () => void;
 }
 
 const FIRST_COLLECTIONS = ["tasks", "projects", "notes", "messages", "events", "preferences"];
@@ -20,7 +24,7 @@ const LOG_LIMIT = 200;
 
 export function createBrowserStore(name = "organizacion-personal"): DataStore {
   let connection: Promise<IDBPDatabase> | null = null;
-  const db = () => (connection ??= openDB(name, 6, {
+  const db = () => (connection ??= openDB(name, 7, {
     async upgrade(database, from, _to, tx) {
       if (from < 1) {
         for (const collection of FIRST_COLLECTIONS) database.createObjectStore(collection, { keyPath: "id" });
@@ -46,10 +50,11 @@ export function createBrowserStore(name = "organizacion-personal"): DataStore {
         for (let cursor = await tx.objectStore("messages").openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(upgradeMessage(cursor.value));
         for (let cursor = await tx.objectStore(LOG).openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(upgradeEntry(cursor.value, appointments));
       }
-      // Versions 4 to 6 only add: nothing saved before changes.
+      // Versions 4 to 7 only add: nothing saved before changes.
       if (from < 4) for (const collection of ["habits", "habitLogs", "routines", "routineLogs", "rewards"]) database.createObjectStore(collection, { keyPath: "id" });
       if (from < 5) database.createObjectStore("room", { keyPath: "id" });
       if (from < 6) database.createObjectStore("insights", { keyPath: "id" });
+      if (from < 7) database.createObjectStore("notices", { keyPath: "id" });
     },
     // Another tab needs a newer version: let go so it can continue.
     blocking(_current, _blocked, event) { (event.target as IDBDatabase).close(); connection = null; },
@@ -102,9 +107,23 @@ export function createBrowserStore(name = "organizacion-personal"): DataStore {
       await Promise.all([...work, tx.done]);
       channel?.postMessage("changed");
     },
+    async claim(notices) {
+      const tx = (await db()).transaction("notices", "readwrite");
+      const fresh: Notice[] = [];
+      for (const notice of notices) if (!(await tx.store.get(notice.id))) { await tx.store.put(notice); fresh.push(notice); }
+      await tx.done;
+      if (fresh.length) channel?.postMessage("changed");
+      return fresh;
+    },
+    async wipe() {
+      const tx = (await db()).transaction([...COLLECTIONS, LOG], "readwrite");
+      await Promise.all([...[...COLLECTIONS, LOG].map((name) => tx.objectStore(name).clear()), tx.done]);
+      channel?.postMessage("wiped");
+    },
     onExternalChange(listener) {
-      channel?.addEventListener("message", listener);
-      return () => channel?.removeEventListener("message", listener);
+      const heard = (event: MessageEvent) => listener(event.data === "wiped");
+      channel?.addEventListener("message", heard);
+      return () => channel?.removeEventListener("message", heard);
     },
   };
 }

@@ -1,0 +1,44 @@
+/* Every colour of the app. The report keeps the light ones: it is made to be printed. */
+:root, .report {
+  --ink: #1e2a2f; --ink-soft: #4a5a61; --ink-lift: #33444b; --paper: #fbf9f3; --cream: #f3efe4; --line: #c3ccce;
+  --ground: #e9f0f4; --blue: #a9c4d9; --blue-deep: #8fb1cb; --blue-wash: var(--ground); --sage: #7f9a86; --sage-wash: #d5dfd3;
+  /* Triplets to use with some transparency: marks on a surface, what shows through, and what is behind a dialog. */
+  --shade: 30 42 47; --glass: 251 249 243; --scrim: 30 42 47 / .4;
+  /* Lines of the drawings. They do not change, because the drawings have their own light. */
+  --drawn: #1e2a2f; --engraved: #a9c4d9; --engraved-2: #a5baa8;
+  /* Charts */
+  --step: #2b78b0; --task: #a8482a; --habit: #5fa777; --grid: #cbd6db; --track: #d3dee4; --part-done: #1f5a86; --part-doing: #5d9cc8; --part-todo: #a9c4d9;
+  --level-1: #cfe0ec; --level-2: #9cc3de; --level-3: #5b9ac7; --level-4: #1f5a86; --on-level-1: #1e2a2f; --on-level-2: #1e2a2f; --on-level-3: #1e2a2f; --on-level-4: #fff;
+  color-scheme: light;
+}
+:root[data-accent="sage"] { --ground: #ecf1ea; --blue: #b7cbb8; --blue-deep: #9ab49c; }
+:root[data-accent="cream"] { --ground: #f4efe2; --blue: #e4d3ae; --blue-deep: #d0b985; --cream: #ece4d0; }
+:root[data-accent="neutral"] { --ground: #eef0ef; --blue: #cdd3d3; --blue-deep: #b2bbbc; }
+
+/* Dark: each step chosen for this ground, not turned around. On paper it is always light. */
+@media screen {
+  :root[data-theme="dark"] {
+    --ink: #e9edeb; --ink-soft: #b3c0c4; --ink-lift: #cfd7d6; --paper: #212c31; --cream: #1c262b; --line: #3b4a51;
+    --ground: #161f24; --blue: #2b4a60; --blue-deep: #3f6883; --sage: #7f9a86; --sage-wash: #2a3a30;
+    --shade: 233 237 235; --glass: 33 44 49; --scrim: 0 0 0 / .55;
+    --engraved: #2f5570; --engraved-2: #3c5744;
+    --step: #3987c5; --task: #d0502a; --habit: #5fb37c; --grid: #2f3d44; --track: #2c3a41; --part-done: #a5d0ea; --part-doing: #5a9cc8; --part-todo: #2f5f80;
+    --level-1: #24404f; --level-2: #2f5f80; --level-3: #5a9cc8; --level-4: #a5d0ea; --on-level-1: #e9edeb; --on-level-2: #e9edeb; --on-level-3: #10181c; --on-level-4: #10181c;
+    color-scheme: dark;
+  }
+  :root[data-theme="dark"][data-accent="sage"] { --ground: #161f1a; --blue: #33513d; --blue-deep: #4a7056; }
+  :root[data-theme="dark"][data-accent="cream"] { --ground: #1f1c16; --cream: #26221a; --blue: #574628; --blue-deep: #7a6338; }
+  :root[data-theme="dark"][data-accent="neutral"] { --ground: #181d1f; --blue: #3a464b; --blue-deep: #54636a; }
+  /* The room keeps its colours, with less light. */
+  :root[data-theme="dark"] :is(.room, .thumb) { filter: brightness(.86) saturate(.92); }
+  :root[data-theme="dark"] .ax-shadow { fill: #000; opacity: .35; }
+  :root[data-theme="dark"] :is(.rescue-choices [aria-pressed="true"], .habit-button[data-state="done"]) { background: #4f6b57; }
+  :root[data-contrast] { --ink: #0c1316; --ink-soft: #26343a; --line: #6b7a80; }
+  :root[data-theme="dark"][data-contrast] { --ink: #fff; --ink-soft: #dfe6e8; --line: #8a9aa1; --paper: #151d21; }
+  :root[data-contrast] { --rule: 2px solid var(--ink); } :root[data-contrast] :is(.button.quiet) { border-color: var(--ink-soft); } :root[data-contrast] a:not(.button) { text-decoration-thickness: 2px; } :root[data-contrast] :is(.floating, .dock) { background: var(--paper); backdrop-filter: none; }
+}
+/* Everything is measured in rem, so the whole page grows. */
+:root[data-text="large"] { font-size: 112.5%; } :root[data-text="larger"] { font-size: 131.25%; --step-hero: clamp(2rem, 1rem + 3.4vw, 3.75rem); --step-title: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem); }
+:root[data-compact] { --s4: .8rem; --s5: 1.1rem; --s6: 1.4rem; --s7: 2rem; --s8: 3rem; }
+/* Fewer things in view: Inicio folds the rest of the day, and secondary explanations go away. The ones that say why something is not working stay. */
+:root[data-calm] :is(.rescue-link + .day, .settings-list small, .pet-line a) { display: none; }

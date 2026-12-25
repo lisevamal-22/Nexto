@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_PREFERENCES } from "./preferences";
 import { organizeLocally } from "@/ai/local-parser";
 import { readCopy, writeCopy } from "@/data/backup";
 import { exampleData } from "@/data/example-data";
@@ -233,7 +234,7 @@ describe("qué significa una fecha", () => {
 });
 
 describe("copia", () => {
-  const snapshot: Snapshot = { ...emptySnapshot(), ...exampleData(tools.now), preferences: { me: { ...base(tools), id: "me", tone: "direct", energy: "low", seeded: true, lastActiveDay: TODAY, detectPatterns: true, dayStart: "08:00", dayEnd: "20:00", habitsInCalendar: true, reminders: true, systemNotices: false, noticeNames: false, pastCounted: true, points: true, celebrations: true, sound: false, motion: "all", petHome: true, petDone: true, petReturn: true, period: null, aiComments: false } } };
+  const snapshot: Snapshot = { ...emptySnapshot(), ...exampleData(tools.now), preferences: { me: { ...DEFAULT_PREFERENCES, ...base(tools), id: "me", tone: "direct", energy: "low", seeded: true, lastActiveDay: TODAY, detectPatterns: true, dayStart: "08:00", dayEnd: "20:00", habitsInCalendar: true, reminders: true, systemNotices: false, noticeNames: false, pastCounted: true, points: true, celebrations: true, sound: false, motion: "all", petHome: true, petDone: true, petReturn: true, period: null, aiComments: false } } };
   it("exportar e importar da los mismos datos", () => expect(readCopy(writeCopy(snapshot, tools.now))).toEqual(snapshot));
   it("rechaza lo que no es una copia sana", () => {
     for (const text of ["", "{}", "[]", '{"app":"otra"}', writeCopy({ ...snapshot, tasks: { x: { id: "x" } as Task } }, tools.now)]) expect(readCopy(text)).toBeNull();

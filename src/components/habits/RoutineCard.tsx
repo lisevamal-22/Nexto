@@ -1,13 +1,13 @@
 "use client";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import Link from "next/link";
-import { dayOf } from "@/domain/dates";
+import { clock, dayOf } from "@/domain/dates";
 import { isRoutineDay, logOn, PART_TEXT, routineDay, type RoutineDay } from "@/domain/habits";
 import type { Routine } from "@/domain/types";
 import { useApp } from "@/state/app-store";
 import { HabitRow } from "./HabitRow";
 
-export const routineWhen = (routine: Routine) => [routine.time ? `A las ${routine.time}` : routine.part ? PART_TEXT[routine.part] : "A cualquier hora"].join("");
+export const routineWhen = (routine: Routine) => [routine.time ? `A las ${clock(routine.time)}` : routine.part ? PART_TEXT[routine.part] : "A cualquier hora"].join("");
 export const dayProgress = ({ done, total, percent }: RoutineDay) => `${done} de ${total}, ${percent} %`;
 
 /** Today of a routine: what is done goes first in words, the list keeps its order. */

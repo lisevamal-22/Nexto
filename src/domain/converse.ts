@@ -1,12 +1,15 @@
 import type { Understood } from "@/ai/contract";
 import { nextMonday, permissionOf, problemWith, versionOf } from "./actions";
-import { blocksOf, entriesBetween } from "./calendar";
-import { addDays, dayOf, longDay, relativeDay } from "./dates";
+import { blocksOf, entriesBetween, proposeTimes } from "./calendar";
+import { addDays, clock, dayOf, instantOf, longDay, relativeDay, timeOf } from "./dates";
+import { isQuietTime } from "./notices";
+import { hoursOn, preferencesOf, workDayFrom } from "./preferences";
 import { isOpen } from "./progress";
 import { aboutProgress } from "./converse-progress";
 import { habitTurn } from "./converse-habits";
+import { hasRecipe } from "./steps";
 import { capitalize, mentioned, sameTask } from "./text";
-import type { Action, Block, DraftItem, Effect, Level, Option, Project, Repeat, Snapshot, Task, TaskIntent, Tone } from "./types";
+import type { Action, Block, DraftItem, Effect, Level, Option, Project, Repeat, Snapshot, Task, TaskIntent, TaskReminder, Tone } from "./types";
 
 export interface Context {
   snapshot: Snapshot;
@@ -44,12 +47,31 @@ export function draftsFrom(understood: Understood, context: Context): DraftItem[
     const twin = matches.find((match) => match.same === "yes") ?? matches.find((match) => match.same === "maybe");
     return {
       id: ids[index]!, type: item.type, title: capitalize(item.title), category: item.category, priority: item.priority === 2 ? null : item.priority as Level,
-      deadline: item.deadline, dateKind: item.date_kind, unclear: item.unclear, dateGuessed: !!item.deadline && !item.deadline_explicit, time: item.time, estimateMin: item.estimate_min, energy: item.energy,
+      deadline: item.deadline, dateKind: item.date_kind, unclear: item.unclear, dateGuessed: !!item.deadline && !item.deadline_explicit, time: item.time, estimateMin: context.source === "demo" && !hasRecipe(item.title) ? preferencesOf(context.snapshot).defaultMinutes : item.estimate_min, energy: item.energy,
       startDifficulty: item.start_difficulty as DraftItem["startDifficulty"], firstStep: item.first_step ? { title: item.first_step, minutes: item.first_step_min } : null,
       projectId: (item.project && context.refs.get(item.project)) || null, projectSteps: item.project_steps, dependsOn: item.depends_on === null ? null : ids[item.depends_on] ?? null, dependencyConfirmed: false,
-      sameAs: twin?.task.id ?? null, useExisting: twin?.same === "yes", applyDate: false,
+      sameAs: twin?.task.id ?? null, useExisting: twin?.same === "yes", applyDate: false, reminder: item.remind ? reminderAt(item.remind.day, item.remind.time, context) : null,
     };
   });
+}
+/** Without a time, when the day begins. Without a day, the next time it is that hour. Null when there is nothing to go by. */
+export function reminderAt(day: string | null, time: string | null, { snapshot, now }: Pick<Context, "snapshot" | "now">): TaskReminder | null {
+  if (!day && !time) return null;
+  const today = dayOf(now), at = time ?? hoursOn(preferencesOf(snapshot), day!).start;
+  if (day && day > today) return { day, time: at };
+  return at > timeOf(now) ? { day: today, time: at } : day ? null : { day: addDays(today, 1), time: at };
+}
+const reminderText = (at: TaskReminder, today: string) => `Te aviso ${relativeDay(at.day, today)} a las ${clock(at.time)}, si tienes Nexto abierto.`;
+/** A time chosen by hand works in quiet hours too, but the user is told and can prefer to wait. */
+function quietBlock(taskId: string, at: TaskReminder, snapshot: Snapshot): { text: string; block: Block } | null {
+  const preferences = preferencesOf(snapshot);
+  if (!isQuietTime(preferences, at.time)) return null;
+  return { text: "Está dentro de tu horario tranquilo. ¿Te aviso igualmente?", block: choice([option("Sí, a esa hora", { do: "reply", text: "Vale, a esa hora." }), option(`Espera a las ${clock(preferences.quietEnd)}`, { do: "act", action: { type: "task_remind", taskId, at: { ...at, wait: true } }, reply: `Hecho. Te lo digo cuando sean las ${clock(preferences.quietEnd)}.` })]) };
+}
+function whenToRemind(taskId: string, context: Context): Block {
+  const today = dayOf(context.now), { start } = hoursOn(preferencesOf(context.snapshot), addDays(today, 1));
+  const at = (day: string, time: string) => option(`${capitalize(relativeDay(day, today))} a las ${clock(time)}`, { do: "act", action: { type: "task_remind", taskId, at: { day, time } }, reply: reminderText({ day, time }, today) });
+  return choice([...(timeOf(context.now) < "17:00" ? [at(today, "18:00")] : []), at(addDays(today, 1), start), at(addDays(today, 7), start), option("Sin aviso", { do: "reply", text: "Vale, sin aviso." })]);
 }
 const openTasks = (snapshot: Snapshot) => Object.values(snapshot.tasks).filter(isOpen);
 const isDoubtful = (draft: DraftItem) => draft.dateGuessed || !!draft.dependsOn || !!draft.sameAs;
@@ -68,7 +90,7 @@ export function resolveIntent(intent: TaskIntent, taskId: string, extra: Extra, 
     const problem = problemWith(action, context.snapshot, context.now);
     if (problem) return { text: problem, action: null, block: null };
     if (permissionOf(action, context.snapshot) === "direct") return { text: direct, action, block };
-    return { text: question, action: null, block: { type: "confirm", action, rev: versionOf(action, context.snapshot), status: "open" } as Block };
+    return { text: question || `¿Lo hago con ${name}?`, action: null, block: { type: "confirm", action, rev: versionOf(action, context.snapshot), status: "open" } as Block };
   };
   switch (intent) {
     case "complete": return propose({ type: "complete", taskId }, `¡Bien! ${name} está terminada. ${AFTER_PROGRESS}`, "", afterProgress());
@@ -77,11 +99,12 @@ export function resolveIntent(intent: TaskIntent, taskId: string, extra: Extra, 
     case "obstacle": return { text: `${warm ? "Pasa a menudo, y no dice nada malo de ti. " : ""}Vamos a hacer que ${name} cueste menos.`, action: null, block: unstick() };
     case "change_date": case "plan": {
       if (!extra.date) {
-        const to = (date: string): Effect => ({ do: "intent", intent, taskId, date });
-        return { text: intent === "plan" ? `¿Cuándo quieres ponerte con ${name}?` : `¿Para cuándo dejamos ${name}?`, action: null, block: choice([option("Mañana", to(addDays(today, 1))), option("La semana que viene", to(nextMonday(today))), option("Dejarla como está", { do: "reply", text: "Vale, no toco nada." })]) };
+        const to = (date: string, time: string | null = null): Effect => ({ do: "intent", intent, taskId, date, time });
+        if (intent === "plan") { const times = proposeTimes(context.snapshot, { minutes: Math.min(120, task.estimateMin), work: task.category === "Trabajo", now: context.now }); if (times.length) return { text: `¿Cuándo quieres ponerte con ${name}?`, action: null, block: choice([...times.map(({ day, start }) => option(`${capitalize(relativeDay(day, today))}${start ? ` a las ${clock(start)}` : ""}`, to(day, start))), option("Dejarla como está", { do: "reply", text: "Vale, no toco nada." })]) }; }
+        return { text: intent === "plan" ? `¿Cuándo quieres ponerte con ${name}?` : `¿Para cuándo dejamos ${name}?`, action: null, block: choice([option("Mañana", to(addDays(today, 1))), option("La semana que viene", to(workDayFrom(preferencesOf(context.snapshot), nextMonday(today), addDays))), option("Dejarla como está", { do: "reply", text: "Vale, no toco nada." })]) };
       }
       const planned = blocksOf(context.snapshot, taskId).some((block) => task.repeat || block.day >= today);
-      const when = `el ${longDay(extra.date)}${extra.time ? ` a las ${extra.time}` : ""}`;
+      const when = `el ${longDay(extra.date)}${extra.time ? ` a las ${clock(extra.time)}` : ""}`;
       const move: Action = { type: "plan", taskId, day: extra.date, start: extra.time ?? null, minutes: null };
       if (task.appointment) return propose(move, "", `${name} es una cita. ¿La muevo?`);
       if (intent === "plan" || extra.time || (planned && !task.deadline)) return propose(move, `Hecho: ${name}, ${when}.${task.deadline ? " La fecha límite no cambia." : ""}`, "");
@@ -92,6 +115,14 @@ export function resolveIntent(intent: TaskIntent, taskId: string, extra: Extra, 
       const planned = blocksOf(context.snapshot, taskId).length > 0;
       if (planned && (intent === "unplan" || !task.deadline)) return propose({ type: "unplan", taskId }, `Hecho: ${name} ya no está en el calendario. La tarea sigue guardada.`, `${name} es una cita. ¿La quito del calendario?`);
       return task.deadline && intent === "remove_date" ? propose({ type: "deadline", taskId, date: null }, "", `¿Le quito la fecha a ${name}?`) : { text: `${name} no tenía fecha.`, action: null, block: null };
+    }
+    case "remind": {
+      if (extra.value === "off") return task.reminder ? propose({ type: "task_remind", taskId, at: null }, `Hecho, sin aviso para ${name}.`, `¿Quito el aviso de ${name}?`) : { text: `${name} no tenía aviso.`, action: null, block: null };
+      const at = reminderAt(extra.date, extra.time ?? null, context);
+      if (!at) return { text: extra.date ? "Ese momento ya ha pasado. ¿Cuándo te aviso?" : `¿Cuándo te aviso de ${name}?`, action: null, block: whenToRemind(taskId, context) };
+      const result = propose({ type: "task_remind", taskId, at }, reminderText(at, today), `¿Pongo un aviso para ${name}?`);
+      const quiet = result.action && quietBlock(taskId, at, context.snapshot);
+      return quiet ? { ...result, text: `${result.text} ${quiet.text}`, block: quiet.block } : result;
     }
     case "start": return propose({ type: "start", taskId }, `A por ${name}.`, "", nextBlock(taskId));
     case "assign": {
@@ -135,7 +166,7 @@ export function converse(understood: Understood, context: Context): TurnResult {
 
   if (understood.tone_request && understood.tone_request !== tone) {
     const mode = { direct: "directo", supportive: "cercano", adaptive: "adaptativo" }[understood.tone_request];
-    pending.push({ text: `Vale, tono ${mode} a partir de ahora. ¿Lo dejo así siempre?`, block: choice([option("Sí, siempre", { do: "tone", tone: understood.tone_request }), option("Solo por ahora", { do: "reply", text: "Hecho." })]) });
+    pending.push({ text: `Vale, tono ${mode} en esta conversación. ¿Lo dejo así siempre?`, block: choice([option("Sí, siempre", { do: "tone", tone: understood.tone_request }), option("Solo por ahora", { do: "reply", text: "Hecho." })]) });
   }
 
   for (const item of understood.task_actions) {
@@ -151,7 +182,7 @@ export function converse(understood: Understood, context: Context): TurnResult {
     const result = resolveIntent(item.intent, taskId, { date: item.date, time: item.time, otherId: ids[1], projectId: item.project && context.refs.get(item.project), repeat: item.repeat, value: item.value }, context);
     if (result.action) {
       actions.push(result.action);
-      if (item.intent === "start" && result.block) pending.push({ text: "", block: result.block });
+      if ((item.intent === "start" || item.intent === "remind") && result.block) pending.push({ text: "", block: result.block });
       if (item.intent === "complete" || item.intent === "progress") { progress = true; said.push(result.text.replace(` ${AFTER_PROGRESS}`, "")); } else said.push(result.text);
     } else if (result.block) pending.push({ text: result.text, block: result.block });
     else undone.push(result.text);
@@ -177,20 +208,34 @@ export function converse(understood: Understood, context: Context): TurnResult {
   }
 
   const habits = habitTurn(understood.habit_actions, context, blankDraft);
-  actions.push(...habits.actions); pending.push(...habits.pending); said.push(...habits.said); undone.push(...habits.undone);
+  // What the user prefers to be asked about becomes a question, whatever was understood.
+  const free = habits.actions.filter((action) => permissionOf(action, snapshot) === "direct"), asked = habits.actions.filter((action) => !free.includes(action));
+  for (const action of asked) pending.push({ text: action.type === "habit" ? `¿Creo el hábito «${action.name}»?` : "¿Lo apunto?", block: confirm(action, snapshot) });
+  actions.push(...free); pending.push(...habits.pending); if (!asked.length) said.push(...habits.said); undone.push(...habits.undone);
+  if (understood.app_request) appRequest(understood.app_request, context, { actions, said, pending, undone, suggestions });
 
   const drafts = draftsFrom(understood, context);
   const already = drafts.filter((draft) => draft.sameAs && draft.useExisting);
   const fresh = drafts.filter((draft) => !already.includes(draft));
   const tasks = drafts.filter((draft) => draft.type === "task");
-  const review = drafts.length >= 3 || fresh.some(isDoubtful) || already.some((draft) => draft.deadline && draft.deadline !== snapshot.tasks[draft.sameAs!]!.deadline);
+  const review = drafts.length >= 3 || fresh.some(isDoubtful) || already.some((draft) => draft.deadline && draft.deadline !== snapshot.tasks[draft.sameAs!]!.deadline) || (fresh.length > 0 && permissionOf({ type: "create", drafts: fresh, reviewed: false }, snapshot) !== "direct");
   let saved = false;
   if (review) {
     pending.unshift({ text: `${warm ? "Vamos a quitarle un poco de peso a todo esto. " : ""}${found(drafts.length)}${warm ? " Guárdalo y te propongo una sola cosa pequeña." : ""}`, block: { type: "review", items: drafts, status: "open" } });
   } else {
     if (fresh.length) { actions.push({ type: "create", drafts: fresh, reviewed: false }); saved = true; said.push(savedText(fresh, warm, today, snapshot)); }
     for (const draft of already) { taskId = draft.sameAs; said.push(`«${snapshot.tasks[draft.sameAs!]!.title}» ya la tenía apuntada, así que no la repito.`); }
-    if (understood.local?.reminder && tasks.length) said.push("Todavía no puedo avisarte, pero la verás en Inicio.");
+    understood.new_items.forEach((item, index) => {
+      const draft = drafts[index]!;
+      if (!item.remind || draft.type !== "task") return;
+      const id = already.includes(draft) ? draft.sameAs! : draft.id;
+      if (!draft.reminder) { pending.push({ text: "¿Cuándo te aviso?", block: whenToRemind(id, context) }); return; }
+      if (already.includes(draft)) actions.push({ type: "task_remind", taskId: id, at: draft.reminder });
+      if (preferencesOf(snapshot).reminders) said.push(reminderText(draft.reminder, today));
+      else { said.push("El aviso queda puesto, pero ahora tienes los avisos apagados."); suggestions.push(open("open_notices")); }
+      const quiet = quietBlock(id, draft.reminder, snapshot);
+      if (quiet) pending.push(quiet);
+    });
   }
 
   if (understood.best_time) pending.push({ text: "Bueno saberlo. ¿Lo tengo en cuenta siempre?", block: { type: "confirm", action: { type: "remember", key: "daypart", value: understood.best_time }, rev: "", status: "open" } });
@@ -202,7 +247,7 @@ export function converse(understood: Understood, context: Context): TurnResult {
   const question = understood.local?.question;
   const answers = understood.asks_day ? [dayText(snapshot, understood.asks_day, today)] : [];
   if (understood.asks_day) suggestions.push(option("Verlo en el calendario", { do: "go", href: `/calendario?vista=dia&dia=${understood.asks_day}` }));
-  if (question === "memory") { said.push("Todo lo que recuerdo de ti está en Ajustes. Ahí puedes cambiarlo o borrarlo."); suggestions.push(option("Ver lo que recuerdas", { do: "go", href: "/ajustes#memoria" })); }
+  if (question === "memory") { said.push("Todo lo que recuerdo de ti está en Configuración. Ahí puedes cambiarlo, dejar de usarlo o borrarlo."); suggestions.push(option("Ver lo que recuerdas", { do: "go", href: "/configuracion/asistente#memoria" })); }
   if (question === "unknown" && !pending.length && !said.length) { said.push("En modo demo no sé responder a eso. Puedo ordenar lo que me cuentes o proponerte por dónde empezar."); suggestions.push(option("¿Por dónde empiezo?", { do: "next" })); }
 
   if (understood.asks_app) { const about = aboutProgress(understood.asks_app, understood.asks_item, snapshot, today, understood.asks_period); answers.push(about.text); if (about.option) suggestions.push(about.option); }
@@ -234,6 +279,33 @@ export function converse(understood: Understood, context: Context): TurnResult {
   return { reply: [text, ...undone].filter(Boolean).join(" "), actions, block: first?.block ?? null, queue, suggestions: suggestions.slice(0, 3), taskId, decompose };
 }
 
+const PLACES: Record<string, [string, string]> = {
+  open_about: ["Sobre ti", "/configuracion/sobre-ti"], open_time: ["Tu tiempo", "/configuracion/tiempo"], open_assistant: ["Asistente", "/configuracion/asistente"], open_habits: ["Hábitos y rutinas", "/configuracion/habitos"], open_notices: ["Avisos y repasos", "/configuracion/avisos"],
+  open_pet: ["Ajolote y reconocimientos", "/configuracion/ajolote"], open_look: ["Apariencia y comodidad", "/configuracion/apariencia"], open_data: ["Privacidad y datos", "/configuracion/datos"], open_memory: ["Lo que recuerdo de ti", "/configuracion/asistente#memoria"],
+};
+const open = (request: string) => option(`Abrir ${PLACES[request]![0]}`, { do: "go", href: PLACES[request]![1] });
+const SIZES = ["normal", "large", "larger"] as const;
+/** A few settings change by talking, with undo. For the rest, it takes the user there. */
+function appRequest(request: NonNullable<Understood["app_request"]>, { snapshot, now }: Context, turn: { actions: Action[]; said: string[]; pending: { text: string; block: Block }[]; undone: string[]; suggestions: Option[] }) {
+  if (PLACES[request]) { turn.said.push(`Eso está en Configuración, en «${PLACES[request][0]}».`); turn.suggestions.push(open(request)); return; }
+  const preferences = preferencesOf(snapshot), size = SIZES.indexOf(preferences.textSize);
+  const act = (action: Action, said: string) => { if (permissionOf(action, snapshot) === "direct") { turn.actions.push(action); turn.said.push(said); } else turn.pending.push({ text: "¿Lo cambio?", block: confirm(action, snapshot) }); };
+  const hush = (until: string | null | "off", said: string) => act({ type: "silence", until }, said);
+  switch (request) {
+    case "theme_light": return act({ type: "look", key: "theme", value: "light" }, "Hecho, tema claro.");
+    case "theme_dark": return act({ type: "look", key: "theme", value: "dark" }, "Hecho, tema oscuro.");
+    case "theme_system": return act({ type: "look", key: "theme", value: "system" }, "Hecho. El tema será el de tu dispositivo.");
+    case "text_normal": return act({ type: "look", key: "textSize", value: "normal" }, "Hecho, letra normal.");
+    case "text_bigger": { const next = SIZES[size + 1]; if (next) act({ type: "look", key: "textSize", value: next }, "Hecho, letra más grande."); else turn.undone.push("Ya está en el tamaño más grande que tengo. Con el zoom del navegador puede crecer más."); return; }
+    case "text_smaller": { const next = SIZES[size - 1]; if (next) act({ type: "look", key: "textSize", value: next }, "Hecho, letra más pequeña."); else turn.undone.push("Ya está en el tamaño más pequeño que tengo."); return; }
+    case "silence_hour": return hush(new Date(now.getTime() + 3_600_000).toISOString(), "Hecho, una hora sin avisos.");
+    case "silence_tomorrow": return hush(tomorrowStart(snapshot, now), "Hecho, sin avisos hasta mañana.");
+    case "silence_on": return hush(null, "Hecho, sin avisos hasta que me digas.");
+    case "silence_off": if (preferences.silence) return hush("off", "Hecho, los avisos vuelven a funcionar."); turn.undone.push(preferences.reminders ? "Los avisos no estaban en silencio." : "Los avisos están apagados del todo en Configuración."); if (!preferences.reminders) turn.suggestions.push(open("open_notices"));
+  }
+}
+export function tomorrowStart(snapshot: Snapshot, now: Date): string { const day = addDays(dayOf(now), 1); return instantOf(day, hoursOn(preferencesOf(snapshot), day).start); }
+
 function unknownTask(intent: TaskIntent, said: string, context: Context): { text: string; block: Block } {
   const draft: DraftItem = { ...blankDraft(context.newId()), title: capitalize(said || "Algo que has hecho") };
   if (intent === "complete" || intent === "progress") {
@@ -255,7 +327,7 @@ function savedText(drafts: DraftItem[], warm: boolean, today: string, snapshot: 
   const tasks = count("task");
   const [first] = drafts;
   if (tasks === 1 && drafts.length === 1 && first!.unclear) parts.push("Lo dejo en la Bandeja. Ya le darás forma cuando quieras.");
-  else if (tasks === 1 && drafts.length === 1 && first!.dateKind !== "deadline" && first!.deadline) parts.push(`Apuntado en el calendario: ${relativeDay(first!.deadline, today)}${first!.time ? ` a las ${first!.time}` : ""}.`);
+  else if (tasks === 1 && drafts.length === 1 && first!.dateKind !== "deadline" && first!.deadline) parts.push(`Apuntado en el calendario: ${relativeDay(first!.deadline, today)}${first!.time ? ` a las ${clock(first!.time)}` : ""}.`);
   else if (tasks === 1 && drafts.length === 1 && first!.projectId && snapshot.projects[first!.projectId]) parts.push(`Guardado en «${snapshot.projects[first!.projectId]!.name}».`);
   else if (tasks) parts.push(tasks === 1 ? `Guardada, con un primer paso corto.` : `Guardadas las ${NUMBERS[tasks]}, cada una con un primer paso corto.`);
   else if (count("project")) parts.push("Esto tiene tamaño de proyecto: te propongo por dónde empezar.");
@@ -264,7 +336,7 @@ function savedText(drafts: DraftItem[], warm: boolean, today: string, snapshot: 
 }
 function dayText(snapshot: Snapshot, day: string, today: string): string {
   const entries = entriesBetween(snapshot, day, day, today).filter((entry) => entry.open);
-  const list = entries.map((entry) => `${entry.title}${entry.start ? ` a las ${entry.start}` : entry.kind === "deadline" ? " (fecha límite)" : ""}`);
+  const list = entries.map((entry) => `${entry.title}${entry.start ? ` a las ${clock(entry.start)}` : entry.kind === "deadline" ? " (fecha límite)" : ""}`);
   const when = relativeDay(day, today);
   return list.length ? `Para ${when} tienes: ${new Intl.ListFormat("es-ES").format(list.slice(0, 6))}${list.length > 6 ? ", y algo más" : ""}.` : `${capitalize(when)} no tienes nada apuntado.`;
 }

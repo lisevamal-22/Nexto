@@ -1,6 +1,6 @@
 import type { Permission, Performed, Tools } from "./actions";
 import { mergeChanges, overlay, type Changes } from "./changes";
-import { addDays, dayOf, isDay, isTime, longDay, relativeDay } from "./dates";
+import { addDays, clock, dayOf, isDay, isTime, longDay, relativeDay } from "./dates";
 import { dueIn, fitsRhythm, isRoutineDay, isTreatment, logId, logOn, measureText, nextLog, number, PART_TEXT, paused, pausedOn, planAt, resumed, ruleOf, ruleText, sameRule, withPlan } from "./habits";
 import { estimate, guessCategory } from "./steps";
 import { capitalize, lowerFirst, plain } from "./text";
@@ -180,7 +180,7 @@ export function performHabit(action: HabitAction, snapshot: Snapshot, tools: Too
     case "habit_resume": return done(save(resumed(habit, today)), `${name} vuelve a estar activo`, confirmed);
     case "habit_archive": return done(save({ ...habit, status: "archived" }), `Archivé ${name}`, `${confirmed} Su historial se conserva.`);
     case "habit_versions": return done(save({ ...withPlan(habit, { measure: null }, today), versions: action.versions }), `Puse tres versiones a ${name}`, "Aceptaste la propuesta.");
-    case "habit_remind": return done({ ...save({ ...habit, reminder: { time: action.time, days: habit.reminder?.days ?? null } }), }, `Puse un aviso a ${name}, a las ${action.time}`, confirmed);
+    case "habit_remind": return done({ ...save({ ...habit, reminder: { time: action.time, days: habit.reminder?.days ?? null } }), }, `Puse un aviso a ${name}, a las ${clock(action.time)}`, confirmed);
   }
 }
 const planText = (habit: Habit, action: Extract<HabitAction, { type: "habit_plan" }>) => [action.rule && ruleText(action.rule), action.measure && measureText(action.measure)].filter(Boolean).join(", ") || ruleText(planAt(habit, "9999-12-31").rule);
@@ -215,7 +215,7 @@ export function describeHabit(action: HabitAction, snapshot: Snapshot, today: st
     case "habit_resume": return { title, before: now, after: "Activo desde hoy, sin nada pendiente", accept: "Retomar" };
     case "habit_archive": return { title, before: now, after: "Archivado. Su historial se conserva y podrás recuperarlo", accept: "Archivar" };
     case "habit_versions": return { title, before: habit.versions ? "Otras versiones" : "Sin versiones", after: `${action.versions.min} · ${action.versions.mid} · ${action.versions.full}`, accept: "Usar estas versiones" };
-    case "habit_remind": return { title, before: habit.reminder ? `Aviso a las ${habit.reminder.time}` : "Sin aviso", after: `Aviso a las ${action.time}, solo mientras tengas Nexto abierto`, accept: "Poner el aviso" };
+    case "habit_remind": return { title, before: habit.reminder ? `Aviso a las ${clock(habit.reminder.time)}` : "Sin aviso", after: `Aviso a las ${clock(action.time)}, solo mientras tengas Nexto abierto`, accept: "Poner el aviso" };
     case "habit_log": return { title, before: "", after: "", accept: "Apuntarlo" };
   }
 }

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { addDays, dayOf, duration, longDay, relativeDay } from "@/domain/dates";
+import { addDays, clock, dayOf, duration, longDay, relativeDay } from "@/domain/dates";
 import type { Entry } from "@/domain/calendar";
 import { repeatText } from "@/domain/calendar";
 import { capitalize } from "@/domain/text";
@@ -40,7 +40,7 @@ export function EntryButton({ entry, showTime = true }: { entry: Entry; showTime
   const movable = !!entry.block && entry.kind !== "forecast" && !done && !entry.task?.repeat;
   return (
     <button type="button" className={`entry entry-${entry.kind}`} data-done={done || undefined} draggable={movable} onDragStart={(event) => { event.dataTransfer.setData("text/nexto-block", entry.block!.id); event.dataTransfer.effectAllowed = "move"; }} onClick={() => show(entry)}>
-      <small>{done ? (entry.habit ? "Apuntado" : "Hecho") : kindOf(entry)}{showTime && entry.start ? ` ${entry.start}` : ""}</small><span>{entry.title}</span>
+      <small>{done ? (entry.habit ? "Apuntado" : "Hecho") : kindOf(entry)}{showTime && entry.start ? ` ${clock(entry.start)}` : ""}</small><span>{entry.title}</span>
     </button>
   );
 }
@@ -71,7 +71,7 @@ function HabitDialog({ entry, habit, onClose }: { entry: Entry; habit: Habit; on
   const [moving, setMoving] = useState(false);
   return (
     <Dialog label={habit.name} onClose={onClose}>
-      <p className="dialog-kind">Hábito, {relativeDay(entry.day, today)}{entry.start ? ` a las ${entry.start}` : ""}, {duration(entry.minutes)}</p>
+      <p className="dialog-kind">Hábito, {relativeDay(entry.day, today)}{entry.start ? ` a las ${clock(entry.start)}` : ""}, {duration(entry.minutes)}</p>
       <h2>{habit.name}</h2>
       {moving && block ? <SlotForm slot={block} today={today} label="Guardar" onSave={(slot) => { app.reserveHabit(habit.id, slot, block.id); onClose(); }} onCancel={() => setMoving(false)} /> : <div className="choices">
         {entry.open && entry.day <= today && <button type="button" className="button primary" onClick={() => { app.logHabit(habit.id, { do: "done" }, entry.day); onClose(); }}>Hecho</button>}
@@ -91,7 +91,7 @@ function TaskDialog({ entry, task, onClose }: { entry: Entry; task: Task; onClos
   const then = (action: () => void) => () => { action(); onClose(); };
   return (
     <Dialog label={task.title} onClose={onClose}>
-      <p className="dialog-kind">{KIND[entry.kind]}, {relativeDay(entry.day, today)}{entry.start ? ` a las ${entry.start}` : ""}{entry.minutes ? `, ${duration(entry.minutes)}` : ""}</p>
+      <p className="dialog-kind">{KIND[entry.kind]}, {relativeDay(entry.day, today)}{entry.start ? ` a las ${clock(entry.start)}` : ""}{entry.minutes ? `, ${duration(entry.minutes)}` : ""}</p>
       <h2>{task.title}</h2>
       {task.repeat && <p className="muted">{repeatText(task.repeat)}{entry.kind === "forecast" ? ". Esta es una previsión: se crea cuando toque." : ""}</p>}
       {moving && block ? <WhenEditor task={task} block={block} onDone={onClose} /> : <div className="choices">
@@ -114,7 +114,7 @@ function AddDialog({ slot, onClose }: { slot: Slot; onClose: () => void }) {
   const options = ranking.filter(({ task }) => !planned.has(task.id)).slice(0, 6);
   return (
     <Dialog label="Poner algo en el calendario" onClose={onClose}>
-      <h2>{capitalize(longDay(slot.day))}{slot.start ? `, ${slot.start}` : ""}</h2>
+      <h2>{capitalize(longDay(slot.day))}{slot.start ? `, ${clock(slot.start)}` : ""}</h2>
       <QuickAdd label="Algo nuevo" plan={slot} onAdded={onClose} autoFocus />
       {options.length > 0 && <><p className="muted">O algo que ya tienes:</p><ul className="pick">{options.map(({ task }) => <li key={task.id}><button type="button" onClick={() => { schedule(task.id, { ...slot, minutes: Math.min(120, task.estimateMin) }); onClose(); }}><span>{task.title}</span><small>{duration(Math.min(120, task.estimateMin))}</small></button></li>)}</ul></>}
     </Dialog>

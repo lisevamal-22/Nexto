@@ -1,4 +1,5 @@
 "use client";
+import { weekOrder } from "@/domain/dates";
 import { useState } from "react";
 import { ruleOf, ruleText } from "@/domain/habits";
 import type { HabitRule } from "@/domain/types";
@@ -6,8 +7,10 @@ import type { HabitRule } from "@/domain/types";
 const DAYS: [number, string, string][] = [[1, "L", "Lunes"], [2, "M", "Martes"], [3, "X", "Miércoles"], [4, "J", "Jueves"], [5, "V", "Viernes"], [6, "S", "Sábado"], [0, "D", "Domingo"]];
 const KINDS: [HabitRule["kind"], string][] = [["weekdays", "Ciertos días de la semana"], ["weekly", "Unas veces por semana, el día que sea"], ["every", "Cada varios días"], ["flexible", "Más o menos cada cierto tiempo"]];
 
+const week = () => weekOrder().map((index) => DAYS.find(([day]) => day === index)!);
+export const weekdayNames = () => week().map(([day, , name]) => [day, name] as const);
 export function DaysPicker({ days, onChange, label = "Días" }: { days: number[]; onChange: (days: number[]) => void; label?: string }) {
-  return <fieldset className="week-picker"><legend className="sr-only">{label}</legend>{DAYS.map(([day, letter, name]) => <label key={day}><input type="checkbox" checked={days.includes(day)} onChange={(event) => onChange(event.target.checked ? [...days, day] : days.filter((item) => item !== day))} /><span aria-hidden="true">{letter}</span><span className="sr-only">{name}</span></label>)}</fieldset>;
+  return <fieldset className="week-picker"><legend className="sr-only">{label}</legend>{week().map(([day, letter, name]) => <label key={day}><input type="checkbox" checked={days.includes(day)} onChange={(event) => onChange(event.target.checked ? [...days, day] : days.filter((item) => item !== day))} /><span aria-hidden="true">{letter}</span><span className="sr-only">{name}</span></label>)}</fieldset>;
 }
 function Amount({ value, onChange, min = 1, max = 365, ...rest }: { value: number; onChange: (value: number) => void; min?: number; max?: number; "aria-label"?: string }) {
   const [draft, setDraft] = useState(String(value));

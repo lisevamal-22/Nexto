@@ -1,4 +1,4 @@
-import { dayOf } from "../dates";
+import { dayOf, zonesVersion } from "../dates";
 import { dayPartOf } from "../dayparts";
 import { isTreatment } from "../habits";
 import type { ActivityEvent, Category, DayPart, Energy, Habit, HabitLog, Snapshot, Task } from "../types";
@@ -48,13 +48,17 @@ export interface Facts {
 }
 
 const days = new Map<string, string>(), parts = new Map<string, DayPart | "night">();
+let version = zonesVersion;
+function fresh() { if (version !== zonesVersion) { version = zonesVersion; days.clear(); parts.clear(); } }
 /** Turning instants into local days is the slow part, and it never changes. */
 export function localDay(at: string): string {
+  fresh();
   let day = days.get(at);
   if (!day) { if (days.size > 100_000) days.clear(); days.set(at, day = dayOf(new Date(at))); }
   return day;
 }
 export function localPart(at: string): DayPart | "night" {
+  fresh();
   let part = parts.get(at);
   if (!part) { if (parts.size > 100_000) parts.clear(); parts.set(at, part = dayPartOf(new Date(at))); }
   return part;

@@ -20,7 +20,7 @@ const say = (text: string, snapshot = world(), focus: string | null = null) => {
   const understood = understandLocally({ text, today: "2026-12-24", focus, tasks: Object.values(snapshot.tasks).map(({ id, title }) => ({ ref: id, title })) });
   return { understood, turn: converse(understood, context(snapshot)) };
 };
-const model = (over: Partial<Understood>): Understood => ({ urgent_help: false, emotion: "none", reply: "Vale.", new_items: [], task_actions: [], project_actions: [], habit_actions: [], asks_day: null, asks_app: null, asks_item: null, asks_period: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, ...over });
+const model = (over: Partial<Understood>): Understood => ({ urgent_help: false, emotion: "none", reply: "Vale.", new_items: [], task_actions: [], project_actions: [], habit_actions: [], asks_day: null, asks_app: null, asks_item: null, asks_period: null, app_request: null, wants_next: false, hypothetical: null, tone_request: null, energy_request: null, best_time: null, ...over });
 const LONG = "Mañana tengo que mandar la propuesta a Laura, terminar la presentación, estudiar inglés y ordenar mi cuarto. Estoy agobiada y no sé por dónde empezar";
 
 describe("escenarios en modo demo", () => {
@@ -88,8 +88,8 @@ describe("escenarios en modo demo", () => {
   it("hipótesis, recordatorios, tono, energía y horario", () => {
     expect(say("Igual algún día me mudo").turn).toMatchObject({ actions: [], block: { type: "choice" } });
     const reminder = say("Que no se me olvide el paraguas mañana").turn;
-    expect(reminder.actions[0]).toMatchObject({ type: "create", drafts: [{ title: "Acordarme del paraguas", deadline: "2026-12-25" }] });
-    expect(reminder.reply).toMatch(/no puedo avisarte/);
+    expect(reminder.actions[0]).toMatchObject({ type: "create", drafts: [{ title: "Acordarme del paraguas", deadline: null, reminder: { day: "2026-12-25", time: "09:00" } }] });
+    expect(reminder.reply).toMatch(/Te aviso mañana a las 09:00/);
     expect(say("Sé más directo").understood.tone_request).toBe("direct");
     expect(say("Hoy tengo poca energía").understood.energy_request).toBe("low");
     expect(say("Estoy agotada").understood.energy_request).toBeNull();

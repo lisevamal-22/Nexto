@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo } from "react";
-import { dayOf } from "@/domain/dates";
+import { clock, dayOf } from "@/domain/dates";
 import { byMoment, habitsToday, historyOf, isDue, isLive, isRoutineDay, logOn, nextDay, planAt, routineDay } from "@/domain/habits";
 import type { Habit } from "@/domain/types";
 import { preferencesOf, useApp } from "@/state/app-store";
@@ -36,5 +36,5 @@ export function WeekRoutines({ day, today }: { day: string; today: string }) {
   const snapshot = useApp((state) => state.snapshot);
   if (!preferencesOf(snapshot).habitsInCalendar) return null;
   const routines = Object.values(snapshot.routines).filter((routine) => routine.time && isRoutineDay(routine, day)).sort(byMoment);
-  return <>{routines.map((routine) => { const progress = routineDay(routine, snapshot, day); return <Link key={routine.id} href={`/habitos/rutina/${routine.id}`} className="entry entry-routine"><small>Rutina {routine.time}{day <= today && progress.done > 0 ? `, ${dayProgress(progress)}` : ""}</small><span>{routine.name}</span></Link>; })}</>;
+  return <>{routines.map((routine) => { const progress = routineDay(routine, snapshot, day); return <Link key={routine.id} href={`/habitos/rutina/${routine.id}`} className="entry entry-routine"><small>Rutina {clock(routine.time!)}{day <= today && progress.done > 0 ? `, ${dayProgress(progress)}` : ""}</small><span>{routine.name}</span></Link>; })}</>;
 }

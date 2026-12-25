@@ -1,4 +1,4 @@
-import { shortDay, timeOf } from "../dates";
+import { clock, shortDay, timeOf } from "../dates";
 import { achievementOf } from "../achievements";
 import type { Snapshot } from "../types";
 import { factsIn, factsOf, localDay as spanDay, within, type Fact, type Facts, type Kind, type Span } from "./facts";
@@ -34,7 +34,7 @@ export interface Figure { id: MetricId; value: number; /** Done in part, apart f
 
 export const hrefOf = (fact: Pick<Fact, "taskId" | "habitId">) => (fact.taskId ? `/tareas/${fact.taskId}` : fact.habitId ? `/habitos/${fact.habitId}` : null);
 export function rowOf(fact: Fact): Row {
-  return { id: fact.id, title: fact.title ?? GONE, detail: [shortDay(fact.day), fact.at && `a las ${timeOf(new Date(fact.at))}`, fact.of && `en «${fact.of}»`].filter(Boolean).join(", "), href: hrefOf(fact) };
+  return { id: fact.id, title: fact.title ?? GONE, detail: [shortDay(fact.day), fact.at && `a las ${clock(timeOf(new Date(fact.at)))}`, fact.of && `en «${fact.of}»`].filter(Boolean).join(", "), href: hrefOf(fact) };
 }
 
 /** Everything a view needs, worked out once. */

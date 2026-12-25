@@ -111,10 +111,36 @@ Decisions taken where the specification left room.
 | What the user looks at in Análisis is not recorded | It is not activity |
 | Browser database version 6 adds `insights`; backups from versions 3 to 5 are still read | Nothing saved before may be lost |
 
+## Phase 7
+
+| Decision | Reason |
+|---|---|
+| All preferences in one record, checked one by one when read | A damaged or future value loses only itself |
+| Lists keep the order and steps stay open as they were; the smart order and folded steps are choices | Updating should not change a screen someone knows |
+| Changing the zone applies from that moment. The history keeps the zone it was lived in | A past day must not change its figures |
+| An appointment keeps the time written when the zone changes, and is shown to review | Nobody knows if it was here or there |
+| A different load, breathing room or duration changes proposals, not what is planned | The user already decided that |
+| On days off, work goes down in "Siguiente paso", except with a confirmed deadline close | Rest without losing something real |
+| Notices of appointments and deadlines are on; planned time, reviews and others are off | Missing an appointment has a cost, the rest is noise |
+| At most six a day of the app's own, ten minutes apart. The rest wait in the bell | Few enough to be looked at |
+| What went by with everything closed goes to the bell, five at most, with one line in Inicio | Nothing pops up all at once on return |
+| Only when a notice is saved is that moment marked as looked at | Closing the page in between lost some |
+| The confirmed deadline is announced the day before, at the start of the day | With time to do something, and once |
+| Notices are deleted after 30 days | It is a bell, not a history |
+| Whether a review was done is not stored | It would become one more thing to keep up with |
+| One proposal a week at most, each a single time | The app should not ask for attention |
+| "Llevar a mi calendario" gives a file that is a copy | The only way to ring with everything closed, without a server |
+| Dark theme with its own colours for charts, checked for colour blindness, not inverted | Inverted blues are not told apart |
+| Browser database version 7 adds `notices`; backups from versions 3 to 6 are still read | Nothing saved before may be lost |
+
+### What notices with the app closed would need
+
+A server that knows the time of each notice, a service worker, Web Push keys, the browser's permission, and an account to know whose they are. On iPhone, also adding Nexto to the home screen. The server would hold what is private today, so it has to be decided together with accounts. `duesBetween` and `decide` do not touch the screen and could run there.
+
 ## Before putting it online
 
 `/api/assistant` has no login or usage limit yet. With an API key configured, anyone who can open the site can spend it. Keep it local or behind a password until accounts arrive.
 
 ## Measuring the real AI
 
-`src/ai/eval/messages.ts` holds 85 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.
+`src/ai/eval/messages.ts` holds 97 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

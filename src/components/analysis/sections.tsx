@@ -12,7 +12,7 @@ import { groupsBy, leadText, leadTime, measured, MIN_MEASURED, outcomes, precisi
 import { byEnergy, byHour, byPart, byWeekday, calendar, covered, MIN_DECLARED, MIN_TIMED } from "@/domain/analytics/time";
 import { decimal, ENERGY_NAMES, join, plainWeekday, plural } from "@/domain/analytics/words";
 import type { Kind } from "@/domain/analytics/facts";
-import { duration, longDay, shortDay } from "@/domain/dates";
+import { duration, longDay, shortDay, shortMonth } from "@/domain/dates";
 import { CATEGORIES, type Energy } from "@/domain/types";
 
 /** `paper` draws everything still and with textures, for the report. */
@@ -20,8 +20,7 @@ export interface View { world: World; grain: Grain; paper?: boolean }
 export const PAPER = 640;
 const wide = (paper?: boolean) => (paper ? PAPER : undefined);
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const month = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UTC" });
-const labelOf = ({ from }: Bucket, grain: Grain, single = false) => (grain === "mes" ? month.format(new Date(`${from}T00:00:00Z`)) : single ? `${Number(from.slice(8))}` : `${Number(from.slice(8))}/${Number(from.slice(5, 7))}`);
+const labelOf = ({ from }: Bucket, grain: Grain, single = false) => (grain === "mes" ? shortMonth(from) : single ? `${Number(from.slice(8))}` : `${Number(from.slice(8))}/${Number(from.slice(5, 7))}`);
 const bucketText = (bucket: Bucket, grain: Grain, today: string) => capital(grain === "dia" ? longDay(bucket.from) : spanText(bucket, today)) + (bucket.cut && grain !== "dia" ? " (sin acabar)" : "");
 const counts = (values: Partial<Record<SeriesKey, number>>) => { const said = [values.step && plural(values.step, "paso", "pasos"), values.task && plural(values.task, "tarea", "tareas"), values.habit && `${plural(values.habit, "vez", "veces")} con hábitos`].filter((part): part is string => !!part); return said.length ? join(said) : "nada apuntado"; };
 
@@ -33,7 +32,7 @@ export function Activity({ world, grain, paper, keys = ["step", "task", "habit"]
   const list = world.list.filter((fact) => keys.includes(fact.kind)), series = activityBy(list, world.period, grain), { first } = world.facts, known = series.filter(({ to }) => first && to >= first);
   const total = (item: (typeof series)[number]) => keys.reduce((sum, key) => sum + item[key], 0), busy = series.filter((item) => total(item) > 0), top = [...busy].sort((a, b) => total(b) - total(a))[0];
   const unit = { dia: "días", semana: "semanas", mes: "meses" }[grain], ties = busy.filter((item) => total(item) === total(top!)).length;
-  const answer = !list.length ? `No hay nada apuntado ${spanText(world.period, world.today)}.` : `${busy.length === known.length ? known.length === 1 ? "Hay algo apuntado" : `Hay algo apuntado ${{ dia: "todos los días", semana: "todas las semanas", mes: "todos los meses" }[grain]}` : `Hay algo apuntado en ${busy.length} de ${known.length} ${unit}`}${first && first > world.period.from ? `, desde el ${shortDay(first)}` : ""}${ties === 1 && busy.length > 1 ? `. ${grain === "dia" ? "El día con más" : grain === "semana" ? "La semana con más" : "El mes con más"}: ${grain === "dia" ? longDay(top!.from) : grain === "mes" ? month.format(new Date(`${top!.from}T00:00:00Z`)) : spanText(top!, world.today)}, con ${total(top!)}` : ""}.`;
+  const answer = !list.length ? `No hay nada apuntado ${spanText(world.period, world.today)}.` : `${busy.length === known.length ? known.length === 1 ? "Hay algo apuntado" : `Hay algo apuntado ${{ dia: "todos los días", semana: "todas las semanas", mes: "todos los meses" }[grain]}` : `Hay algo apuntado en ${busy.length} de ${known.length} ${unit}`}${first && first > world.period.from ? `, desde el ${shortDay(first)}` : ""}${ties === 1 && busy.length > 1 ? `. ${grain === "dia" ? "El día con más" : grain === "semana" ? "La semana con más" : "El mes con más"}: ${grain === "dia" ? longDay(top!.from) : grain === "mes" ? shortMonth(top!.from) : spanText(top!, world.today)}, con ${total(top!)}` : ""}.`;
   const columns = series.map((item): Column => ({ label: labelOf(item, grain, grain === "dia" && world.period.from.slice(0, 7) === world.period.to.slice(0, 7)), values: item, unknown: !first || item.to < first, text: `${bucketText(item, grain, world.today)}: ${!first || item.to < first ? "sin datos" : counts(Object.fromEntries(keys.map((key) => [key, item[key]])))}` }));
   return (
     <Figure title={title} answer={answer} metric="days" still={paper} rows={list.map(rowOf)} table={{ head: ["Cuándo", ...keys.map((key) => ({ step: "Pasos", task: "Tareas", habit: "Hábitos" })[key])], rows: series.map((item) => [bucketText(item, grain, world.today), ...keys.map((key) => item[key])]) }}>

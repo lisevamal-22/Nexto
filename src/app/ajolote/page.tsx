@@ -41,7 +41,7 @@ export default function Page() {
       </div>
       {open && <Decorate items={items} trying={trying} setTrying={setTrying} fresh={fresh.map((item) => item.id)} />}
       {points ? <><LevelLine rewards={snapshot.rewards} /><Achievements snapshot={snapshot} today={today} /><Latest snapshot={snapshot} today={today} /><HowItWorks /><Origins snapshot={snapshot} today={today} /></>
-        : <p className="points-off">Los puntos, niveles y logros están apagados, así que todo lo del cuarto es tuyo. <Link href="/ajustes#ajolote">Cambiarlo en Ajustes</Link></p>}
+        : <p className="points-off">Los puntos, niveles y logros están apagados, así que todo lo del cuarto es tuyo. <Link href="/configuracion/ajolote#puntos">Cambiarlo en Configuración</Link></p>}
     </div>
   );
 }

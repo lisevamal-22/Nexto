@@ -1,6 +1,6 @@
 import { toMinutes, dayOf, timeOf, daysBetween } from "./dates";
 import { habitsToday, isMoment, isTreatment, logOn, planAt, routineDay } from "./habits";
-import type { Candidate, Situation } from "./next-move";
+import { energyFor, type Candidate, type Situation } from "./next-move";
 import { affinityAt } from "./patterns";
 import { SCORING } from "./scoring-config";
 import type { ActivityEvent, EffortLevel, Energy, Habit, Routine, Snapshot } from "./types";
@@ -22,7 +22,8 @@ export type Move = Candidate | HabitMove;
 interface Input { snapshot: Pick<Snapshot, "habits" | "habitLogs" | "routines" | "routineLogs" | "blocks">; events: ActivityEvent[]; energy: Energy; now: Date; skipped?: ReadonlySet<string>; situation?: Situation }
 
 /** Habits that suit this moment. Never one already done, skipped, paused or not due. */
-export function rankHabits({ snapshot, events, energy, now, skipped, situation = {} }: Input): HabitMove[] {
+export function rankHabits({ snapshot, events, energy: declared, now, skipped, situation = {} }: Input): HabitMove[] {
+  const energy = energyFor(declared, situation.taste), weight = SCORING.energyWeight[situation.taste?.energyWeight ?? "normal"];
   const today = dayOf(now), minute = toMinutes(timeOf(now)), { habit: weights } = SCORING;
   const { routines, open } = habitsToday(snapshot, now);
   const affinity = affinityAt(events, now);
@@ -33,7 +34,7 @@ export function rankHabits({ snapshot, events, energy, now, skipped, situation =
     const inSlot = !!slot?.start && minute >= toMinutes(slot.start) - 15 && minute < toMinutes(slot.start) + slot.minutes;
     const near = !!habit.time && Math.abs(minute - toMinutes(habit.time)) <= 60;
     const half = logOn(snapshot.habitLogs, habit.id, today)?.state === "partial";
-    const score = weights.base + SCORING.energyFit[energy][small ? "low" : habit.effort] + (small ? weights.smallVersion : 0) + (routine ? weights.routineMoment : 0) + (near ? weights.preferredTime : 0)
+    const score = weights.base + SCORING.energyFit[energy][small ? "low" : habit.effort] * weight + (small ? weights.smallVersion : 0) + (routine ? weights.routineMoment : 0) + (near ? weights.preferredTime : 0)
       + (inSlot ? SCORING.plan.now : slot ? SCORING.plan.today : 0) + (half ? SCORING.inProgress : 0)
       + (affinity && affinity.category === habit.category && !situation.ignored?.has(affinity.key) ? affinity.share * SCORING.preferenceMax : 0);
     const { kind } = planAt(habit, today).rule;
@@ -56,9 +57,9 @@ export function rankHabits({ snapshot, events, energy, now, skipped, situation =
 }
 
 /** Tasks and habits in one list. A close date always goes before any habit. */
-export function mergeMoves(tasks: Candidate[], habits: HabitMove[], now: Date): Move[] {
+export function mergeMoves(tasks: Candidate[], habits: HabitMove[], now: Date, deadlines = true): Move[] {
   const today = dayOf(now);
-  const urgent = tasks.filter(({ task }) => task.deadline && task.deadlineConfirmed && daysBetween(today, task.deadline) <= SCORING.habit.urgentDays);
+  const urgent = !deadlines ? [] : tasks.filter(({ task }) => task.deadline && task.deadlineConfirmed && daysBetween(today, task.deadline) <= SCORING.habit.urgentDays);
   const ceiling = Math.min(Infinity, ...urgent.map((candidate) => candidate.score));
   const place = (move: Move) => (move.kind === "habit" ? Math.min(move.score, ceiling - 0.01) : move.score);
   return [...tasks, ...habits].sort((a, b) => place(b) - place(a) || a.id.localeCompare(b.id));

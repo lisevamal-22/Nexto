@@ -1,4 +1,5 @@
 "use client";
+import { clock } from "@/domain/dates";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
@@ -32,7 +33,7 @@ export function HabitCreate({ autoFocus, start = "" }: { autoFocus?: boolean; st
       <label className="sr-only" htmlFor={id}>Hábito nuevo</label>
       <div className="quick-row"><Plus size={20} aria-hidden /><input id={id} autoFocus={autoFocus} autoComplete="off" placeholder="Leer 3 veces por semana" value={text} maxLength={160} onChange={(event) => { setText(event.target.value); if (!event.target.value) reset(); }} /><button type="submit" className="button" disabled={!read.name}>Crear</button></div>
       {read.name && <div className="habit-read">
-        <p role="status">{rule ? <><strong>{read.name}</strong>, {ruleText(rule).toLowerCase()}{read.measure ? `, ${measureText(read.measure)}` : ""}{read.time ? `, hacia las ${read.time}` : ""}.</> : asked ? "¿Cada cuánto te gustaría?" : "¿Cada cuánto? Puedes escribirlo o elegirlo aquí."} {rule && <button type="button" className="text-button" aria-expanded={editing} onClick={() => { setChosen(rule); setEditing(!editing); }}>Cambiar la frecuencia</button>}</p>
+        <p role="status">{rule ? <><strong>{read.name}</strong>, {ruleText(rule).toLowerCase()}{read.measure ? `, ${measureText(read.measure)}` : ""}{read.time ? `, hacia las ${clock(read.time)}` : ""}.</> : asked ? "¿Cada cuánto te gustaría?" : "¿Cada cuánto? Puedes escribirlo o elegirlo aquí."} {rule && <button type="button" className="text-button" aria-expanded={editing} onClick={() => { setChosen(rule); setEditing(!editing); }}>Cambiar la frecuencia</button>}</p>
         {!rule && <div className="choices">{COMMON.map(([label, option], index) => <button key={label} ref={index ? undefined : first} type="button" className="button" onClick={() => setChosen(option)}>{label}</button>)}<button type="button" className="button quiet" onClick={() => { setChosen(ruleOf({ kind: "every" })); setEditing(true); }}>Otra</button></div>}
         {editing && chosen && <RuleFields rule={chosen} onChange={setChosen} />}
         <button type="button" className="text-button" hidden={!rule} onClick={() => { if (!rule) return; const made = addHabit({ name: read.name, rule, measure: read.measure, time: read.time }); if (made) router.push(`/habitos/${made}`); }}>Crear y ver los detalles</button>

@@ -161,7 +161,7 @@ export function organizeLocally(text: string, today: string, tone: Tone): Organi
       first_step: type === "task" ? guess.first.title : type === "intention" ? intentionStep(idea) : null,
       first_step_min: guess.first.minutes,
       project_steps: type === "project" ? PROJECT_STEPS.find(([re]) => re.test(plain(idea)))?.[1] ?? ["Escribir qué tendría que pasar para darlo por hecho", "Apuntar los tres primeros pasos", "Poner una fecha aproximada"] : [],
-      depends_on: null,
+      remind: null, depends_on: null,
     };
   });
   return { urgent_help: false, reply: reply(items, tone), items };

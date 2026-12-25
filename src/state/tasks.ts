@@ -9,7 +9,8 @@ import { withRelations, wouldLoop } from "@/domain/relations";
 import { currentStep, guessCategory, insertStep, shorterStep, smallerStep } from "@/domain/steps";
 import { capitalize } from "@/domain/text";
 import type { Task } from "@/domain/types";
-import { collectionOf, findItem, itemTitle } from "./selectors";
+import { workDayFrom } from "@/domain/preferences";
+import { collectionOf, findItem, itemTitle, preferencesOf } from "./selectors";
 import { SILENT, type AppState, type Core } from "./types";
 
 type Tasks = Pick<AppState, "makeSmaller" | "editSteps" | "shortenStep" | "begin" | "completeStep" | "enoughForToday" | "finish" | "postpone" | "postponeUntil" | "archive" | "restore" | "addTask" | "setStatus" | "toggleStep" | "toggleHalf" | "stepToTask" | "addDependency" | "removeDependency" | "deleteForever" | "editTask" | "rename" | "reclassify" | "removeItem" | "applyRescue">;
@@ -19,6 +20,7 @@ const partly = (task: Task) => { const progress = taskProgress(task); return pro
 const addMinutes = (task: Task, minutes: number | null) => (minutes === null ? task.actualMin : (task.actualMin ?? 0) + minutes);
 
 export function tasksSlice({ set, get, uid, tools, base, commit, persist, event, withTask, newTask }: Core): Tasks {
+  const nextWeek = (today: string) => workDayFrom(preferencesOf(get().snapshot), nextMonday(today), addDays);
   function finish(task: Task, minutes: number | null) {
     commit(finishTask({ ...task, actualMin: addMinutes(task, minutes) }, get().snapshot, tools(), minutes), { summary: `Terminaste «${task.title}»`, why: "La diste por terminada.", toast: task.repeat ? "Hecha. La siguiente ya está en su día." : "Tarea terminada.", moment: "task" });
   }
@@ -61,7 +63,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
     finish: (taskId) => withTask(taskId, (task) => finish(task, null)),
     postpone: (taskId, delay) => withTask(taskId, (task) => {
       const today = dayOf(new Date());
-      const until = delay === "later" ? new Date(Date.now() + 3 * 3_600_000).toISOString() : instantAt(delay === "tomorrow" ? addDays(today, 1) : nextMonday(today), 6);
+      const until = delay === "later" ? new Date(Date.now() + 3 * 3_600_000).toISOString() : instantAt(delay === "tomorrow" ? addDays(today, 1) : nextWeek(today), 6);
       const label = { later: "Te lo vuelvo a proponer en unas horas.", tomorrow: "Lo dejamos para mañana.", week: "Lo dejamos para la semana que viene." }[delay];
       commit(postponeTask(task, until, get().snapshot, tools()), { summary: `Dejaste «${task.title}» para más adelante`, why: "Elegiste «Ahora no». La fecha límite no cambia.", toast: label });
     }),
@@ -180,7 +182,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
         if (!task || !isOpen(task)) continue;
         const step = decision === "smaller" ? smallerStep(task) ?? shorterStep(currentStep(task)) : null;
         const day = decision.startsWith("date:") ? decision.slice(5) : null;
-        if (decision === "later") { count.later++; changes.push(postponeTask(task, instantAt(nextMonday(today), 6), snapshot, tools())); }
+        if (decision === "later") { count.later++; changes.push(postponeTask(task, instantAt(nextWeek(today), 6), snapshot, tools())); }
         else if (decision === "drop") { count.drop++; changes.push({ tasks: { [id]: { ...task, status: "archived" } }, events: event("archived", task) }); }
         else if (isDay(day)) { count.date++; changes.push({ tasks: { [id]: { ...task, deadline: day, deadlineConfirmed: true } } }); }
         else if (step) { count.smaller++; changes.push({ tasks: { [id]: insertStep(task, step, uid()) } }); }

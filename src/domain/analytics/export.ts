@@ -1,4 +1,4 @@
-import { timeOf } from "../dates";
+import { clock, writtenDay, timeOf } from "../dates";
 import { covered } from "./time";
 import { within } from "./facts";
 import type { World } from "./metrics";
@@ -21,7 +21,7 @@ const KIND = { step: "Paso", task: "Tarea", habit: "Hábito" } as const;
 export function actionsCsv(given: World, choices: Choices): string {
   const world = shared(given, choices), name = (text: string | null) => (choices.anonymous ? "" : text ?? GONE);
   return toCsv([["Día", "Hora", "Tipo", "Hecho", "Nombre", "Tarea", "Área", "Proyecto", "Minutos medidos", "Energía declarada"], ...world.list.map((fact) => [
-    fact.day, fact.at ? timeOf(new Date(fact.at)) : null, KIND[fact.kind], fact.half ? "A medias" : "Entero", name(fact.title), fact.kind === "step" ? name(fact.of) : null, fact.category,
+    writtenDay(fact.day), fact.at ? clock(timeOf(new Date(fact.at))) : null, KIND[fact.kind], fact.half ? "A medias" : "Entero", name(fact.title), fact.kind === "step" ? name(fact.of) : null, fact.category,
     fact.projectId ? name(world.snapshot.projects[fact.projectId]?.name ?? null) : null, fact.minutes, fact.energy ? ENERGY_NAMES[fact.energy] : null])]);
 }
 /** One row for each day since there is data. */

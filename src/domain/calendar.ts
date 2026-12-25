@@ -1,4 +1,5 @@
-import { addDays, addMonths, dayOf, daysBetween, mondayOf, timeOf, toMinutes, toTime, weekday } from "./dates";
+import { addDays, addMonths, dayOf, daysBetween, mondayOf, timeOf, toMinutes, toTime, weekday, weekStart } from "./dates";
+import { hoursOn, isWorkDay, preferencesOf } from "./preferences";
 import { isOpen } from "./progress";
 import type { Habit, Repeat, ScheduledBlock, Snapshot, Task } from "./types";
 
@@ -91,11 +92,14 @@ export function progressDays(snapshot: Pick<Snapshot, "events" | "habitLogs">): 
   for (const log of Object.values(snapshot.habitLogs)) if (log.state !== "skipped") days.add(log.day);
   return days;
 }
+/** From Monday, for counts. */
 export const weekDays = (day: string) => Array.from({ length: 7 }, (_, index) => addDays(mondayOf(day), index));
-/** Whole weeks, from Monday, that cover the month. */
+/** As the user wants to see it. */
+export const drawnWeek = (day: string) => Array.from({ length: 7 }, (_, index) => addDays(weekStart(day), index));
+/** Whole weeks that cover the month, to draw it. */
 export function monthDays(day: string): string[] {
   const first = `${day.slice(0, 7)}-01`;
-  const start = mondayOf(first), end = addDays(mondayOf(addDays(addMonths(first, 1), -1)), 6);
+  const start = weekStart(first), end = addDays(weekStart(addDays(addMonths(first, 1), -1)), 6);
   return Array.from({ length: daysBetween(start, end) + 1 }, (_, index) => addDays(start, index));
 }
 
@@ -104,11 +108,12 @@ export function monthDays(day: string): string[] {
 export interface Gap { start: string; minutes: number }
 const timed = (entries: Entry[]) => entries.filter((entry) => entry.start !== null && entry.kind !== "deadline" && entry.open).map((entry) => { const start = toMinutes(entry.start!); return { start, end: start + entry.minutes }; }).sort((a, b) => a.start - b.start);
 /** Free stretches of 15 minutes or more between two hours. */
-export function freeGaps(entries: Entry[], from: string, to: string): Gap[] {
+/** `buffer`: minutes left free around what is already there. */
+export function freeGaps(entries: Entry[], from: string, to: string, buffer = 0): Gap[] {
   const gaps: Gap[] = [];
   let at = toMinutes(from);
   const end = toMinutes(to);
-  for (const busy of [...timed(entries), { start: end, end }]) {
+  for (const busy of [...timed(entries).map((entry) => ({ start: entry.start - buffer, end: entry.end + buffer })), { start: end, end }]) {
     const until = Math.min(busy.start, end);
     if (until - at >= 15) gaps.push({ start: toTime(at), minutes: until - at });
     at = Math.max(at, busy.end);
@@ -118,8 +123,9 @@ export function freeGaps(entries: Entry[], from: string, to: string): Gap[] {
 export type Load = "free" | "light" | "balanced" | "full" | "over";
 export const LOAD_TEXT: Record<Load, string> = { free: "libre", light: "ligero", balanced: "equilibrado", full: "lleno", over: "lleno" };
 export const plannedMinutes = (entries: Entry[]) => entries.filter((entry) => entry.kind !== "deadline" && entry.open).reduce((sum, entry) => sum + entry.minutes, 0);
-export function loadOf(entries: Entry[], from: string, to: string): Load {
-  const minutes = plannedMinutes(entries), share = minutes / Math.max(60, toMinutes(to) - toMinutes(from));
+/** `most`: minutes the user wants in a day, or null for what its hours allow. */
+export function loadOf(entries: Entry[], from: string, to: string, most: number | null = null): Load {
+  const minutes = plannedMinutes(entries), share = minutes / (most ?? Math.max(60, toMinutes(to) - toMinutes(from)));
   return minutes === 0 ? "free" : share < 0.35 ? "light" : share < 0.75 ? "balanced" : share <= 1 ? "full" : "over";
 }
 /** Timed entries in order, with the ones that overlap together so they can go side by side. */
@@ -158,3 +164,24 @@ export function nextAppointment(snapshot: Pick<Snapshot, "tasks" | "blocks">, no
 export function isPastAppointment(task: Task, blocks: ScheduledBlock[], today: string): boolean {
   return task.appointment && !task.repeat && blocks.length > 0 && blocks.every((block) => block.day < today);
 }
+
+/** Days, or free hours, that could suit something of that length. Only proposals: anything can be put anywhere. */
+export function proposeTimes(snapshot: Snapshot, { minutes, work, now }: { minutes: number; work: boolean; now: Date }, count = 3): { day: string; start: string | null }[] {
+  const preferences = preferencesOf(snapshot), today = dayOf(now), last = addDays(today, 13);
+  const byDay = new Map<string, Entry[]>();
+  for (const entry of entriesBetween(snapshot, today, last, today)) byDay.set(entry.day, [...(byDay.get(entry.day) ?? []), entry]);
+  const found: { day: string; start: string | null }[] = [];
+  for (let day = today; day <= last && found.length < count; day = addDays(day, 1)) {
+    if (work && !isWorkDay(preferences, day)) continue;
+    const entries = byDay.get(day) ?? [], { start, end } = hoursOn(preferences, day);
+    const from = day === today ? later(start, toTime(Math.min(1439, Math.ceil((toMinutes(timeOf(now)) + 1) / 15) * 15))) : start;
+    const room = preferences.dayLoad ?? toMinutes(end) - toMinutes(start);
+    if (plannedMinutes(entries) + minutes > room || toMinutes(end) - toMinutes(from) < minutes) continue;
+    const hours = work && preferences.workStart && preferences.workEnd ? { from: later(from, preferences.workStart), to: preferences.workEnd < end ? preferences.workEnd : end } : { from, to: end };
+    const gap = hours.from < hours.to ? freeGaps(entries, hours.from, hours.to, preferences.buffer).find((item) => item.minutes >= minutes) : undefined;
+    if (preferences.planWith === "days") found.push({ day, start: null });
+    else if (gap) found.push({ day, start: gap.start });
+  }
+  return found;
+}
+const later = (a: string, b: string) => (a > b ? a : b);

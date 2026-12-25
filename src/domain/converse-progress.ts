@@ -30,7 +30,7 @@ export function aboutProgress(question: Question, phrase: string | null, snapsho
   const points = snapshot.preferences.me?.points ?? true;
   if (question === "week") return week(snapshot, today);
   const named = phrase ? appItem(phrase) : null;
-  if (!points) return named?.item ? { text: `Ya tienes ${named.item.text}. Puedes ponerlo desde «Decorar».`, option: ROOM } : { text: "Tienes apagados los puntos, niveles y logros. Puedes volver a verlos en Ajustes.", option: go("Abrir Ajustes", "/ajustes#ajolote") };
+  if (!points) return named?.item ? { text: `Ya tienes ${named.item.text}. Puedes ponerlo desde «Decorar».`, option: ROOM } : { text: "Tienes apagados los puntos, niveles y logros. Puedes volver a verlos en Configuración.", option: go("Abrir Ajustes", "/ajustes#ajolote") };
   const { level, name, points: total } = levelOf(snapshot.rewards);
   const how = `Llegan solos al hacer cosas: ${REWARDS.step} por un paso, ${REWARDS.task} por una tarea, ${REWARDS.habit} por un hábito. A medias también cuenta. No se pierden, y nadie puede ponerlos a mano, tampoco yo.`;
   switch (question) {

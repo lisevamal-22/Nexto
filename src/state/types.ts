@@ -5,7 +5,7 @@ import type { Moment } from "@/domain/companion";
 import type { Obstacle, Situation } from "@/domain/next-move";
 import type { Pattern } from "@/domain/patterns";
 import type { Insight } from "@/domain/analytics/insights";
-import type { DayPart, DraftItem, Energy, EventType, Habit, HabitInput, HabitPlan, HabitRule, ItemType, Measure, Microaction, OpenTasks, Option, Place, Preferences, Project, ProjectStatus, Repeat, Routine, Snapshot, Stored, Task, Tone, Versions } from "@/domain/types";
+import type { DayPart, DraftItem, Energy, EventType, Habit, HabitInput, HabitPlan, HabitRule, ItemType, Measure, Microaction, Notice, OpenTasks, Option, Place, Preferences, Project, ProjectStatus, Repeat, Routine, Snapshot, Stored, Task, TaskReminder, Tone, Versions } from "@/domain/types";
 
 export type Delay = "later" | "tomorrow" | "week";
 export type Decision = "keep" | "later" | "smaller" | "drop" | `date:${string}`;
@@ -13,7 +13,7 @@ export type Decision = "keep" | "later" | "smaller" | "drop" | `date:${string}`;
 export type Scope = "one" | "all";
 export interface When { day: string; start: string | null; minutes: number }
 export interface NewTask { title: string; deadline?: string | null; plan?: { day: string; start: string | null } | null; appointment?: boolean; projectId?: string | null; inbox?: boolean }
-export interface Toast { id: string; text: string; undo: string | null }
+export interface Toast { id: string; text: string; undo: string | null; /** Settings go back by value, so they can always be undone. */ revert?: Partial<Preferences> }
 /** Something worth a small panel. Several at once are only one, and it waits while the user is busy. */
 export interface News { id: string; /** The change that brought it, while it can still be undone. */ undo: string | null; text: string; project: boolean; level: number | null; achievements: string[] }
 export type Outcome = { ok: true } | { ok: false; message: string; canGoOffline?: boolean };
@@ -56,7 +56,28 @@ export interface AppState {
   // Preferences and memory
   setEnergy(energy: Energy): void;
   setTone(tone: Tone): void;
-  setDetectPatterns(on: boolean): void;
+  /** The only way to change a setting. Says "Guardado" and lets it be undone. */
+  configure(patch: Partial<Preferences>, said?: string): void;
+  /** Without a message: for what the page itself already shows. */
+  settle(patch: Partial<Preferences>): void;
+  /** Changes the zone from now on, and shows the coming appointments once. */
+  setZone(zone: string): void;
+  zoneChanged: boolean;
+  closeZoneReview(): void;
+  /** Stops using something known, or uses it again. */
+  useMemory(key: string, on: boolean): void;
+  forgetAll(): void;
+  // Notices
+  /** Stores those nobody has given yet and returns them. */
+  giveNotices(notices: Notice[]): Promise<Notice[]>;
+  readNotices(ids: string[]): void;
+  readAllNotices(): void;
+  removeNotice(id: string): void;
+  deleteNotices(): void;
+  snoozeNotices(ids: string[], at: string): void;
+  setReminder(taskId: string, at: TaskReminder | null): void;
+  /** Deletes every record of this browser and starts again. */
+  deleteEverything(): Promise<void>;
   acceptPattern(pattern: Pattern): void;
   editMemory(key: string, value: string | number): void;
   forget(key: string): void;
@@ -65,7 +86,7 @@ export interface AppState {
   dismissInsight(insight: Insight): void;
   /** Forgets a kept one, or lets a dismissed one come back. */
   dropInsight(id: string): void;
-  setAnalysis(patch: Partial<Pick<Preferences, "period" | "aiComments">>): void;
+  setAnalysis(patch: Partial<Pick<Preferences, "period">>): void;
   // Next move and tasks
   skip(taskId: string): void;
   clearSkipped(): void;
@@ -106,7 +127,6 @@ export interface AppState {
   setAppointment(taskId: string, appointment: boolean): void;
   setRepeat(taskId: string, repeat: Repeat | null): void;
   skipOccurrence(taskId: string): void;
-  setHours(patch: { dayStart?: string; dayEnd?: string }): void;
   // Habits and routines
   /** Returns the id of the new habit, or of the one that already has that name. */
   addHabit(fields: { name: string; rule: HabitRule; measure?: Measure | null; time?: string | null; routineId?: string | null }): string | null;
@@ -131,10 +151,8 @@ export interface AppState {
   setRoutineDays(routineId: string, days: number[], alsoHabits: boolean): void;
   /** `seen`: the screen already says how far it went. */
   finishRoutine(routineId: string, day?: string, seen?: boolean): void;
-  setCompanion(patch: Partial<Pick<Preferences, "points" | "celebrations" | "sound" | "motion" | "petHome" | "petDone" | "petReturn">>): void;
   decorate(place: Place, item: string | null): void;
   seenItems(ids: string[]): void;
-  setNotices(patch: Partial<Pick<Preferences, "habitsInCalendar" | "reminders" | "systemNotices" | "noticeNames">>): void;
   // Projects
   addProject(name: string): string | null;
   editProject(projectId: string, patch: Partial<Project>, summary: string): void;

@@ -1,5 +1,5 @@
 "use client";
-import { addDays, longDay, mondayOf, shortDay } from "@/domain/dates";
+import { addDays, longDay, weekStart, shortDay } from "@/domain/dates";
 import { logOn, pausedOn } from "@/domain/habits";
 import type { Habit, Snapshot } from "@/domain/types";
 import { dayText } from "./HabitActions";
@@ -7,7 +7,7 @@ import { dayText } from "./HabitActions";
 const SIZE = 15, GAP = 4, STEP = SIZE + GAP;
 /** Twelve weeks at a glance: full, half and rest have different shapes, and a day without records is just paper. */
 export function HabitCalendar({ habit, logs, today, weeks = 12 }: { habit: Habit; logs: Snapshot["habitLogs"]; today: string; weeks?: number }) {
-  const from = addDays(mondayOf(today), -7 * (weeks - 1));
+  const from = addDays(weekStart(today), -7 * (weeks - 1));
   const days = Array.from({ length: weeks * 7 }, (_, index) => addDays(from, index)).filter((day) => day <= today);
   const noted = days.flatMap((day) => { const log = logOn(logs, habit.id, day); return log ? [{ day, log }] : []; });
   const done = noted.filter(({ log }) => log.state === "done").length, half = noted.filter(({ log }) => log.state === "partial").length;

@@ -9,7 +9,6 @@ import { mergeMoves, rankHabits } from "./habit-moves";
 import { activityOf, habitsToday, historyOf, isDue, isTreatment, logId, nextDay, paused, resumed, rhythmOf, routineDay, ruleOf, ruleText, weekOf, weekText, windowFor, withPlan } from "./habits";
 import { rankTasks } from "./next-move";
 import { withRelations } from "./relations";
-import { noticesBetween, noticeText } from "./reminders";
 import { pointsOf } from "./rewards";
 import { emptySnapshot, type Action, type Habit, type HabitInput, type HabitRule, type Routine, type Snapshot } from "./types";
 import { buildTask } from "./actions";
@@ -321,25 +320,6 @@ describe("calendario", () => {
     expect(loadOf(entries, "09:00", "21:00")).toBe("balanced");
     expect(entriesBetween(mark(snapshot, "h", START).snapshot, START, START, START)[0]!.open).toBe(false);
     expect(withRelations(snapshot, { habits: { h: null } }).blocks).toEqual({ b: null });
-  });
-});
-
-describe("avisos", () => {
-  const base = world([habit("h", ruleOf({ kind: "weekdays" }), { reminder: { time: "10:00", days: null } })]);
-  base.habits.h!.name = "Leer cinco minutos";
-  const time = (clock: string) => new Date(`${START}T${clock}:00+01:00`);
-  it("20. una vez, solo con la app abierta y si sigue teniendo sentido", () => {
-    expect(noticesBetween(base, time("09:59"), time("10:00"), new Set()).map((notice) => notice.text)).toEqual(["¿Te apetece leer cinco minutos?"]);
-    expect(noticesBetween(base, time("09:59"), time("10:00"), new Set(["h"]))).toEqual([]);
-    expect(noticesBetween(base, time("10:30"), time("10:31"), new Set())).toEqual([]);
-    expect(noticesBetween(doneOn(base, "h", START), time("09:59"), time("10:00"), new Set())).toEqual([]);
-    expect(noticesBetween(world([paused(base.habits.h!, START, null)]), time("09:59"), time("10:00"), new Set())).toEqual([]);
-  });
-  it("aplazado vuelve una vez, y varios juntos son un solo texto", () => {
-    const snoozed = { h: time("10:10").toISOString() };
-    expect(noticesBetween(base, time("10:09"), time("10:10"), new Set(["h"]), snoozed)).toHaveLength(1);
-    expect(noticesBetween(base, time("10:10"), time("10:11"), new Set(["h"]), snoozed)).toEqual([]);
-    expect(noticeText([{ id: "a", kind: "habit", name: "Leer", text: "", treatment: false }, { id: "b", kind: "habit", name: "Yoga", text: "", treatment: false }])).toBe("Es buen momento para «Leer» y «Yoga».");
   });
 });
 

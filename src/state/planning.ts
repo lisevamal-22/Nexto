@@ -1,6 +1,6 @@
 import { buildBlock, skipOccurrence } from "@/domain/actions";
 import { blocksOf, currentDay, repeatText } from "@/domain/calendar";
-import { addDays, dayOf, isDay, isTime, longDay, weekday } from "@/domain/dates";
+import { clock, addDays, dayOf, isDay, isTime, longDay, weekday } from "@/domain/dates";
 import type { Repeat, ScheduledBlock, Task } from "@/domain/types";
 import type { AppState, Core, When } from "./types";
 
@@ -14,7 +14,7 @@ function movedRepeat(repeat: Repeat, from: string, to: string): Repeat {
 }
 
 export function planningSlice({ get, tools, commit, event, withTask }: Core): Planning {
-  const say = (when: Pick<When, "day" | "start">) => `${longDay(when.day)}${when.start ? ` a las ${when.start}` : ""}`;
+  const say = (when: Pick<When, "day" | "start">) => `${longDay(when.day)}${when.start ? ` a las ${clock(when.start)}` : ""}`;
   const withBlock = (id: string, action: (block: ScheduledBlock, task: Task) => void) => { const block = get().snapshot.blocks[id]; if (block?.taskId) withTask(block.taskId, (task) => action(block, task)); };
   const unscheduleTask = (blockId: string) => withBlock(blockId, (_, task) => {
       const last = blocksOf(get().snapshot, task.id).length === 1;

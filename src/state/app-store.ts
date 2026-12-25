@@ -6,7 +6,11 @@ import { createBrowserStore, type DataStore } from "@/data/store";
 import { base as newRecord, buildTask, eventFor, type Tools } from "@/domain/actions";
 import { applyChanges, undoChange, type ChangeEntry, type Changes } from "@/domain/changes";
 import { isReturning } from "@/domain/converse";
-import { dayOf } from "@/domain/dates";
+import { achievementOf } from "@/domain/achievements";
+import { dayOf, setFormats, setZones } from "@/domain/dates";
+import { keepLook } from "@/domain/look";
+import { awardNotice } from "@/domain/notices";
+import { achievementId, LEVELS, levelId } from "@/domain/recognition";
 import { withRelations } from "@/domain/relations";
 import { earned, pointsOf, rewardPast, rewardText, type Won } from "@/domain/rewards";
 import { isSensitive } from "@/domain/safety";
@@ -18,6 +22,7 @@ import { companionSlice } from "./companion";
 import { conversationSlice } from "./conversation";
 import { habitsSlice } from "./habits";
 import { planningSlice } from "./planning";
+import { noticesSlice } from "./notices";
 import { preferencesSlice, SKIPPED } from "./preferences";
 import { projectsSlice } from "./projects";
 import { DEFAULT_PREFERENCES, PREFERENCES, preferencesOf } from "./selectors";
@@ -31,7 +36,7 @@ const uid = () => crypto.randomUUID();
 let store: DataStore;
 
 export const useApp = create<AppState>((set, get) => {
-  const tools = (): Tools => ({ id: uid, now: new Date(), energy: preferencesOf(get().snapshot).energy });
+  const tools = (): Tools => ({ id: uid, now: new Date(), energy: preferencesOf(get().snapshot).energy, defaultMinutes: preferencesOf(get().snapshot).defaultMinutes });
   const base = (example = false) => newRecord(tools(), example);
 
   function commit(changes: Changes, meta: Meta): string {
@@ -52,6 +57,12 @@ export const useApp = create<AppState>((set, get) => {
     if (text) get().notify(text, id);
     const big = shown && (won.level !== null || won.achievements.length > 0);
     if (celebrations && (big || won.project)) set(({ news }) => ({ news: { id: uid(), undo: text ? id : null, text, project: won.project || !!news?.project, level: shown ? Math.max(won.level ?? 0, news?.level ?? 0) || null : null, achievements: shown ? [...(news?.achievements ?? []), ...won.achievements] : [] } }));
+    // They wait in the center, with no pop-up of their own.
+    const { reminders, noticeLevel, noticeAwards } = preferencesOf(snapshot), now = new Date();
+    if (shown && reminders && (noticeLevel === "all" || (noticeLevel === "choose" && noticeAwards))) {
+      const awards = [...(won.level ? [awardNotice(levelId(won.level), `Nivel ${won.level}: ${LEVELS[won.level - 1]!.name}.`, now)] : []), ...won.achievements.map((id) => awardNotice(achievementId(id), `Logro: ${achievementOf(id)!.name}.`, now))];
+      if (awards.length) commit({ notices: Object.fromEntries(awards.map((notice) => [notice.id, notice])) }, SILENT);
+    }
     const what = won.level ? "level" : won.achievements.length ? "achievement" : won.project ? "project" : won.full ? "routine" : meta.moment;
     if (what && (shown || (what !== "level" && what !== "achievement"))) get().react(what); else if (meta.moment) get().react(meta.moment);
   }
@@ -81,12 +92,12 @@ export const useApp = create<AppState>((set, get) => {
         const skipped = new Set<string>(JSON.parse(sessionStorage.getItem(SKIPPED) ?? "[]"));
         set({ ...loaded, skipped });
         if (!preferencesOf(loaded.snapshot).seeded) {
-          commit({ ...exampleData(new Date()), preferences: { [PREFERENCES]: { ...DEFAULT_PREFERENCES, createdAt: new Date().toISOString(), seeded: true, pastCounted: true } } }, SILENT);
+          commit({ ...exampleData(new Date()), preferences: { [PREFERENCES]: { ...DEFAULT_PREFERENCES, createdAt: new Date().toISOString(), seeded: true, pastCounted: true, noticesTold: true, setup: "open" } } }, SILENT);
         }
         countPast();
         checkReturn();
         set({ status: "ready" });
-        store.onExternalChange(() => void store.load().then((fresh) => set(fresh)).catch(() => {}));
+        store.onExternalChange((wiped) => (wiped ? location.reload() : void store.load().then((fresh) => set(fresh)).catch(() => {})));
         document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkReturn(); });
       } catch {
         set({ status: "failed" });
@@ -111,6 +122,7 @@ export const useApp = create<AppState>((set, get) => {
 
     ...conversationSlice(core),
     ...preferencesSlice(core),
+    ...noticesSlice(core),
     ...tasksSlice(core),
     ...projectsSlice(core),
     ...planningSlice(core),
@@ -125,7 +137,12 @@ export const useApp = create<AppState>((set, get) => {
       const changes = Object.fromEntries(COLLECTIONS.map((name) => [name, Object.fromEntries(Object.values(snapshot[name]).filter((record) => record.example).map((record) => [record.id, null]))])) as Changes;
       commit(changes, { summary: "Borraste los datos de ejemplo", why: "Lo pediste tú.", toast: "Datos de ejemplo borrados." });
     },
-    exportCopy: () => writeCopy(get().snapshot, new Date()),
+    exportCopy() { savePreferences({ lastCopy: new Date().toISOString() }); return writeCopy(get().snapshot, new Date()); },
+    async deleteEverything() {
+      try { await store.wipe(); } catch { return get().notify("No se ha podido borrar. Tus datos siguen como estaban."); }
+      localStorage.clear(); sessionStorage.clear();
+      location.replace("/");
+    },
     async importCopy(text) {
       const snapshot = readCopy(text);
       if (!snapshot) { get().notify("Ese archivo no es una copia de Nexto, o está dañado. No he cambiado nada."); return false; }
@@ -161,4 +178,12 @@ export const useApp = create<AppState>((set, get) => {
     if (isReturning(lastActiveDay ?? (lastEvent ? dayOf(new Date(lastEvent)) : null), today)) set({ returning: true });
     else if (lastActiveDay !== today) savePreferences({ lastActiveDay: today });
   }
+});
+
+/** Dates, times and looks follow the preferences wherever they change: here, in another tab or from a copy. */
+useApp.subscribe((state, before) => {
+  if (state.snapshot.preferences === before.snapshot.preferences) return;
+  const preferences = preferencesOf(state.snapshot);
+  setZones(preferences.zones); setFormats(preferences);
+  if (state.status === "ready" || state.snapshot.preferences[PREFERENCES]) keepLook(preferences);
 });

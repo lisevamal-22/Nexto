@@ -10,20 +10,23 @@ import { RepeatEditor } from "@/components/RepeatEditor";
 import { StepsEditor } from "@/components/StepsEditor";
 import { deadlineText, factsOf } from "@/components/TaskRow";
 import { useNow } from "@/components/useNow";
+import { TaskReminderEditor } from "@/components/TaskReminderEditor";
+import { usePreferences } from "@/components/settings/parts";
+import { ToCalendar } from "@/components/ToCalendar";
 import { WhenEditor } from "@/components/WhenEditor";
 import { blocksOf, currentDay } from "@/domain/calendar";
-import { addDays, dayOf, duration, relativeDay } from "@/domain/dates";
+import { clock, addDays, dayOf, duration, relativeDay } from "@/domain/dates";
 import { isPostponed, waitsFor } from "@/domain/next-move";
 import { allStepsDone, isOpen, progressText, taskProgress } from "@/domain/progress";
 import { wouldLoop } from "@/domain/relations";
 import { CATEGORIES, type Category, type Energy, type Level, type Task } from "@/domain/types";
-import { useApp } from "@/state/app-store";
+import { preferencesOf, useApp } from "@/state/app-store";
 
 export default function TaskPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const app = useApp();
-  const now = useNow();
+  const now = useNow(), { stepsOpen } = usePreferences();
   const task = app.snapshot.tasks[id];
   if (!task) return <div className="page notice"><h1>Esta tarea ya no existe.</h1><p><Link href="/tareas">Volver a Tareas</Link></p></div>;
   const project = task.projectId ? app.snapshot.projects[task.projectId] : null;
@@ -46,7 +49,7 @@ export default function TaskPage() {
       {!task.appointment && <section><div className="section-head"><h2>Pasos</h2>{progress && <p>{progressText(progress)}</p>}</div>
         {progress && <div className="bar" aria-hidden="true"><span style={{ width: `${progress.percent}%` }} /></div>}
         {open && allStepsDone(task) && <p className="item-ask">Has hecho todos los pasos. ¿La damos por terminada? <button type="button" className="text-button" onClick={() => app.finish(id)}>Sí, terminada</button></p>}
-        <StepsEditor taskId={id} />
+        <StepsEditor taskId={id} summary={stepsOpen || !task.microactions.length ? undefined : "Ver los pasos"} />
         {open && <button type="button" className="button quiet" disabled={app.thinking} onClick={() => void app.split(id)}>{app.thinking ? "Dividiendo…" : "Dividir por mí"}</button>}</section>}
       <details className="fold details" open={task.appointment || undefined}><summary>Detalles</summary><Details task={task} now={now} /></details>
       {open && <button type="button" className="button quiet" onClick={() => app.archive(id)}>Ya no hace falta</button>}
@@ -67,12 +70,14 @@ function Details({ task, now }: { task: Task; now: Date }) {
   return (
     <div className="sheet-details">
       <section><h3>Cuándo lo haré</h3>
-        {blocks.length > 0 && <ul className="sessions">{blocks.map((block) => { const day = currentDay(task.repeat, block.day, today); return <li key={block.id}><div className="inline-actions"><span>{day < today ? `Era ${relativeDay(day, today)}` : relativeDay(day, today)}{block.start ? ` a las ${block.start}` : ""}, {duration(block.minutes)}</span><button type="button" className="text-button" aria-expanded={editing === block.id} onClick={() => setEditing(editing === block.id ? null : block.id)}>Cambiar</button>
+        {blocks.length > 0 && <ul className="sessions">{blocks.map((block) => { const day = currentDay(task.repeat, block.day, today); return <li key={block.id}><div className="inline-actions"><span>{day < today ? `Era ${relativeDay(day, today)}` : relativeDay(day, today)}{block.start ? ` a las ${clock(block.start)}` : ""}, {duration(block.minutes)}</span><button type="button" className="text-button" aria-expanded={editing === block.id} onClick={() => setEditing(editing === block.id ? null : block.id)}>Cambiar</button>
           {!task.repeat && !task.appointment && block.minutes >= 20 && <button type="button" className="text-button" onClick={() => app.splitBlock(block.id, { day: addDays(day < today ? today : day, 1), start: block.start })}>Repartir en dos días</button>}
+          {block.start && day >= today && <ToCalendar event={{ id: block.id, title: task.title, day, start: block.start, minutes: block.minutes, alarm: task.appointment ? preferencesOf(snapshot).appointmentLead : 0 }} />}
           <button type="button" className="text-button" onClick={() => app.unschedule(block.id)}>Quitar</button></div>{editing === block.id && <WhenEditor task={task} block={block} onDone={() => setEditing(null)} />}</li>; })}</ul>}
         {editing === "new" ? <WhenEditor task={task} onDone={() => setEditing(null)} /> : (!task.repeat || !blocks.length) && <button type="button" className="text-button" onClick={() => setEditing("new")}>{blocks.length ? "Añadir otro rato" : "Elegir un rato"}</button>}
         {blocks.length > 0 && <label className="check"><input type="checkbox" checked={task.appointment} onChange={(event) => app.setAppointment(id, event.target.checked)} /> Ocurre a una hora fija, como una cita</label>}
       </section>
+      {isOpen(task) && <section><h3>Aviso</h3><TaskReminderEditor task={task} />{task.reminder && task.reminder.day >= today && <ToCalendar event={{ id: `${id}-aviso`, title: task.title, day: task.reminder.day, start: task.reminder.time, minutes: 15, alarm: 0 }} />}</section>}
       <section><h3>Repetición</h3><RepeatEditor task={task} /></section>
       {!task.appointment && <div className="field"><label htmlFor="limite">Fecha límite</label><div><DateField id="limite" value={task.deadline} onChange={(deadline) => edit({ deadline, deadlineConfirmed: !!deadline }, "Cambiaste la fecha límite")} />{task.deadline && task.deadlineConfirmed && <small>{deadlineText(task.deadline, today)}</small>}{task.deadline && !task.deadlineConfirmed && <small>La he supuesto yo. <button type="button" className="text-button" onClick={() => edit({ deadlineConfirmed: true }, "Confirmaste la fecha")}>Es correcta</button></small>}</div></div>}
       <div className="field"><label htmlFor="luego">Más adelante</label><div><DateField id="luego" min={addDays(today, 1)} value={isPostponed(task, now) ? dayOf(new Date(task.postponedUntil!)) : null} onChange={(day) => app.postponeUntil(id, day)} /><small>No te la propongo hasta ese día.</small></div></div>

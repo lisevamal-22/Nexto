@@ -1,7 +1,7 @@
 import type { Understood } from "@/ai/contract";
 import { problemWith, versionOf } from "./actions";
 import type { Context } from "./converse";
-import { dayOf, relativeDay } from "./dates";
+import { clock, dayOf, relativeDay } from "./dates";
 import { rankHabits } from "./habit-moves";
 import { amountOf, historyOf, isDue, isTreatment, logOn, measureText, nextLog, number, pausedOn, planAt, routineDay, ruleOf, ruleText, sameRule } from "./habits";
 import { isOpen } from "./progress";
@@ -85,7 +85,7 @@ export function habitTurn(asks: HabitAsk[], context: Context, blank: (id: string
       case "remind": {
         const at = (time: string): Action => ({ type: "habit_remind", habitId: habit.id, time });
         if (item.time) propose(at(item.time), `¿Pongo un aviso para ${name}?`);
-        else ask(`¿A qué hora te aviso de ${name}? Solo puedo hacerlo mientras tengas Nexto abierto.`, ...[...new Set([habit.time ?? "09:00", "14:00", "21:00"])].map((time) => act(`A las ${time}`, at(time), `Aviso puesto a las ${time}.`)));
+        else ask(`¿A qué hora te aviso de ${name}? Solo puedo hacerlo mientras tengas Nexto abierto.`, ...[...new Set([habit.time ?? "09:00", "14:00", "21:00"])].map((time) => act(`A las ${clock(time)}`, at(time), `Aviso puesto a las ${clock(time)}.`)));
         break;
       }
       case "smaller": {

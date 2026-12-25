@@ -35,6 +35,14 @@ export const SCORING = {
   rejectionsBeforeAsking: 3,
   /** Habits compete with tasks on the same scale, but never ahead of a task whose date is this close. */
   habit: { base: 9, routineMoment: 16, preferredTime: 10, smallVersion: 10, urgentDays: 3 },
+  /** Work on a day off, or outside the hours the user set for it. A close deadline still counts for more. */
+  work: { dayOff: -26, outside: -12, inside: 8, otherInside: -6, urgentDays: 1 },
+  /** How much energy weighs, by what the user chose. */
+  energyWeight: { much: 1.6, normal: 1, none: 0 },
+  /** Another task of the project just worked on, when the user likes to follow one thread. */
+  sameProject: 7,
+  /** Chosen in the weekly review. */
+  focus: 14,
   /** Most a habit observed at this time of day can add. */
   preferenceMax: 6,
   preferenceMinEvents: 5,

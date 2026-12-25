@@ -1,4 +1,30 @@
-export const TIME_ZONE = "Europe/Madrid";
+/** The zone of everything recorded before the user chooses another one. */
+export const DEFAULT_ZONE = "Europe/Madrid";
+/** Spanish offers its own names for the same zone, so the check is asking for it. */
+export function isZone(zone: unknown): zone is string { try { return typeof zone === "string" && !!zone && !!new Intl.DateTimeFormat("en", { timeZone: zone }); } catch { return false; } }
+
+/**
+ * How the user reads dates and times. There is one user per browser, so it is kept here and every date in the app goes
+ * through this file. The store sets it whenever the preferences change.
+ */
+let spans: { zone: string; since: number }[] = [];
+let look = { hour12: false, shortDates: false, weekFromSunday: false };
+/** Grows whenever the zones change, for whoever keeps results worked out with them. */
+export let zonesVersion = 0;
+export function setZones(zones: { zone: string; since: string }[]): void {
+  const next = zones.map(({ zone, since }) => ({ zone, since: Date.parse(since) })).sort((a, b) => a.since - b.since);
+  if (JSON.stringify(next) === JSON.stringify(spans)) return;
+  spans = next; zonesVersion++;
+}
+export function setFormats({ hour12, shortDates, weekFromSunday }: typeof look): void { look = { hour12, shortDates, weekFromSunday }; }
+export const weekFromSunday = () => look.weekFromSunday;
+/** An instant is always read with the zone that applied at that moment, so changing it never rewrites the past. */
+export function zoneAt(instant: Date): string {
+  if (!spans.length) return DEFAULT_ZONE;
+  const at = instant.getTime();
+  for (let index = spans.length - 1; index >= 0; index--) if (spans[index]!.since <= at) return spans[index]!.zone;
+  return DEFAULT_ZONE;
+}
 
 /** Building a formatter costs far more than using it, and years of records need thousands: keep each one. */
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -10,10 +36,10 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.Da
 }
 
 /** Calendar date (yyyy-mm-dd) in the user's time zone. */
-export function dayOf(instant: Date, timeZone = TIME_ZONE): string {
+export function dayOf(instant: Date, timeZone = zoneAt(instant)): string {
   return formatter("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 }
-export function hourOf(instant: Date, timeZone = TIME_ZONE): number {
+export function hourOf(instant: Date, timeZone = zoneAt(instant)): number {
   return Number(formatter("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(instant));
 }
 /** Calendar arithmetic runs in UTC so daylight saving changes never shift a day. */
@@ -33,12 +59,24 @@ export function nextWeekday(from: string, target: number): string {
   return addDays(from, (target - weekday(from) + 7) % 7 || 7);
 }
 /** The instant when it is `hour`:00 on `day` in the user's time zone. */
-export function instantAt(day: string, hour: number, timeZone = TIME_ZONE): string {
-  const guess = new Date(`${day}T${String(hour).padStart(2, "0")}:00:00Z`);
-  const offset = hourOf(guess, timeZone) - hour;
-  return new Date(guess.getTime() - (((offset + 36) % 24) - 12) * 3_600_000).toISOString();
+export function instantAt(day: string, hour: number, timeZone?: string): string {
+  return instantOf(day, toTime(hour * 60), timeZone);
 }
+/** The instant of a local day and time. In the hour that is skipped in spring, the moment right after. */
+export function instantOf(day: string, time: string, timeZone?: string): string {
+  const wanted = Date.parse(`${day}T${time}:00Z`);
+  let at = wanted;
+  for (let round = 0; round < 3; round++) {
+    const zone = timeZone ?? zoneAt(new Date(at)), here = new Date(at);
+    const off = Date.parse(`${dayOf(here, zone)}T${timeOf(here, zone)}:00Z`) - wanted;
+    if (!off) break;
+    at -= off;
+  }
+  return new Date(at).toISOString();
+}
+const digits = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
 export function longDay(day: string): string {
+  if (look.shortDates) return `${formatter("es-ES", { timeZone: "UTC", weekday: "long" }).format(new Date(`${day}T00:00:00Z`))}, ${digits(day)}`;
   return formatter("es-ES", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${day}T00:00:00Z`));
 }
 export function relativeDay(day: string, today: string): string {
@@ -47,10 +85,16 @@ export function relativeDay(day: string, today: string): string {
   if (diff === 1) return "mañana";
   if (diff === -1) return "ayer";
   if (diff > 1 && diff < 7) return `el ${formatter("es-ES", { timeZone: "UTC", weekday: "long" }).format(new Date(`${day}T00:00:00Z`))}`;
-  return `el ${formatter("es-ES", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${day}T00:00:00Z`))}`;
+  return `el ${shortDay(day)}`;
 }
-/** HH:mm in the user's time zone. */
-export function timeOf(instant: Date, timeZone = TIME_ZONE): string {
+/** A stored time (HH:mm) as the user wants to read it. */
+export function clock(time: string): string {
+  if (!look.hour12 || !isTime(time)) return time;
+  const hour = Number(time.slice(0, 2));
+  return `${hour % 12 || 12}:${time.slice(3)} ${hour < 12 ? "a. m." : "p. m."}`;
+}
+/** HH:mm in the user's time zone, to compare and to store. To show it, `clock`. */
+export function timeOf(instant: Date, timeZone = zoneAt(instant)): string {
   return formatter("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(instant);
 }
 export const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -63,8 +107,22 @@ export function addMonths(day: string, amount: number, monthDay = Number(day.sli
   const last = new Date(Date.UTC(Math.floor(month / 12), (month % 12) + 1, 0)).getUTCDate();
   return new Date(Date.UTC(Math.floor(month / 12), month % 12, Math.min(monthDay, last))).toISOString().slice(0, 10);
 }
-export const shortDay = (day: string) => formatter("es-ES", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${day}T00:00:00Z`));
+export const shortDay = (day: string) => look.shortDates ? digits(day) : formatter("es-ES", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${day}T00:00:00Z`));
 export function duration(minutes: number): string {
   const hours = Math.floor(minutes / 60), rest = minutes % 60;
   return [hours && `${hours} h`, (rest || !hours) && `${rest} min`].filter(Boolean).join(" ");
 }
+/** "24 de diciembre, 18:30", for lists of what happened. */
+export const momentText = (instant: Date) => `${shortDay(dayOf(instant))}, ${clock(timeOf(instant))}`;
+/** Days in the order of a printed week. */
+export const weekOrder = () => (look.weekFromSunday ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0]);
+/** First day of the drawn week. For counts, `mondayOf`. */
+export const weekStart = (day: string) => (look.weekFromSunday ? addDays(day, -weekday(day)) : mondayOf(day));
+/** For the CSV: a form spreadsheets understand, or the one the user has chosen. */
+export const writtenDay = (day: string) => (look.shortDates ? digits(day) : day);
+const inUtc = (options: Intl.DateTimeFormatOptions) => (day: string) => formatter("es-ES", { timeZone: "UTC", ...options }).format(new Date(`${day}T00:00:00Z`));
+export const monthText = inUtc({ month: "long", year: "numeric" });
+export const shortMonth = inUtc({ month: "short" });
+export const weekdayText = inUtc({ weekday: "long" });
+/** "del 5 al 11 de enero". */
+export const rangeText = (from: string, to: string) => `del ${from.slice(0, 7) === to.slice(0, 7) && !look.shortDates ? Number(from.slice(8)) : shortDay(from)} al ${shortDay(to)}`;

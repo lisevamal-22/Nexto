@@ -1,13 +1,15 @@
 import { blocksOf, currentDay, followingDay, nextOccurrence, repeatText } from "./calendar";
+import { asksFirst } from "./autonomy";
 import { mergeChanges, overlay, type Changes } from "./changes";
-import { addDays, dayOf, instantAt, isDay, isTime, longDay } from "./dates";
+import { addDays, clock, dayOf, daysBetween, instantAt, isDay, isTime, longDay, relativeDay, timeOf } from "./dates";
 import { describeHabit, habitPermission, habitProblem, habitVersion, isHabitAction, performHabit } from "./habit-actions";
+import { PREFERENCES, preferencesOf } from "./preferences";
 import { isOpen } from "./progress";
 import { wouldLoop } from "./relations";
-import { currentStep, estimate, finishStep, ownSteps } from "./steps";
+import { currentStep, estimate, finishStep, hasRecipe, ownSteps } from "./steps";
 import { SHAPES, TONES, type Action, type ActivityEvent, type Category, type DraftItem, type Energy, type EventType, type Memory, type Note, type OpenTasks, type Project, type ScheduledBlock, type Snapshot, type Stored, type Task } from "./types";
 
-export interface Tools { id(): string; now: Date; energy: Energy }
+export interface Tools { id(): string; now: Date; energy: Energy; /** For tasks nothing is known about. */ defaultMinutes?: number }
 export type Permission = "direct" | "confirm" | "unavailable";
 
 const KNOWN_KEYS = /^(daypart|duration:.+|affinity:.+)$/;
@@ -17,10 +19,15 @@ const KNOWN_KEYS = /^(daypart|duration:.+|affinity:.+)$/;
  * It looks at the action and the stored data, never at what the model claims.
  */
 export function permissionOf(action: Action, snapshot: Snapshot): Permission {
+  const usual = usualPermission(action, snapshot);
+  // The user can make it stricter, never looser. What they have just gone through in a list needs no second question.
+  return usual === "direct" && asksFirst(action.type, snapshot) && !(action.type === "create" && action.reviewed) ? "confirm" : usual;
+}
+function usualPermission(action: Action, snapshot: Snapshot): Permission {
   if (isHabitAction(action)) return habitPermission(action);
   switch (action.type) {
     case "create": return action.drafts.some((draft) => (draft.applyDate && draft.sameAs) || draft.dependencyConfirmed) && !action.reviewed ? "confirm" : "direct";
-    case "complete": case "progress": case "steps": case "start": case "tag": case "prioritize": return "direct";
+    case "complete": case "progress": case "steps": case "start": case "tag": case "prioritize": case "task_remind": case "look": case "silence": return "direct";
     case "plan": case "unplan": return snapshot.tasks[action.taskId]?.appointment ? "confirm" : "direct";
     case "postpone": { const task = snapshot.tasks[action.taskId]; return task && (task.deadline || task.appointment) ? "confirm" : "direct"; }
     case "deadline": case "archive": case "merge": case "depend": case "remember": case "assign": case "repeat": case "project": case "project_status": return "confirm";
@@ -37,6 +44,8 @@ export function problemWith(action: Action, snapshot: Snapshot, now: Date): stri
   if (permissionOf(action, snapshot) === "unavailable") return "Eso no puedo hacerlo desde aquí.";
   if (action.type === "project_status") return snapshot.projects[action.projectId] ? null : "Ese proyecto ya no existe.";
   if (action.type === "project") return action.name.trim() ? null : "Al proyecto le falta un nombre.";
+  if (action.type === "look") return (action.key === "theme" ? ["light", "dark", "system"] : ["normal", "large", "larger"]).includes(action.value) ? null : "Eso no puedo cambiarlo así.";
+  if (action.type === "silence") return !action.until || action.until === "off" || Date.parse(action.until) > now.getTime() ? null : "Ese momento ya ha pasado.";
   const task = snapshot.tasks[action.taskId];
   if (!task) return "Esa tarea ya no existe.";
   if (!isOpen(task)) return `«${task.title}» ya no está pendiente.`;
@@ -46,6 +55,10 @@ export function problemWith(action: Action, snapshot: Snapshot, now: Date): stri
     if (day < dayOf(now)) return "Esa fecha ya ha pasado.";
   }
   if (action.type === "plan" && action.start !== null && !isTime(action.start)) return "No he entendido la hora.";
+  if (action.type === "task_remind" && action.at) {
+    if (!isDay(action.at.day) || !isTime(action.at.time)) return "No he entendido cuándo.";
+    if (`${action.at.day} ${action.at.time}` <= `${dayOf(now)} ${timeOf(now)}`) return "Ese momento ya ha pasado.";
+  }
   if (action.type === "steps" && !action.steps.length) return "No he encontrado pasos claros.";
   if (action.type === "assign" && !snapshot.projects[action.projectId]) return "Ese proyecto ya no existe.";
   if (action.type === "tag" && !action.tag.trim()) return "Falta la etiqueta.";
@@ -77,7 +90,7 @@ export function buildTask(title: string, category: Category, over: Partial<Task>
   const guess = estimate(title);
   return {
     ...base(tools), title, description: "", category, projectId: null, tags: [], notes: "", priority: null, prioritySource: null, deadline: null, deadlineConfirmed: false, appointment: false,
-    estimateMin: guess.minutes, estimateBy: "assistant", actualMin: null, energy: guess.energy, startDifficulty: guess.difficulty, status: "todo", postponedUntil: null,
+    estimateMin: hasRecipe(title) ? guess.minutes : tools.defaultMinutes ?? guess.minutes, estimateBy: "assistant", actualMin: null, energy: guess.energy, startDifficulty: guess.difficulty, status: "todo", postponedUntil: null,
     microactions: [{ id: tools.id(), title: guess.first.title, minutes: guess.first.minutes, doneAt: null, auto: true }], dependsOn: [], repeat: null, completedAt: null, ...over,
   };
 }
@@ -106,6 +119,8 @@ export function finishTask(task: Task, snapshot: Snapshot, tools: Tools, minutes
   };
   // The finished one keeps the day it was really about.
   if (last) changes.blocks = { [last.id]: { ...last, day: last.day < today ? currentDay(task.repeat, last.day, today) : last.day } };
+  // Its reminder goes with it, just as far from the new day as it was from the old one.
+  if (task.reminder) next.reminder = { ...task.reminder, day: addDays(task.reminder.day, Math.max(1, daysBetween(planned ?? task.reminder.day, day))) };
   const block = buildBlock(next.id, day, slot?.start ?? null, slot?.minutes ?? task.estimateMin, tools, task.example);
   changes.tasks![task.id] = { ...changes.tasks![task.id]!, repeat: null };
   changes.tasks![next.id] = next;
@@ -182,6 +197,10 @@ export function perform(action: Action, snapshot: Snapshot, tools: Tools): Perfo
     const project = snapshot.projects[action.projectId]!;
     return done(closeProject(project, action.status, action.open ?? "keep", snapshot, at), `«${project.name}» pasó a ${PROJECT_STATUS_TEXT[action.status].toLowerCase()}`, "Lo confirmaste.");
   }
+  if (action.type === "look" || action.type === "silence") {
+    const patch = action.type === "look" ? { [action.key]: action.value } : { silence: action.until === "off" ? null : { from: at, until: action.until } };
+    return done({ preferences: { [PREFERENCES]: { ...preferencesOf(snapshot), ...patch } } }, describe(action, snapshot).after, "Me lo pediste.");
+  }
   const task = snapshot.tasks[action.taskId]!;
   const update = (patch: Partial<Task>, event?: EventType): Changes => ({ tasks: { [task.id]: { ...task, ...patch } }, ...(event ? { events: eventFor(event, task, tools) } : {}) });
   switch (action.type) {
@@ -196,10 +215,11 @@ export function perform(action: Action, snapshot: Snapshot, tools: Tools): Perfo
     case "plan": {
       const next = blocksOf(snapshot, task.id).find((item) => task.repeat || item.day >= dayOf(tools.now));
       const moved = next && next.day !== action.day ? { events: eventFor("replanned", task, tools) } : {};
-      return done({ ...planTask(action.notDeadline ? { ...task, deadline: null, deadlineConfirmed: false } : task, action.day, action.start ?? undefined, action.minutes, snapshot, tools, action.notDeadline), ...moved }, `Puse «${task.title}» el ${longDay(action.day)}${action.start ? ` a las ${action.start}` : ""}`, task.appointment ? "Lo confirmaste." : action.notDeadline ? "Me dijiste que ese era el día, no el límite." : "Me lo pediste. La fecha límite no cambia.");
+      return done({ ...planTask(action.notDeadline ? { ...task, deadline: null, deadlineConfirmed: false } : task, action.day, action.start ?? undefined, action.minutes, snapshot, tools, action.notDeadline), ...moved }, `Puse «${task.title}» el ${longDay(action.day)}${action.start ? ` a las ${clock(action.start)}` : ""}`, task.appointment ? "Lo confirmaste." : action.notDeadline ? "Me dijiste que ese era el día, no el límite." : "Me lo pediste. La fecha límite no cambia.");
     }
     case "unplan": return done({ blocks: Object.fromEntries(blocksOf(snapshot, task.id).filter((block) => task.repeat || block.day >= dayOf(tools.now)).map((block) => [block.id, null])), ...(task.appointment ? { tasks: { [task.id]: { ...task, appointment: false } } } : {}) }, `Saqué «${task.title}» del calendario`, "La tarea sigue guardada.");
     case "start": return done(update({ status: "doing" }, "started"), `«${task.title}» está en marcha`, "Me lo dijiste.");
+    case "task_remind": return done(update({ reminder: action.at }), action.at ? `Puse un aviso a «${task.title}»: ${relativeDay(action.at.day, dayOf(tools.now))}, a las ${clock(action.at.time)}` : `Quité el aviso de «${task.title}»`, "Me lo pediste.");
     case "tag": return done(update({ tags: [...new Set([...task.tags, action.tag.trim().toLowerCase()])] }), `Etiqueté «${task.title}» con «${action.tag.trim().toLowerCase()}»`, "Me lo pediste.");
     case "prioritize": return done(update({ priority: action.priority, prioritySource: "assistant" }), `Sugerí una prioridad para «${task.title}»`, "Por lo que me contaste. Puedes cambiarla.");
     case "assign": return done(update({ projectId: action.projectId, status: task.status === "inbox" ? "todo" : task.status }), `«${task.title}» pasó a «${snapshot.projects[action.projectId]!.name}»`, "Lo confirmaste.");
@@ -239,11 +259,11 @@ function create(action: Extract<Action, { type: "create" }>, snapshot: Snapshot,
       const learned = snapshot.memories[`duration:${draft.category}`];
       const appointment = draft.dateKind === "appointment" && !!draft.deadline && !!draft.time;
       const deadline = draft.dateKind === "deadline" ? draft.deadline : null;
-      const estimateMin = learned?.status === "accepted" ? Number(learned.value) : draft.estimateMin;
+      const estimateMin = learned?.status === "accepted" && !learned.off ? Number(learned.value) : draft.estimateMin;
       tasks[id] = buildTask(title, draft.category, {
         id, priority: draft.priority, prioritySource: draft.priority === null ? null : "assistant", deadline, deadlineConfirmed: !!deadline && (action.reviewed || !draft.dateGuessed), appointment,
         estimateMin, energy: draft.energy, startDifficulty: draft.startDifficulty, projectId: draft.projectId && snapshot.projects[draft.projectId] ? draft.projectId : null,
-        microactions: draft.firstStep && !appointment ? [{ id: tools.id(), ...draft.firstStep, doneAt: null, auto: true }] : [], dependsOn: link ? [link] : [], repeat: draft.repeat ?? null,
+        microactions: draft.firstStep && !appointment ? [{ id: tools.id(), ...draft.firstStep, doneAt: null, auto: true }] : [], dependsOn: link ? [link] : [], repeat: draft.repeat ?? null, ...(draft.reminder ? { reminder: draft.reminder } : {}),
         status: action.done ? "done" : draft.unclear ? "inbox" : "todo", ...(action.done ? { completedAt: tools.now.toISOString() } : {}),
       }, tools);
       if (draft.dateKind !== "deadline" && draft.deadline) { const block = buildBlock(id, draft.deadline, draft.time, Math.min(estimateMin, 120), tools); blocks[block.id] = block; }
@@ -269,7 +289,7 @@ export function describe(action: Action, snapshot: Snapshot, today = dayOf(new D
   const task = "taskId" in action && action.taskId ? snapshot.tasks[action.taskId] : undefined;
   const title = task?.title ?? "";
   const block = task && blocksOf(snapshot, task.id).at(-1);
-  const at = (day: string | null | undefined, start?: string | null) => (day ? `${longDay(day)}${start ? `, ${start}` : ""}` : "Sin fecha");
+  const at = (day: string | null | undefined, start?: string | null) => (day ? `${longDay(day)}${start ? `, ${clock(start)}` : ""}` : "Sin fecha");
   const project = (id: string | null | undefined) => (id && snapshot.projects[id]?.name) || "Sin proyecto";
   switch (action.type) {
     case "deadline": return { title, before: at(task?.deadline), after: at(action.date), accept: action.date ? "Cambiar fecha" : "Quitar fecha" };
@@ -283,9 +303,20 @@ export function describe(action: Action, snapshot: Snapshot, today = dayOf(new D
     case "repeat": return { title, before: task?.repeat ? repeatText(task.repeat) : "No se repite", after: action.repeat ? repeatText(action.repeat) : "No se repite", accept: action.repeat ? "Repetirla" : "Dejar de repetirla" };
     case "project": return { title: action.name, before: "No existe", after: task ? `Proyecto nuevo, con «${title}» dentro` : "Proyecto nuevo, vacío", accept: "Crear proyecto" };
     case "project_status": { const { name = "", status = "active" } = snapshot.projects[action.projectId] ?? {}; return { title: name, before: PROJECT_STATUS_TEXT[status], after: `${PROJECT_STATUS_TEXT[action.status]}${action.status === "active" ? "" : ". Sus tareas dejan de proponerse, sin cambiar"}`, accept: "Confirmar" }; }
-    case "remember": return { title: "Una preferencia tuya", before: "No la tengo en cuenta", after: "La tengo en cuenta siempre. Puedes borrarla en Ajustes", accept: "Recordarlo" };
-    default: return { title, before: "", after: "", accept: "Confirmar" };
+    case "remember": return { title: "Una preferencia tuya", before: "No la tengo en cuenta", after: "La tengo en cuenta siempre. Puedes borrarla en Configuración", accept: "Recordarlo" };
+    // From here on, things it does alone unless the user prefers to be asked.
+    case "create": return { title: action.drafts.map((draft) => draft.title).join(", "), before: "Sin guardar", after: "Guardado en tus tareas", accept: "Guardar" };
+    case "complete": return { title, before: "Pendiente", after: "Terminada", accept: "Darla por terminada" };
+    case "progress": return { title, before: "Como estaba", after: "Con un avance apuntado", accept: "Apuntarlo" };
+    case "steps": return { title, before: "Sin dividir", after: action.steps.map((step) => step.title).join(". "), accept: "Dividirla así" };
+    case "start": return { title, before: "Pendiente", after: "En marcha", accept: "Ponerme con ella" };
+    case "tag": return { title, before: task?.tags.join(", ") || "Sin etiquetas", after: `Con «${action.tag.trim().toLowerCase()}»`, accept: "Etiquetarla" };
+    case "prioritize": return { title, before: "Como estaba", after: `Prioridad ${{ 1: "baja", 2: "media", 3: "alta" }[action.priority]}`, accept: "Cambiarla" };
+    case "task_remind": { const say = (when: { day: string; time: string } | null | undefined) => (when ? `Aviso ${relativeDay(when.day, today)}, a las ${clock(when.time)}` : "Sin aviso"); return { title, before: say(task?.reminder), after: say(action.at), accept: action.at ? "Poner el aviso" : "Quitar el aviso" }; }
+    case "look": return action.key === "theme" ? { title: "Apariencia", before: LOOK[preferencesOf(snapshot).theme], after: LOOK[action.value], accept: "Cambiarla" } : { title: "Tamaño de letra", before: LOOK[preferencesOf(snapshot).textSize], after: LOOK[action.value], accept: "Cambiarlo" };
+    case "silence": return { title: "Avisos", before: preferencesOf(snapshot).silence ? "En silencio" : "Como siempre", after: action.until === "off" ? "Avisos activos otra vez" : action.until ? `Avisos en silencio hasta ${relativeDay(dayOf(new Date(action.until)), today)}, a las ${clock(timeOf(new Date(action.until)))}` : "Avisos en silencio hasta que lo cambies", accept: "Confirmar" };
   }
 }
+const LOOK = { light: "Tema claro", dark: "Tema oscuro", system: "Tema como el de tu dispositivo", normal: "Letra normal", large: "Letra grande", larger: "Letra muy grande" };
 
 export const nextMonday = (today: string) => { const day = new Date(`${today}T00:00:00Z`).getUTCDay(); return addDays(today, ((8 - day) % 7) || 7); };

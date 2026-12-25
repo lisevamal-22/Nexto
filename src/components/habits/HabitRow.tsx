@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { dayOf, relativeDay } from "@/domain/dates";
+import { clock, dayOf, relativeDay } from "@/domain/dates";
 import { historyOf, isDue, logOn, nextDay, pausedOn, planAt, ruleText, weekOf, weekText } from "@/domain/habits";
 import type { Habit, Snapshot } from "@/domain/types";
 import { useApp } from "@/state/app-store";
@@ -19,7 +19,7 @@ export function habitFacts(habit: Habit, snapshot: Snapshot, now: Date, more = f
   if (log) facts.push(dayText(habit, log).replace("Ese día, no", "Hoy no"));
   if (rule.kind === "flexible" && !log && history.some((item) => item.state === "done") && isDue(habit, history, today)) facts.push("Buen momento");
   if (more && !log && !isDue(habit, history, today)) { const next = nextDay(habit, history, today); if (next) facts.push(rule.kind === "flexible" ? `Buen momento desde ${relativeDay(next, today)}` : `Próxima: ${relativeDay(next, today)}`); }
-  if (habit.time && !log) facts.push(`Hacia las ${habit.time}`);
+  if (habit.time && !log) facts.push(`Hacia las ${clock(habit.time)}`);
   return facts;
 }
 

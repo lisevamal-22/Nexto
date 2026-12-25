@@ -1,12 +1,15 @@
 "use client";
-import { BarChart3, CalendarDays, CheckSquare2, House, Menu, PenLine, Repeat2, Settings2, Shell as ShellIcon, X } from "lucide-react";
+import { BarChart3, Bell, BellOff, CalendarDays, CheckSquare2, House, Menu, PenLine, Repeat2, Shell as ShellIcon, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canUndo } from "@/domain/changes";
-import { useApp } from "@/state/app-store";
+import { preferencesOf, useApp } from "@/state/app-store";
 import { CompanionEffects, NewsPanel, useNews } from "./companion/News";
-import { Notices } from "./habits/Notices";
+import { isSilenced, unread } from "@/domain/notices";
+import { Avatar } from "./Avatar";
+import { Notices } from "./Notices";
+import { useNow } from "./useNow";
 
 const SECTIONS = [
   { href: "/", label: "Inicio", icon: House },
@@ -17,14 +20,27 @@ const SECTIONS = [
   { href: "/analisis", label: "Análisis", icon: BarChart3 },
   { href: "/ajolote", label: "Ajolote", icon: ShellIcon },
 ];
-const SETTINGS = { href: "/ajustes", label: "Ajustes", icon: Settings2 };
 const MOBILE = ["/", "/tareas", "/desbloquear", "/habitos"].map((href) => SECTIONS.find((section) => section.href === href)!);
-const MORE = [...SECTIONS.filter((section) => !MOBILE.includes(section)), SETTINGS];
+const MORE = SECTIONS.filter((section) => !MOBILE.includes(section));
 
+/** The first page of a visit is the one the user has chosen. Any other address is respected. */
+function useOpening(path: string): boolean {
+  const router = useRouter(), status = useApp((state) => state.status), returning = useApp((state) => state.returning), openAt = useApp((state) => preferencesOf(state.snapshot).openAt);
+  const [settled, setSettled] = useState(false);
+  const wanted = status === "ready" && !settled && path === "/" && openAt !== "/" && !returning && !sessionStorage.getItem("nexto-opened");
+  useEffect(() => {
+    if (status !== "ready" || settled) return;
+    if (wanted) router.replace(openAt);
+    sessionStorage.setItem("nexto-opened", "1");
+    if (!wanted || path !== "/") setSettled(true);
+  }, [status, settled, wanted, openAt, path, router]);
+  return wanted;
+}
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const status = useApp((state) => state.status);
   const start = useApp((state) => state.start);
+  const opening = useOpening(path);
   useEffect(() => void start(), [start]);
   const focused = path.startsWith("/empezar") || path === "/rescate";
   const link = ({ href, label, icon: Icon }: (typeof SECTIONS)[number], onClick?: () => void) => (
@@ -33,9 +49,9 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className={focused ? "shell shell-focused" : "shell"}>
       <a className="skip-link" href="#contenido">Ir al contenido</a>
-      {!focused && <nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div>{link(SETTINGS)}</div></nav>}
+      {!focused && <><nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div><Entrances path={path} /></div></nav><div className="topbar"><Entrances path={path} /></div></>}
       <main id="contenido" tabIndex={-1}>
-        {status === "ready" ? children : status === "failed"
+        {status === "ready" && !opening ? children : status === "failed"
           ? <div className="page notice"><h1>No puedo abrir tus datos</h1><p>Este navegador no deja guardar información, algo habitual en ventanas privadas. Prueba en una ventana normal.</p></div>
           : <p className="loading" role="status">Abriendo…</p>}
       </main>
@@ -47,6 +63,16 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+/** The bell and the user's picture. A dot, never a number: how many there are says nothing about what matters. */
+function Entrances({ path }: { path: string }) {
+  const fresh = useApp((state) => state.status === "ready" && unread(state.snapshot).length > 0), now = useNow();
+  const silent = useApp((state) => state.status === "ready" && (!preferencesOf(state.snapshot).reminders || isSilenced(preferencesOf(state.snapshot), Math.max(now.getTime(), Date.now()))));
+  const Icon = silent ? BellOff : Bell;
+  return <>
+    <Link href="/avisos" className="bell" aria-current={path === "/avisos" ? "page" : undefined}><i><Icon size={20} strokeWidth={1.75} aria-hidden />{fresh && <b />}</i><span>Avisos{silent && (preferencesOf(useApp.getState().snapshot).reminders ? " en silencio" : " apagados")}{fresh && <span className="sr-only">, hay sin leer</span>}</span></Link>
+    <Link href="/configuracion" aria-current={path === "/configuracion" ? "page" : path.startsWith("/configuracion/") ? "true" : undefined}><Avatar size={24} /><span>Configuración</span></Link>
+  </>;
+}
 function MobileBar({ path, link }: { path: string; link: (section: (typeof SECTIONS)[number], onClick?: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -72,7 +98,8 @@ function ToastView() {
   const toast = useApp((state) => state.toast);
   const dismiss = useApp((state) => state.dismissToast);
   const undo = useApp((state) => state.undo);
-  const undoable = useApp((state) => { const entry = state.log.find((item) => item.id === state.toast?.undo); return !!entry && canUndo(state.snapshot, entry); });
+  const configure = useApp((state) => state.configure);
+  const undoable = useApp((state) => { const entry = state.log.find((item) => item.id === state.toast?.undo); return !!state.toast?.revert || (!!entry && canUndo(state.snapshot, entry)); });
   const news = useNews();
   const [held, setHeld] = useState(false);
   useEffect(() => {
@@ -82,7 +109,7 @@ function ToastView() {
   }, [toast, held, dismiss]);
   return (
     <div className="toast-region" role="status" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-      {news ? <NewsPanel news={news} /> : toast && <div className="toast"><span>{toast.text}</span>{undoable && <button type="button" onClick={() => undo(toast.undo!)}>Deshacer</button>}<button type="button" className="icon-only" aria-label="Cerrar aviso" onClick={dismiss}><X size={18} aria-hidden /></button></div>}
+      {news ? <NewsPanel news={news} /> : toast && <div className="toast"><span>{toast.text}</span>{undoable && <button type="button" onClick={() => { if (toast.revert) { configure(toast.revert, "Como estaba antes."); } else undo(toast.undo!); }}>Deshacer</button>}<button type="button" className="icon-only" aria-label="Cerrar aviso" onClick={dismiss}><X size={18} aria-hidden /></button></div>}
     </div>
   );
 }

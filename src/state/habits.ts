@@ -3,7 +3,7 @@ import { normalizeSteps, StepsSchema } from "@/ai/contract";
 import { buildBlock, perform } from "@/domain/actions";
 import type { Moment } from "@/domain/companion";
 import { mergeChanges, type Changes } from "@/domain/changes";
-import { addDays, dayOf, isDay, isTime, longDay, relativeDay } from "@/domain/dates";
+import { clock, addDays, dayOf, isDay, isTime, longDay, relativeDay } from "@/domain/dates";
 import { buildHabit, buildRoutine, changeRoutineHabits, closeRoutine, countForYesterday, pauseHabit, recordHabit, ruleFromRepeat } from "@/domain/habit-actions";
 import { fitsRhythm, isSmallHours, isTreatment, measureText, planAt, resumed, routineDay, ruleOf, ruleText, withPlan } from "@/domain/habits";
 import { decomposeLocally } from "@/domain/steps";
@@ -100,7 +100,7 @@ export function habitsSlice({ set, get, tools, commit, event }: Core): Habits {
       const old = blockId ? get().snapshot.blocks[blockId] : undefined;
       const minutes = Math.min(720, Math.max(5, Math.round(when.minutes) || 30));
       const block = old ? { ...old, ...when, minutes } : { ...buildBlock("", when.day, when.start, minutes, tools(), habit.example), taskId: null, habitId };
-      const say = `${longDay(when.day)}${when.start ? ` a las ${when.start}` : ""}`;
+      const say = `${longDay(when.day)}${when.start ? ` a las ${clock(when.start)}` : ""}`;
       commit({ blocks: { [block.id]: block }, ...(old && old.day !== block.day ? { events: event("replanned", null) } : {}) }, { summary: `Reservaste un rato para «${habit.name}», el ${say}`, why: "Lo planeaste tú.", toast: `Rato reservado: ${say}.` });
     }),
     taskToHabit(taskId) {

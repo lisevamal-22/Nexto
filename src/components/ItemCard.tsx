@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { upcomingBlock } from "@/domain/calendar";
-import { dayOf, relativeDay } from "@/domain/dates";
+import { clock, dayOf, relativeDay } from "@/domain/dates";
 import { currentStep } from "@/domain/steps";
 import { CATEGORIES, type Category, type ItemType, type Task } from "@/domain/types";
 import { DateField } from "./fields";
@@ -49,7 +49,7 @@ function TaskDetails({ task }: { task: Task }) {
       <div className="item-fields">
         <label>Área <span className="select"><select value={task.category} onChange={(event) => editTask(task.id, { category: event.target.value as Category }, "Cambiaste el área")}>{CATEGORIES.map((name) => <option key={name}>{name}</option>)}</select></span></label>
         {!task.appointment && <label>Fecha límite <DateField value={task.deadline} onChange={(deadline) => editTask(task.id, { deadline, deadlineConfirmed: !!deadline }, "Cambiaste la fecha límite")} /></label>}
-        <span>{block ? `${task.appointment ? "Cita" : "En el calendario"}: ${relativeDay(block.day, today)}${block.start ? ` a las ${block.start}` : ""}` : `Unos ${task.estimateMin} min`}</span>
+        <span>{block ? `${task.appointment ? "Cita" : "En el calendario"}: ${relativeDay(block.day, today)}${block.start ? ` a las ${clock(block.start)}` : ""}` : `Unos ${task.estimateMin} min`}</span>
         <Link href={`/tareas/${task.id}`}>Abrir</Link>
       </div>
       {!task.appointment && <StepsEditor taskId={task.id} summary={step.microId ? `Primer paso: ${step.title}, ${step.minutes} min` : "Sin pasos todavía"} />}

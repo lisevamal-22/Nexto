@@ -2,8 +2,10 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
-import { entriesBetween, freeGaps, LOAD_TEXT, loadOf, monthDays, overlapping, progressDays, weekDays, type Entry, type Gap } from "@/domain/calendar";
-import { addDays, dayOf, duration, longDay, timeOf, toMinutes, toTime } from "@/domain/dates";
+import { entriesBetween, freeGaps, LOAD_TEXT, loadOf, monthDays, overlapping, progressDays, drawnWeek, type Entry, type Gap } from "@/domain/calendar";
+import { addDays, clock, dayOf, duration, longDay, timeOf, toMinutes, toTime, weekdayText, weekOrder } from "@/domain/dates";
+import { hoursOn } from "@/domain/preferences";
+import { hrefOf } from "@/domain/settings";
 import { capitalize } from "@/domain/text";
 import { preferencesOf, useApp } from "@/state/app-store";
 import { HabitsOfDay, WeekRoutines } from "../habits/HabitsOfDay";
@@ -25,28 +27,28 @@ type Row = { at: number; group: Entry[] } | { at: number; gap: Gap };
 export function DayView({ day, now }: { day: string; now: Date }) {
   const { snapshot, moveBlock } = useApp();
   const { add } = useCalendar();
-  const { dayStart, dayEnd, habitsInCalendar } = preferencesOf(snapshot);
+  const preferences = preferencesOf(snapshot), { habitsInCalendar, buffer, dayLoad } = preferences, { start: dayStart, end: dayEnd } = hoursOn(preferences, day);
   const entries = useEntries(day, day, now).get(day) ?? [];
-  const today = dayOf(now), clock = timeOf(now), isToday = day === today;
+  const today = dayOf(now), time = timeOf(now), isToday = day === today;
   const loose = entries.filter((entry) => entry.kind !== "deadline" && entry.start === null), deadlines = entries.filter((entry) => entry.kind === "deadline");
   // Free time that has already gone by is of no use to anyone.
-  const next = toTime(Math.ceil(toMinutes(clock) / 15) * 15);
-  const from = isToday && clock > dayStart ? next : dayStart;
-  const gaps = day < today || from >= dayEnd ? [] : freeGaps(entries, from, dayEnd);
+  const next = toTime(Math.ceil(toMinutes(time) / 15) * 15);
+  const from = isToday && time > dayStart ? next : dayStart;
+  const gaps = day < today || from >= dayEnd ? [] : freeGaps(entries, from, dayEnd, buffer);
   const rows: Row[] = [...overlapping(entries).map((group) => ({ at: toMinutes(group[0]!.start!), group })), ...gaps.map((gap) => ({ at: toMinutes(gap.start), gap }))].sort((a, b) => a.at - b.at || ("gap" in a ? 1 : -1));
-  const over = day >= today && loadOf(entries, dayStart, dayEnd) === "over";
+  const over = day >= today && loadOf(entries, dayStart, dayEnd, dayLoad) === "over";
   const spare = over ? entries.filter((entry) => entry.kind === "plan" && entry.block && !entry.task?.repeat && entry.open).sort((a, b) => b.minutes - a.minutes)[0] : undefined;
   return (
     <>
       {isToday && <NextMove quiet />}
-      {over && <p className="item-ask">Hay más de lo que cabe entre las {dayStart} y las {dayEnd}. {spare ? <>Si quieres, mueve algo. <button type="button" className="text-button" onClick={() => moveBlock(spare.block!.id, { day: addDays(day, 1), start: spare.start })}>Pasar «{spare.title}» al día siguiente</button></> : "No pasa nada si algo se queda fuera."}</p>}
+      {over && <p className="item-ask">{dayLoad ? <>Hay más de las {duration(dayLoad)} que te gusta planificar.</> : <>Hay más de lo que cabe entre las {clock(dayStart)} y las {clock(dayEnd)}.</>} {spare ? <>Si quieres, mueve algo. <button type="button" className="text-button" onClick={() => moveBlock(spare.block!.id, { day: addDays(day, 1), start: spare.start })}>Pasar «{spare.title}» al día siguiente</button></> : "No pasa nada si algo se queda fuera."}</p>}
       {deadlines.length > 0 && <section className="day-band"><h2>{day < today ? "Era el límite de" : "Es el límite de"}</h2>{deadlines.map((entry) => <EntryButton key={entry.key} entry={entry} />)}</section>}
       <LooseBand day={day}>{loose.length > 0 && <section className="day-band"><h2>Sin hora</h2>{loose.map((entry) => <EntryButton key={entry.key} entry={entry} />)}</section>}</LooseBand>
       <section aria-labelledby="horas"><div className="section-head"><h2 id="horas">Con hora</h2><button type="button" className="button quiet" onClick={() => add({ day, start: null })}><Plus size={18} aria-hidden /> Añadir</button></div>
         {rows.length ? <ol className="agenda">{rows.map((row) => "gap" in row ? <GapRow key={`g${row.at}`} day={day} gap={row.gap} /> : (
-          <li key={row.group[0]!.key} data-now={(isToday && row.group.some((entry) => clock >= entry.start! && toMinutes(clock) < toMinutes(entry.start!) + entry.minutes)) || undefined}><time>{row.group[0]!.start}</time><div className="side">{row.group.map((entry) => <div key={entry.key} style={{ minHeight: `${Math.min(180, Math.max(56, entry.minutes * 0.9))}px` }}><EntryButton entry={entry} showTime={row.group.length > 1} /><small>{entry.start} a {toTime(toMinutes(entry.start!) + entry.minutes)}, {duration(entry.minutes)}</small></div>)}</div></li>))}</ol>
+          <li key={row.group[0]!.key} data-now={(isToday && row.group.some((entry) => time >= entry.start! && toMinutes(time) < toMinutes(entry.start!) + entry.minutes)) || undefined}><time>{clock(row.group[0]!.start!)}</time><div className="side">{row.group.map((entry) => <div key={entry.key} style={{ minHeight: `${Math.min(180, Math.max(56, entry.minutes * 0.9))}px` }}><EntryButton entry={entry} showTime={row.group.length > 1} /><small>{clock(entry.start!)} a {clock(toTime(toMinutes(entry.start!) + entry.minutes))}, {duration(entry.minutes)}</small></div>)}</div></li>))}</ol>
           : <p className="muted">{day < today ? "Ese día no quedó nada con hora." : "Nada con hora."}</p>}
-        {gaps.length > 0 && <p className="hint">Cuento como libre de {dayStart} a {dayEnd}. <Link href="/ajustes">Cambiar mi horario</Link></p>}</section>
+        {gaps.length > 0 && <p className="hint">Cuento como libre de {clock(dayStart)} a {clock(dayEnd)}. <Link href={hrefOf("horas")}>Cambiar mi horario</Link></p>}</section>
       {habitsInCalendar && <HabitsOfDay day={day} now={now} />}
     </>
   );
@@ -57,22 +59,21 @@ function LooseBand({ day, children }: { day: string; children: React.ReactNode }
 function GapRow({ day, gap }: { day: string; gap: Gap }) {
   const { add } = useCalendar();
   const drop = useDrop(() => ({ day, start: gap.start }));
-  return <li className="gap" {...drop}><time>{gap.start}</time><button type="button" onClick={() => add({ day, start: gap.start })}>Libre, {duration(gap.minutes)}<Plus size={18} aria-hidden /><span className="sr-only">Poner algo a las {gap.start}</span></button></li>;
+  return <li className="gap" {...drop}><time>{clock(gap.start)}</time><button type="button" onClick={() => add({ day, start: gap.start })}>Libre, {duration(gap.minutes)}<Plus size={18} aria-hidden /><span className="sr-only">Poner algo a las {clock(gap.start)}</span></button></li>;
 }
 
-const weekdayName = new Intl.DateTimeFormat("es-ES", { weekday: "long", timeZone: "UTC" });
 export function WeekView({ day, now }: { day: string; now: Date }) {
-  const days = weekDays(day);
+  const days = drawnWeek(day);
   const byDay = useEntries(days[0]!, days[6]!, now);
   return <ol className="week">{days.map((item) => <WeekDay key={item} day={item} today={dayOf(now)} entries={byDay.get(item) ?? []} />)}</ol>;
 }
 function WeekDay({ day, today, entries }: { day: string; today: string; entries: Entry[] }) {
-  const { dayStart, dayEnd } = preferencesOf(useApp((state) => state.snapshot));
+  const preferences = preferencesOf(useApp((state) => state.snapshot)), { start: dayStart, end: dayEnd } = hoursOn(preferences, day);
   const { add } = useCalendar();
-  const load = loadOf(entries, dayStart, dayEnd);
+  const load = loadOf(entries, dayStart, dayEnd, preferences.dayLoad);
   return (
     <li data-today={day === today || undefined} {...useDrop((block) => ({ day, start: block.start }))}>
-      <h2><Link href={linkTo("dia", day)}><span>{capitalize(weekdayName.format(new Date(day)))}</span> <strong>{Number(day.slice(8))}</strong></Link></h2>
+      <h2><Link href={linkTo("dia", day)}><span>{capitalize(weekdayText(day))}</span> <strong>{Number(day.slice(8))}</strong></Link></h2>
       <p className="load">{day < today ? "" : capitalize(LOAD_TEXT[load])}</p>
       {entries.map((entry) => <EntryButton key={entry.key} entry={entry} />)}
       <WeekRoutines day={day} today={today} />
@@ -88,7 +89,7 @@ export function MonthView({ day, now }: { day: string; now: Date }) {
   const advanced = useMemo(() => progressDays(snapshot), [snapshot]);
   return (
     <>
-      <div className="month">{["L", "M", "X", "J", "V", "S", "D"].map((letter) => <span key={letter} className="month-head" aria-hidden="true">{letter}</span>)}
+      <div className="month">{weekOrder().map((index) => "DLMXJVS"[index]!).map((letter) => <span key={letter} className="month-head" aria-hidden="true">{letter}</span>)}
         {days.map((item) => {
           const entries = (byDay.get(item) ?? []).filter((entry) => entry.task?.appointment || entry.kind === "deadline");
           const extra = entries.length - 2;

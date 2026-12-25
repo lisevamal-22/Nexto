@@ -61,6 +61,8 @@ Possible dependencies between items are detected as suggestions and are not acti
 
 Every automatic change is written to an activity log with what changed, why and how to undo it. If it is unclear which column applies, ask first.
 
+The user can make the assistant ask more often, never less: `autonomy.ts` holds what it may do alone, and the rest always asks, whatever a preference, a copy or the model says.
+
 **Conversation.** "Desbloquear" is one continuous thread. A reply carries at most one interactive block. One or two clear tasks are saved directly; three or more, or any doubt, go to an editable list first. A completed or pending task the user already has is used, never duplicated. Emotions shape the reply and are never stored as data about the person.
 
 **Technical contract.** The model proposes actions from a closed list and code decides the permission (`src/domain/actions.ts`), whatever the model claims. The model returns structured data validated against a schema, and application code applies the changes. The model never writes to the database directly. If the response is invalid or the service fails, the user's text is kept and they can retry. Calls go through the server; the key never reaches the browser.
@@ -115,7 +117,7 @@ A routine is a set of steps tracked separately. Three of five is recognized as m
 
 **Recognition** is one system for the whole app (`recognition.ts`, `rewards.ts`, `achievements.ts`), computed by code from the records, once each, and only ever taken back by undoing. Levels say how far the room has grown, never anything about the person. No streaks, no currency, no penalties, no deadlines and nothing random. The assistant can explain points, never give or change them. Points can be turned off: then no figure appears anywhere and everything in the room is available.
 
-**Reminders** are off until the user sets one, only work while the app is open, and the screen says so. Never repeated, never about something already done.
+**Reminders** are off until the user sets one. How any notice is given is in A13.
 
 **Treatments and medicines** are recorded and reminded, never negotiated: the assistant does not suggest, shrink, skip or re-schedule them.
 
@@ -182,6 +184,8 @@ The influences do different jobs; do not apply them all everywhere:
 | Análisis | Statistics and insights |
 | Ajolote | The companion and its room |
 
+Avisos and Configuración are not sections: they open from the bell and the picture, on every page.
+
 Desktop: sidebar with all seven. Mobile: bottom bar with Inicio, Tareas, Desbloquear (center, emphasized), Hábitos and Más.
 
 The modules form one system: completing something updates the task, the event log, the calendar, the rewards and the axolotl from a single action. You may propose improvements to this structure if you explain them.
@@ -195,5 +199,21 @@ The modules form one system: completing something updates the task, the event lo
 - AI provider behind an interface, with the model name in an environment variable. Check the provider's current documentation before integrating it.
 - Without a key, the assistant uses a simple local parser and the interface says "Asistente en modo demo". Never pass this off as AI.
 - Private content is not written to server logs or analytics services.
+
+## A13. Preferences and notices
+
+**One place.** Every preference is read with `preferencesOf`, which returns to its default only what is invalid. Every setting is declared once in `settings.ts`: that feeds its page, the search and the links. A new preference needs its default, its entry there, a visible effect outside Configuración and a test. No fixed value a setting covers may stay in screens or domain.
+
+**Settings help, they are not homework.** The app is complete without touching any. At most seven in view on each page, the rest in "Más opciones". They save alone, with "Deshacer". Ask only before changing the zone, restoring or deleting.
+
+**Zones.** Each zone is kept with the instant since it applies, so the past never changes day. Build days and hours with `dates.ts`, never with the device's. Weekly counts always go from Monday to Sunday, whatever the calendar draws.
+
+**Notices** are worked out from the records at that moment (`notices.ts`), so moving, finishing or pausing something corrects them. Only those given are stored, with an identity that stops two tabs repeating one. They only arrive while Nexto is open, and the interface says so. Never in "Empezar", rescue mode, while writing or after serious distress. Quiet hours and the daily maximum do not hold back treatments or times set by hand. No blame, hurry or mention of absence. The bell shows a dot, never a number.
+
+**Reviews** are optional and leave no trace of having been done or skipped. Nothing moves by itself.
+
+**Colours** come only from the tokens in `themes.css`, checked in light and dark and with each accent. The report and paper are always light.
+
+**Private.** Name, photo, notices, settings and what was withdrawn never go to the AI. "Privacidad y datos" must describe exactly what is sent.
 
 Decisions already taken are in `DECISIONS.md`.

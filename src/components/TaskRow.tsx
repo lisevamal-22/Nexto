@@ -3,7 +3,7 @@ import { CalendarDays, Check } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { upcomingBlock } from "@/domain/calendar";
-import { dayOf, relativeDay, shortDay } from "@/domain/dates";
+import { clock, dayOf, relativeDay, shortDay } from "@/domain/dates";
 import { isPostponed, waitsFor } from "@/domain/next-move";
 import { isOpen, levelReached, progressText, taskProgress } from "@/domain/progress";
 import type { Snapshot, Task } from "@/domain/types";
@@ -24,12 +24,13 @@ export function factsOf(task: Task, snapshot: Snapshot, now: Date, hide: { day?:
   const block = upcomingBlock(snapshot, task, today), progress = taskProgress(task), level = levelReached(task);
   const waiting = waitsFor(task, snapshot.tasks), project = !hide.project && task.projectId ? snapshot.projects[task.projectId] : null;
   return [
-    block && (block.day === hide.day ? block.start && `A las ${block.start}` : `${task.appointment ? "Cita" : "Plan"}: ${relativeDay(block.day, today)}${block.start ? ` a las ${block.start}` : ""}`),
+    block && (block.day === hide.day ? block.start && `A las ${clock(block.start)}` : `${task.appointment ? "Cita" : "Plan"}: ${relativeDay(block.day, today)}${block.start ? ` a las ${clock(block.start)}` : ""}`),
     isPostponed(task, now) && `Más adelante: ${relativeDay(dayOf(new Date(task.postponedUntil!)), today)}`,
     task.deadline && task.deadlineConfirmed && deadlineText(task.deadline, today),
     task.status === "doing" && "En marcha", task.status === "inbox" && "En la Bandeja",
     progress ? progressText(progress) : level && LEVEL[level],
     waiting.length > 0 && `Después de «${waiting[0]!.title}»${waiting.length > 1 ? " y otra más" : ""}`,
+    task.reminder && `Aviso: ${relativeDay(task.reminder.day, today)} a las ${clock(task.reminder.time)}`,
     project && <span className="project-name"><ProjectMark project={project} size={14} /> {project.name}{project.status === "paused" ? ", en pausa" : ""}</span>,
   ].filter(Boolean);
 }

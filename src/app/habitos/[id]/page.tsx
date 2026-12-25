@@ -14,7 +14,7 @@ import { SlotForm } from "@/components/habits/SlotForm";
 import { RuleEditor } from "@/components/habits/RuleEditor";
 import { ProjectMark, SHAPE_NAME, TONE_NAME } from "@/components/ProjectMark";
 import { useNow } from "@/components/useNow";
-import { addDays, dayOf, duration, longDay, relativeDay } from "@/domain/dates";
+import { clock, addDays, dayOf, duration, longDay, relativeDay } from "@/domain/dates";
 import { historyOf, isTreatment, logOn, pausedOn, planAt, routinesWith } from "@/domain/habits";
 import { capitalize } from "@/domain/text";
 import { CATEGORIES, SHAPES, TONES, type Category, type Energy, type Habit, type HabitInput, type Shape, type ShapeTone, type Versions } from "@/domain/types";
@@ -114,7 +114,7 @@ function Details({ habit, today }: { habit: Habit; today: string }) {
       <Way habit={habit} today={today} />
       <section><h3>Aviso</h3><ReminderEditor reminder={habit.reminder} suggested={habit.time ?? undefined} onSave={(reminder) => edit({ reminder }, reminder ? "Pusiste un aviso" : "Quitaste el aviso")} /></section>
       <section><h3>Reservar un rato</h3>
-        {blocks.length > 0 && <ul>{blocks.map((block) => <li key={block.id} className="inline-actions"><span>{capitalize(relativeDay(block.day, today))}{block.start ? ` a las ${block.start}` : ""}, {duration(block.minutes)}</span><button type="button" className="text-button" onClick={() => app.unschedule(block.id)}>Quitar</button></li>)}</ul>}
+        {blocks.length > 0 && <ul>{blocks.map((block) => <li key={block.id} className="inline-actions"><span>{capitalize(relativeDay(block.day, today))}{block.start ? ` a las ${clock(block.start)}` : ""}, {duration(block.minutes)}</span><button type="button" className="text-button" onClick={() => app.unschedule(block.id)}>Quitar</button></li>)}</ul>}
         {adding ? <SlotForm today={today} slot={{ day: today, start: habit.time, minutes: 30 }} label="Reservar" onSave={(slot) => { app.reserveHabit(id, slot); setAdding(false); }} onCancel={() => setAdding(false)} />
           : <button type="button" className="text-button" onClick={() => setAdding(true)}>{blocks.length ? "Reservar otro" : "Elegir día y hora"}</button>}
         <p className="hint">Sin esto, el hábito no ocupa sitio en el calendario.</p></section>

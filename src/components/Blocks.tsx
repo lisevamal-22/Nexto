@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { describe } from "@/domain/actions";
 import { blankDraft } from "@/domain/converse";
-import { dayOf } from "@/domain/dates";
+import { clock, dayOf, shortDay } from "@/domain/dates";
 import { CATEGORIES, type Block, type Category, type DateKind, type DraftItem, type ItemType, type Message, type Option } from "@/domain/types";
 import { useApp } from "@/state/app-store";
 import { TYPE_LABEL } from "./ItemCard";
@@ -88,13 +88,13 @@ function Review({ message, items }: { message: Message; items: DraftItem[] }) {
                 <label className="select"><span className="sr-only">Área</span><select value={item.category} onChange={(event) => set(item.id, { category: event.target.value as Category })}>{CATEGORIES.map((name) => <option key={name}>{name}</option>)}</select></label>
                 <label>Fecha <input type="date" value={item.deadline ?? ""} onChange={(event) => set(item.id, { deadline: event.target.value || null, dateGuessed: false })} /></label>
                 {item.deadline && <label className="select"><span className="sr-only">Qué significa la fecha</span><select value={item.dateKind} onChange={(event) => set(item.id, { dateKind: event.target.value as DateKind })}><option value="deadline">Es la fecha límite</option><option value="plan">Lo haré ese día</option>{item.time && <option value="appointment">Es una cita</option>}</select></label>}
-                {item.time && item.dateKind !== "deadline" && <span>A las {item.time}</span>}
+                {item.time && item.dateKind !== "deadline" && <span>A las {clock(item.time)}</span>}
                 {projects.length > 0 && <label className="select"><span className="sr-only">Proyecto</span><select value={item.projectId ?? ""} onChange={(event) => set(item.id, { projectId: event.target.value || null })}><option value="">Sin proyecto</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
               </>}
             </div>}
             {!using && item.type === "task" && item.dateGuessed && item.deadline && <p className="doubt">¿También para ese día? <button type="button" className="text-button" onClick={() => set(item.id, { dateGuessed: false })}>Sí</button> <button type="button" className="text-button" onClick={() => set(item.id, { deadline: null, dateGuessed: false, time: null })}>Sin fecha</button></p>}
             {twin && <div className="doubt">{using ? <>Ya la tienes, así que no la repito. <button type="button" className="text-button" onClick={() => set(item.id, { useExisting: false })}>Crear otra</button></> : <>Se parece a «{twin.title}». <button type="button" className="text-button" onClick={() => set(item.id, { useExisting: true })}>Es la misma</button></>}
-              {using && item.deadline && item.deadline !== twin.deadline && <label className="check"><input type="checkbox" checked={item.applyDate} onChange={(event) => set(item.id, { applyDate: event.target.checked })} /> {item.dateKind === "deadline" ? "Cambiar su fecha límite al" : "Ponerla en el calendario el"} {new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(item.deadline))}</label>}</div>}
+              {using && item.deadline && item.deadline !== twin.deadline && <label className="check"><input type="checkbox" checked={item.applyDate} onChange={(event) => set(item.id, { applyDate: event.target.checked })} /> {item.dateKind === "deadline" ? "Cambiar su fecha límite al" : "Ponerla en el calendario el"} {shortDay(item.deadline)}</label>}</div>}
             {first && <label className="doubt check"><input type="checkbox" checked={item.dependencyConfirmed} onChange={(event) => set(item.id, { dependencyConfirmed: event.target.checked })} /> Esperar a terminar antes «{first.title}»</label>}
           </li>);
       })}</ul>

@@ -74,7 +74,11 @@ export interface Task extends Stored {
   dependsOn: Dependency[];
   repeat: Repeat | null;
   completedAt: string | null;
+  /** When the user wants to be told, which has nothing to do with the deadline. */
+  reminder?: TaskReminder | null;
 }
+/** `wait`: in quiet hours it waits. Without it, a time chosen by hand always works. */
+export interface TaskReminder { day: string; time: string; wait?: boolean }
 
 /** Only confirmed ones block the task. */
 export interface Dependency { taskId: string; confirmed: boolean }
@@ -133,7 +137,7 @@ export interface HabitPlan { from: string; rule: HabitRule; measure: Measure | n
 /** `to` is the day it comes back, or null while nobody has said. */
 export interface Pause { from: string; to: string | null }
 /** `days` null: the days it is due. */
-export interface Reminder { time: string; days: number[] | null }
+export interface Reminder { time: string; days: number[] | null; wait?: boolean }
 export type Versions = Record<EffortLevel, string>;
 export interface Habit extends Stored {
   name: string;
@@ -269,6 +273,124 @@ export interface Preferences extends Stored {
   period: string | null;
   /** Lets the model comment the totals of an answer. Off unless the user asks for it. */
   aiComments: boolean;
+
+  // --- Sobre ti
+  name: string;
+  picture: "initial" | "axolotl" | "photo";
+  /** Reduced in the browser and stored as a data URL. Never sent anywhere. */
+  photo: string | null;
+  /** Each time zone and the instant since it applies, oldest first. Before the first one, Europe/Madrid. */
+  zones: ZoneSpan[];
+  /** A device zone the user did not want. It is not offered again. */
+  zoneRefused: string | null;
+  hour12: boolean;
+  shortDates: boolean;
+  /** Only how calendars are drawn. Weekly counts always run from Monday. */
+  weekFromSunday: boolean;
+  openAt: "/" | "/tareas" | "/calendario" | "/habitos";
+
+  // --- Tu tiempo
+  /** 0 = Sunday. */
+  workDays: number[];
+  /** Hours of a weekday when they are not the usual ones. */
+  dayHours: Partial<Record<string, { start: string; end: string }>>;
+  workStart: string | null;
+  workEnd: string | null;
+  buffer: number;
+  /** Minutes that fit in a day, or null for whatever its hours allow. */
+  dayLoad: number | null;
+  defaultMinutes: number;
+  planWith: "days" | "hours";
+  smallSteps: boolean;
+  taskView: "hoy" | "proximas" | "bandeja" | "proyectos" | "todas";
+  taskSort: "smart" | "date" | "recent";
+  taskGroup: "none" | "project" | "category";
+  stepsOpen: boolean;
+  searchArchived: boolean;
+  calendarView: "auto" | "dia" | "semana" | "mes";
+  habitView: "hoy" | "todos" | "rutinas" | "ritmo";
+  energyWeight: "much" | "normal" | "none";
+  /** Parts of the day when something light is preferred, said by the user. */
+  lightParts: DayPart[];
+
+  // --- Asistente
+  othersInView: boolean;
+  showMinutes: boolean;
+  useDeadlines: boolean;
+  useProject: boolean;
+  suggestHabits: boolean;
+  /** Things the assistant does alone that the user wants to be asked about. It can only add questions. */
+  askFirst: string[];
+  /** Projects, habits and routines that are never sent to the model. */
+  keptPrivate: string[];
+
+  // --- Avisos y repasos. `reminders` off means none at all.
+  noticeLevel: "all" | "important" | "choose";
+  noticeMine: boolean;
+  noticeAppointments: boolean;
+  appointmentLead: number;
+  noticeDeadlines: boolean;
+  noticePlans: boolean;
+  noticeAwards: boolean;
+  /** Most a day, or null for no limit. */
+  noticeMax: number | null;
+  quiet: boolean;
+  quietStart: string;
+  quietEnd: string;
+  quietAfter: "together" | "drop";
+  /** `until` null: until the user says so. */
+  silence: { from: string; until: string | null } | null;
+  dailyReview: boolean;
+  dailyAt: string;
+  weeklyReview: boolean;
+  weeklyDay: number;
+  weeklyAt: string;
+  /** What matters in the week that starts that Monday. */
+  weekFocus: { monday: string; taskIds: string[] } | null;
+
+  // --- Apariencia y comodidad
+  theme: "light" | "dark" | "system";
+  accent: "blue" | "sage" | "cream" | "neutral";
+  textSize: "normal" | "large" | "larger";
+  compact: boolean;
+  contrast: boolean;
+  /** "Menos cosas en pantalla". */
+  calm: boolean;
+  /** What Inicio shows below the next step, in order. */
+  home: HomeModule[];
+
+  // --- First time, and what is offered later, once each
+  setup: "open" | "done";
+  /** Whether the new kinds of notice have been explained. */
+  noticesTold: boolean;
+  offers: string[];
+  lastOffer: string | null;
+  lastCopy: string | null;
+}
+export interface ZoneSpan { zone: string; since: string }
+export const HOME_MODULES = ["today", "advances", "tasks", "habits", "routine", "projects", "insight"] as const;
+export type HomeModule = (typeof HOME_MODULES)[number];
+
+/** A notice that was given, or that waits in the center. The id says what it is about and when, so it cannot be repeated. */
+export const NOTICE_KINDS = ["mine", "appointment", "deadline", "plan", "review", "award"] as const;
+export type NoticeKind = (typeof NOTICE_KINDS)[number];
+export interface Notice extends Stored {
+  kind: NoticeKind;
+  /** What it is about, and where it opens. */
+  of: "task" | "habit" | "routine" | "review" | "pet";
+  recordId: string | null;
+  text: string;
+  /** Local day and time it refers to. */
+  day: string;
+  time: string;
+  read: boolean;
+  /** It popped up. The rest went straight to the center. */
+  shown: boolean;
+  /** It went by with the app closed. */
+  missed: boolean;
+  /** "Recordar más tarde": the instant to give it again. */
+  again: string | null;
+  removed: boolean;
 }
 
 /** An observation the user kept, as it was that day, or does not want to see. The rest are worked out each time. */
@@ -286,6 +408,8 @@ export interface SavedInsight extends Stored {
 
 /** Something the user said or accepted, or a pattern they rejected (`dismissed`). The id is the key. */
 export interface Memory extends Stored {
+  /** Kept, but not used nor sent to the model while the user says so. */
+  off?: boolean;
   status: "accepted" | "dismissed";
   source: "said" | "pattern";
   value: string | number | null;
@@ -321,6 +445,8 @@ export interface DraftItem {
   /** Also move the date of the existing task. Off unless the user asks. */
   applyDate: boolean;
   repeat?: Repeat | null;
+  /** Asked to be told, not only to write it down. */
+  reminder?: TaskReminder | null;
 }
 
 /** Must be done by then, will be done then, or happens then. */
@@ -360,7 +486,12 @@ export type Action =
   /** The whole new list: known habits by id, new ones by name. */
   | { type: "routine_habits"; routineId: string; habits: ({ id: string } | { name: string })[] }
   | { type: "routine_status"; routineId: string; status: Routine["status"] }
-  | { type: "remember"; key: string; value: string | number };
+  | { type: "remember"; key: string; value: string | number }
+  | { type: "task_remind"; taskId: string; at: TaskReminder | null }
+  /** The few settings that can be changed by talking. */
+  | { type: "look"; key: "theme"; value: Preferences["theme"] }
+  | { type: "look"; key: "textSize"; value: Preferences["textSize"] }
+  | { type: "silence"; until: string | null | "off" };
 
 /** One thing said or tapped about a habit on a day. */
 export type HabitInput =
@@ -373,7 +504,7 @@ export type HabitInput =
   | { do: "skip" }
   | { do: "clear" };
 
-export const TASK_INTENTS = ["complete", "progress", "still_open", "obstacle", "change_date", "remove_date", "archive", "decompose", "merge", "depend", "plan", "unplan", "start", "assign", "repeat", "prioritize", "tag"] as const;
+export const TASK_INTENTS = ["complete", "progress", "still_open", "obstacle", "change_date", "remove_date", "archive", "decompose", "merge", "depend", "plan", "unplan", "start", "assign", "repeat", "prioritize", "tag", "remind"] as const;
 export type TaskIntent = (typeof TASK_INTENTS)[number];
 
 export type Effect =
@@ -412,13 +543,14 @@ export interface Collections {
   rewards: Reward;
   room: Room;
   insights: SavedInsight;
+  notices: Notice;
 }
 export type CollectionName = keyof Collections;
-export const COLLECTIONS: CollectionName[] = ["tasks", "projects", "blocks", "notes", "messages", "events", "preferences", "memories", "habits", "habitLogs", "routines", "routineLogs", "rewards", "room", "insights"];
+export const COLLECTIONS: CollectionName[] = ["tasks", "projects", "blocks", "notes", "messages", "events", "preferences", "memories", "habits", "habitLogs", "routines", "routineLogs", "rewards", "room", "insights", "notices"];
 export type Snapshot = { [K in CollectionName]: Record<string, Collections[K]> };
 
 export type ItemType = "task" | "project" | "intention" | "concern" | "info";
 
 export function emptySnapshot(): Snapshot {
-  return { tasks: {}, projects: {}, blocks: {}, notes: {}, messages: {}, events: {}, preferences: {}, memories: {}, habits: {}, habitLogs: {}, routines: {}, routineLogs: {}, rewards: {}, room: {}, insights: {} };
+  return { tasks: {}, projects: {}, blocks: {}, notes: {}, messages: {}, events: {}, preferences: {}, memories: {}, habits: {}, habitLogs: {}, routines: {}, routineLogs: {}, rewards: {}, room: {}, insights: {}, notices: {} };
 }

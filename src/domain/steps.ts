@@ -58,6 +58,8 @@ function ladderFor(title: string): [string, number][] {
     ["Escribe en una línea qué sería lo primero", 1],
   ];
 }
+/** Whether something is known about this kind of task. Without it, its length is only a guess. */
+export const hasRecipe = (title: string) => !!recipeFor(title);
 export function estimate(title: string): { minutes: number; energy: Energy; difficulty: Level; first: { title: string; minutes: number } } {
   const recipe = recipeFor(title);
   const [first] = ladderFor(title);
@@ -112,6 +114,14 @@ export function decomposeLocally(title: string): StepDraft[] {
   if (versions) return versions.map(([step, minutes], index) => ({ title: step, minutes, level: (["min", "mid", "full"] as const)[index]! }));
   const plan = PLANS.find(([re]) => re.test(text))?.[1] ?? [["Escribe qué tendría que pasar para darlo por hecho", 3], ["Deja a mano lo que necesitas", 5], ["Haz la parte más fácil", 15], ["Haz el resto", 30], ["Dale un repaso", 5]] as [string, number][];
   return plan.map(([step, minutes]) => ({ title: step, minutes, level: null }));
+}
+
+/** A first step of ten minutes at most, for whoever prefers to start small. */
+export function startSmall(title: string, steps: StepDraft[]): StepDraft[] {
+  const [first] = steps;
+  if (!first || first.level || first.minutes <= 10) return steps;
+  const [easy] = ladderFor(title).filter(([step, minutes]) => minutes <= 10 && plain(step) !== plain(first.title));
+  return easy ? [{ title: easy[0], minutes: easy[1], level: null }, ...steps] : steps;
 }
 
 /** Puts a new step right before the current one. */

@@ -6,12 +6,12 @@ import { Suspense, useState } from "react";
 import { CalendarDialogs } from "@/components/calendar/Entry";
 import { DayView, linkTo, MonthView, WeekView } from "@/components/calendar/Views";
 import { useNow } from "@/components/useNow";
-import { weekDays } from "@/domain/calendar";
-import { addDays, addMonths, dayOf, isDay, longDay, shortDay } from "@/domain/dates";
+import { usePreferences } from "@/components/settings/parts";
+import { drawnWeek } from "@/domain/calendar";
+import { addDays, addMonths, dayOf, isDay, longDay, monthText, rangeText } from "@/domain/dates";
 import { capitalize } from "@/domain/text";
 
 const VIEWS = [["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]] as const;
-const month = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric", timeZone: "UTC" });
 
 function Calendar() {
   const params = useSearchParams();
@@ -19,12 +19,13 @@ function Calendar() {
   const today = dayOf(now);
   // A narrow screen reads one day at a time.
   const [usual] = useState(() => (matchMedia("(max-width: 760px)").matches ? "dia" : "semana"));
-  const view = VIEWS.find(([name]) => name === params.get("vista"))?.[0] ?? usual;
+  const { calendarView } = usePreferences();
+  const view = VIEWS.find(([name]) => name === params.get("vista"))?.[0] ?? (calendarView === "auto" ? usual : calendarView);
   const asked = params.get("dia");
   const day = isDay(asked) && asked > "2000" && asked < "2100" ? asked : today;
   const step = (by: 1 | -1) => (view === "dia" ? addDays(day, by) : view === "semana" ? addDays(day, 7 * by) : addMonths(day, by));
-  const week = weekDays(day);
-  const title = view === "dia" ? capitalize(longDay(day)) : view === "semana" ? `Del ${week[0]!.slice(0, 7) === week[6]!.slice(0, 7) ? Number(week[0]!.slice(8)) : shortDay(week[0]!)} al ${shortDay(week[6]!)}` : capitalize(month.format(new Date(day)));
+  const week = drawnWeek(day);
+  const title = view === "dia" ? capitalize(longDay(day)) : view === "semana" ? capitalize(rangeText(week[0]!, week[6]!)) : capitalize(monthText(day));
   const name = { dia: "Día", semana: "Semana", mes: "Mes" }[view];
   return (
     <div className={`page calendar calendar-${view}`}>

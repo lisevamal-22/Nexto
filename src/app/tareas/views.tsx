@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { DeleteForever } from "@/components/DeleteForever";
-import { NextMove } from "@/components/NextMove";
+import { usePreferences } from "@/components/settings/parts";
+import { NextMove, useRanking } from "@/components/NextMove";
 import { ProjectMark } from "@/components/ProjectMark";
 import { TaskList } from "@/components/TaskRow";
 import { entriesBetween } from "@/domain/calendar";
@@ -12,7 +13,7 @@ import { addDays, dayOf, relativeDay } from "@/domain/dates";
 import { datePassed, isPostponed, waitsFor } from "@/domain/next-move";
 import { isOpen, isResting, progressText, projectProgress, tasksOf } from "@/domain/progress";
 import { capitalize, plain } from "@/domain/text";
-import { CATEGORIES, type Project, type Snapshot, type Task } from "@/domain/types";
+import { CATEGORIES, type Preferences, type Project, type Snapshot, type Task } from "@/domain/types";
 import { useApp } from "@/state/app-store";
 
 const all = (snapshot: Snapshot) => Object.values(snapshot.tasks);
@@ -96,19 +97,33 @@ function ProjectLine({ project }: { project: Project }) {
     {project.status === "proposed" && <div className="inline-actions"><button type="button" className="text-button" onClick={() => acceptProject(project.id)}>Crear con sus primeras tareas</button><button type="button" className="text-button" onClick={() => removeItem(project.id)}>No, gracias</button></div>}</div></li>;
 }
 
+function sorted(tasks: Task[], sort: Preferences["taskSort"], ranked: string[]): Task[] {
+  if (sort === "date") return tasks.sort((a, b) => (a.deadline ?? "9").localeCompare(b.deadline ?? "9") || newest(a, b));
+  const place = new Map(sort === "smart" ? ranked.map((id, index) => [id, index]) : []);
+  const at = (task: Task) => place.get(task.id) ?? ranked.length;
+  return tasks.sort((a, b) => at(a) - at(b) || newest(a, b));
+}
+/** In the order of their first task, with the ones that belong nowhere at the end. */
+function groupsOf(tasks: Task[], by: "project" | "category", snapshot: Snapshot): [string, Task[]][] {
+  const groups = new Map<string, Task[]>(), none = "Sin proyecto";
+  for (const task of tasks) { const name = by === "category" ? task.category : snapshot.projects[task.projectId ?? ""]?.name ?? none; groups.set(name, [...(groups.get(name) ?? []), task]); }
+  return [...groups].sort(([a], [b]) => Number(a === none) - Number(b === none));
+}
 const NO_FILTERS = { project: "", category: "", tag: "", priority: "", status: "", date: "" };
 export function AllView({ now }: { now: Date }) {
   const snapshot = useApp((state) => state.snapshot);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState(NO_FILTERS);
   const [open, setOpen] = useState(false);
-  const tasks = useMemo(() => all(snapshot).filter(isOpen).sort(newest), [snapshot]);
+  const { taskSort, taskGroup, searchArchived } = usePreferences(), ranking = useRanking({ includeLater: true });
+  const tasks = useMemo(() => sorted(all(snapshot).filter(isOpen), taskSort, ranking.map(({ task }) => task.id)), [snapshot, taskSort, ranking]);
   const tags = [...new Set(tasks.flatMap((task) => task.tags))].sort();
   const projects = Object.values(snapshot.projects).filter((project) => project.status !== "archived" && project.status !== "proposed");
   const found = useMemo(() => {
     const words = plain(query).split(/\s+/).filter(Boolean);
     const dated = new Set(filters.date ? Object.values(snapshot.blocks).map((block) => block.taskId) : []);
-    return tasks.filter((task) => {
+    const kept = searchArchived && words.length ? all(snapshot).filter((task) => task.status === "archived").sort(newest) : [];
+    return [...tasks, ...kept].filter((task) => {
       const text = plain([task.title, task.notes, ...task.tags].join(" "));
       const hasDate = !!task.deadline || dated.has(task.id);
       return words.every((word) => text.includes(word))
@@ -116,7 +131,8 @@ export function AllView({ now }: { now: Date }) {
         && (!filters.priority || String(task.priority ?? 0) === filters.priority) && (!filters.date || (filters.date === "with") === hasDate)
         && (!filters.status || (filters.status === "later" ? isPostponed(task, now) : filters.status === "waiting" ? waitsFor(task, snapshot.tasks).length > 0 : task.status === filters.status));
     });
-  }, [tasks, query, filters, snapshot, now]);
+  }, [tasks, query, filters, snapshot, now, searchArchived]);
+  const groups = taskGroup === "none" ? null : groupsOf(found, taskGroup, snapshot);
   const active = Object.values(filters).some(Boolean);
   const select = (name: keyof typeof NO_FILTERS, label: string, options: [string, string][]) => <label>{label} <span className="select"><select value={filters[name]} onChange={(event) => setFilters({ ...filters, [name]: event.target.value })}><option value="">Da igual</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></span></label>;
   if (!tasks.length) return <p className="empty">No hay nada pendiente. Puedes descansar, o escribir arriba lo primero que se te ocurra.</p>;
@@ -126,7 +142,7 @@ export function AllView({ now }: { now: Date }) {
         <button type="button" className="button quiet" aria-expanded={open} onClick={() => setOpen(!open)}>Filtrar</button>{active && <button type="button" className="text-button" onClick={() => setFilters(NO_FILTERS)}>Quitar filtros</button>}</div>
       {open && <div className="filters">{select("project", "Proyecto", [["none", "Sin proyecto"], ...projects.map((project): [string, string] => [project.id, project.name])])}{select("category", "Área", CATEGORIES.map((name) => [name, name]))}{tags.length > 0 && select("tag", "Etiqueta", tags.map((tag) => [tag, tag]))}{select("priority", "Prioridad", [["3", "Alta"], ["2", "Media"], ["1", "Baja"], ["0", "Sin poner"]])}{select("status", "Estado", [["todo", "Pendiente"], ["doing", "En marcha"], ["inbox", "Bandeja"], ["later", "Más adelante"], ["waiting", "Esperando a otra"]])}{select("date", "Fecha", [["with", "Con fecha"], ["without", "Sin fecha"]])}</div>}
       {active && !open && <p className="muted">Ves solo una parte, porque hay filtros puestos.</p>}
-      {found.length ? <TaskList key={JSON.stringify([query, filters])} tasks={found} now={now} /> : <p className="empty">No encuentro nada así. Prueba con otra palabra{active ? " o quita los filtros" : ""}.</p>}
+      {found.length ? groups ? groups.map(([name, own]) => <section key={name}><h2>{name}</h2><TaskList key={JSON.stringify([query, filters])} tasks={own} now={now} hide={{ project: taskGroup === "project" }} /></section>) : <TaskList key={JSON.stringify([query, filters])} tasks={found} now={now} /> : <p className="empty">No encuentro nada así. Prueba con otra palabra{active ? " o quita los filtros" : ""}.</p>}
     </>
   );
 }

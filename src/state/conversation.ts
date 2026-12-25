@@ -11,8 +11,9 @@ import { habitForModel, relatedHabits } from "@/domain/converse-habits";
 import { memoryText } from "@/domain/patterns";
 import { isOpen } from "@/domain/progress";
 import { isSensitive, needsUrgentHelp, URGENT_REPLY } from "@/domain/safety";
-import { decomposeLocally } from "@/domain/steps";
+import { decomposeLocally, startSmall } from "@/domain/steps";
 import type { Action, Block, Effect, Message } from "@/domain/types";
+import { asksFirst } from "@/domain/autonomy";
 import { conversationOf, preferencesOf } from "./selectors";
 import { SILENT, type AppState, type Core } from "./types";
 
@@ -86,9 +87,11 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
       catch { get().notify("La IA no responde ahora. He usado una división sencilla."); }
       finally { set({ thinking: false }); }
     }
+    if (preferencesOf(get().snapshot).smallSteps) steps = startSmall(task.title, steps);
     const action: Action = { type: "steps", taskId, steps };
     const problem = problemWith(action, get().snapshot, new Date());
     if (problem) return talk ? post(problem) : get().notify(problem);
+    if (talk && asksFirst("steps", get().snapshot)) return post(`¿Divido «${task.title}» así?`, { taskId, block: { type: "confirm", action, rev: versionOf(action, get().snapshot), status: "open" } });
     const result = perform(action, get().snapshot, tools());
     const changeId = commit(result.changes, { ...result, actor: "assistant", ...(talk ? {} : { toast: "Dividida en pasos." }) });
     if (!talk) return;
@@ -102,7 +105,7 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
       case "go": return effect.href;
       case "reply": post(effect.text, { queue }); return null;
       case "next": post(effect.reply ?? "Yo seguiría por aquí.", { block: nextBlock(), queue }); return null;
-      case "tone": get().setTone(effect.tone); post("Hecho. Puedes cambiarlo en Ajustes.", { queue }); return null;
+      case "tone": get().setTone(effect.tone); post("Hecho. Puedes cambiarlo en Configuración.", { queue }); return null;
       case "smaller": await get().makeSmaller(effect.taskId); post("Más pequeño, así:", { block: nextBlock(effect.taskId), taskId: effect.taskId, queue }); return null;
       case "decompose": await splitTask(effect.taskId, true); return null;
       case "act": {
@@ -123,7 +126,7 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
       }
       case "intent": {
         if (effect.intent === "decompose") { await splitTask(effect.taskId, true); return null; }
-        const result = resolveIntent(effect.intent, effect.taskId, { date: effect.date }, context());
+        const result = resolveIntent(effect.intent, effect.taskId, { date: effect.date, time: effect.time }, context());
         const applied = result.action ? applyDirect([result.action]) : {};
         post(result.text, { ...applied, block: result.block, taskId: effect.taskId, queue });
         return null;
@@ -153,8 +156,9 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
       set({ thinking: true });
       try {
         const related = relatedTasks(text, snapshot, focusId, new Date());
-        const projects = relatedProjects(text, snapshot, related);
-        const { habits, routines } = relatedHabits(text, snapshot, new Date());
+        const kept = new Set(preferencesOf(snapshot).keptPrivate), open = ({ id }: { id: string }) => !kept.has(id);
+        const projects = relatedProjects(text, snapshot, related).filter(open);
+        const found = relatedHabits(text, snapshot, new Date()), habits = found.habits.filter(open), routines = found.routines.filter(open);
         const refs = new Map([...habits.map((habit, index) => [`h${index + 1}`, habit.id] as const), ...routines.map((routine, index) => [`r${index + 1}`, routine.id] as const), ...related.map((task, index) => [`t${index + 1}`, task.id] as const), ...projects.map((project, index) => [`p${index + 1}`, project.id] as const)]);
         const understood = normalizeUnderstood(await askAssistant({
           action: "converse", text, tone: tone(), energy: preferencesOf(snapshot).energy, today,
@@ -162,8 +166,8 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
           tasks: related.map((task, index) => { const block = upcomingBlock(snapshot, task, today); return { ref: `t${index + 1}`, title: task.title, deadline: task.deadline ?? (task.appointment ? block?.day ?? null : null), time: task.appointment ? block?.start ?? null : null, started: task.status === "doing" }; }),
           projects: projects.map((project, index) => ({ ref: `p${index + 1}`, name: project.name })),
           habits: habits.map((habit, index) => habitForModel(habit, `h${index + 1}`, snapshot, today)),
-          routines: routines.map((routine, index) => ({ ref: `r${index + 1}`, name: routine.name, steps: routine.habitIds.flatMap((id) => snapshot.habits[id]?.name ?? []) })),
-          preferences: Object.values(snapshot.memories).filter((memory) => memory.status === "accepted").map((memory) => memoryText(memory.id, memory.value).text),
+          routines: routines.map((routine, index) => ({ ref: `r${index + 1}`, name: routine.name, steps: routine.habitIds.flatMap((id) => (kept.has(id) ? [] : snapshot.habits[id]?.name ?? [])) })),
+          preferences: Object.values(snapshot.memories).filter((memory) => memory.status === "accepted" && !memory.off).map((memory) => memoryText(memory.id, memory.value).text),
         }, UnderstoodSchema, controller.signal), new Set(refs.keys()));
         if (controller.signal.aborted) return { ok: false, message: "" };
         set({ thinking: false });

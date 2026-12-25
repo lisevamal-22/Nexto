@@ -1,3 +1,4 @@
+import { hoursOn, isWorkDay, preferencesOf } from "../preferences";
 import { entriesBetween, loadOf, weekDays } from "../calendar";
 import { addDays, longDay, shortDay } from "../dates";
 import type { Snapshot } from "../types";
@@ -30,8 +31,10 @@ type Said = { text: string; figures?: Answer["figures"]; next?: boolean };
 const span = ({ period, today }: World) => spanText(period, today);
 /** The days of next week with more room, from what is really in the calendar. */
 function spaceText({ snapshot, today }: World): string {
-  const { dayStart = "09:00", dayEnd = "21:00" } = snapshot.preferences.me ?? {}, days = weekDays(addDays(today, 7)), entries = entriesBetween(snapshot, days[0]!, days[6]!, today);
-  const free = days.filter((day) => ["free", "light"].includes(loadOf(entries.filter((entry) => entry.day === day), dayStart, dayEnd)));
+  const preferences = preferencesOf(snapshot), days = weekDays(addDays(today, 7)), entries = entriesBetween(snapshot, days[0]!, days[6]!, today);
+  const free = days.filter((day) => ["free", "light"].includes(loadOf(entries.filter((entry) => entry.day === day), hoursOn(preferences, day).start, hoursOn(preferences, day).end, preferences.dayLoad)))
+    // Working days first: that is where most things have to fit.
+    .sort((a, b) => Number(isWorkDay(preferences, b)) - Number(isWorkDay(preferences, a)) || a.localeCompare(b));
   return free.length === 7 ? "La semana que viene tienes sitio todos los días." : free.length ? `La semana que viene hay más sitio ${free.length > 3 ? `en ${free.length} días, empezando por` : ""} ${join(free.slice(0, 3).map((day) => `el ${longDay(day)}`))}.`.replace("  ", " ") : "La semana que viene ya está bastante llena.";
 }
 const SAY: Record<AnalysisQuestion, (world: World) => Said> = {

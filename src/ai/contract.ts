@@ -23,6 +23,7 @@ export const ItemSchema = z.object({
   project_steps: z.array(z.string()).describe("De 2 a 4 primeras tareas, solo para proyectos"),
   project: z.string().nullable().describe("Referencia (p1, p2…) solo si la persona nombra ese proyecto"),
   unclear: z.boolean().describe("true si no se entiende qué habría que hacer, como 'lo del banco'"),
+  remind: z.object({ day: z.string().nullable().describe("yyyy-mm-dd"), time: z.string().nullable().describe("HH:mm") }).nullable().describe("Solo si pide que se lo recuerden o que se le avise. Cuándo quiere el aviso, que no es la fecha límite. null si no lo pide"),
   depends_on: z.number().int().nullable().describe("Posición (desde 0) de otro elemento nuevo de tipo task, solo si la persona da a entender que va antes"),
 });
 export const StepSchema = z.object({ title: z.string(), minutes: z.number().int(), level: z.enum(["min", "mid", "full"]).nullable() });
@@ -41,11 +42,11 @@ export const TaskActionSchema = z.object({
   intent: z.enum(TASK_INTENTS),
   refs: z.array(z.string()).describe("Referencias (t1, t2…) de la lista. Una si está claro, varias si puede ser más de una, ninguna si no está. En merge, las dos tareas. En depend, primero la que espera y después la que va antes."),
   said: z.string().describe("Cómo la ha nombrado la persona, empezando por infinitivo si es posible"),
-  date: z.string().nullable().describe("yyyy-mm-dd, solo en change_date y plan"),
-  time: z.string().nullable().describe("HH:mm, solo en plan y change_date"),
+  date: z.string().nullable().describe("yyyy-mm-dd, solo en change_date, plan y remind"),
+  time: z.string().nullable().describe("HH:mm, solo en plan, change_date y remind"),
   project: z.string().nullable().describe("Referencia (p1, p2…), solo en assign"),
   repeat: RepeatSchema.nullable().describe("Solo en repeat. null si quiere que deje de repetirse"),
-  value: z.string().nullable().describe("En tag, la etiqueta. En prioritize: high, medium o low"),
+  value: z.string().nullable().describe("En tag, la etiqueta. En prioritize: high, medium o low. En remind: off si ya no quiere el aviso"),
 });
 export const HABIT_INTENTS = ["create", "log", "skip", "still_open", "frequency", "amount", "pause", "resume", "archive", "smaller", "remind", "idea", "which_now", "routine_create", "routine_add", "routine_remove", "routine_order", "routine_pause", "routine_resume", "routine_archive"] as const;
 export const FrequencySchema = z.object({
@@ -69,6 +70,8 @@ export const HabitActionSchema = z.object({
 });
 export const APP_QUESTIONS = ["points", "how", "level", "achievements", "item", "week", ...ANALYSIS_QUESTIONS] as const;
 const PERIOD_KEYS = PERIODS.map(([key]) => key).filter((key) => key !== "fechas") as [PeriodKey, ...PeriodKey[]];
+/** The few settings that can be changed or found by talking. The app carries them out. */
+export const APP_REQUESTS = ["theme_light", "theme_dark", "theme_system", "text_bigger", "text_smaller", "text_normal", "silence_hour", "silence_tomorrow", "silence_on", "silence_off", "open_about", "open_time", "open_assistant", "open_habits", "open_notices", "open_pet", "open_look", "open_data", "open_memory"] as const;
 export const UnderstoodSchema = z.object({
   urgent_help: z.boolean().describe("true si hay ideas de autolesión o una emergencia"),
   emotion: z.enum(["none", "overwhelmed", "stuck", "ready"]),
@@ -81,6 +84,7 @@ export const UnderstoodSchema = z.object({
   asks_app: z.enum(APP_QUESTIONS).nullable().describe("Solo si pregunta por sus puntos, niveles o logros, por lo que ha avanzado o por lo que muestran sus registros. La app contesta con sus datos"),
   asks_item: z.string().nullable().describe("En item, el objeto o logro que nombra. Si no, null"),
   asks_period: z.enum(PERIOD_KEYS).nullable().describe("Con asks_app, el periodo que nombra. null si no dice ninguno"),
+  app_request: z.enum(APP_REQUESTS).nullable().describe("Solo si pide cambiar el tema, la letra o silenciar los avisos de la app, o pregunta dónde se cambia algo de la configuración"),
   wants_next: z.boolean().describe("true si pregunta por dónde empezar o qué hacer ahora"),
   hypothetical: z.string().nullable().describe("Idea que solo se plantea, sin intención clara de hacerla"),
   tone_request: z.enum(["supportive", "direct", "adaptive"]).nullable(),
@@ -96,7 +100,7 @@ export type OrganizedItem = z.infer<typeof ItemSchema>;
 export type Organized = { urgent_help: boolean; reply: string; items: OrganizedItem[] };
 export type Understood = z.infer<typeof UnderstoodSchema> & {
   /** Only the local parser fills these; a model says it in its reply. */
-  local?: { reminder: boolean; question: "memory" | "unknown" | null };
+  local?: { question: "memory" | "unknown" | null };
 };
 
 export const MAX_TEXT = 6000;
@@ -139,6 +143,7 @@ export function normalize(result: Organized): Organized {
         first_step_min: clamp(item.first_step_min, 1, 15),
         deadline: isDay(item.deadline) ? item.deadline : null,
         time: isDay(item.deadline) && isTime(item.time) ? item.time : null,
+        remind: item.type === "task" && item.remind ? { day: isDay(item.remind.day) ? item.remind.day : null, time: isTime(item.remind.time) ? item.remind.time : null } : null,
         depends_on: item.type === "task" && target !== undefined && result.items[item.depends_on!]?.type === "task" ? target : null,
       };
     }),
