@@ -53,7 +53,7 @@ async function a(b) {
   await p.waitForSelector(".move");
   check("ejemplos no vuelven", (await p.locator(".example-note").count()) === 0);
   await p.emulateMedia({ reducedMotion: "reduce" });
-  check("movimiento reducido", await p.evaluate(() => getComputedStyle(document.querySelector(".ax-gill")).animationName === "none"));
+  check("movimiento reducido", await p.evaluate(() => getComputedStyle(document.querySelector(".ax-gills-l")).animationName === "none"));
   check("sin errores", !errs.length, errs.join());
 }
 async function m(b) {

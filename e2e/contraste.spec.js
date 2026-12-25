@@ -33,7 +33,7 @@ async function low(page) {
   // Not a <style>: the policy of the app would refuse it.
   await page.evaluate(() => {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync("*, *::before, *::after { color: transparent !important; text-decoration-color: transparent !important; caret-color: transparent !important; transition: none !important; } svg, .mark { visibility: hidden !important; }");
+    sheet.replaceSync("*, *::before, *::after { color: transparent !important; text-decoration-color: transparent !important; caret-color: transparent !important; transition: none !important; } svg, .mark, .avatar { visibility: hidden !important; }");
     document.adoptedStyleSheets = [sheet];
   });
   const picture = (await page.screenshot({ scale: "css" })).toString("base64");

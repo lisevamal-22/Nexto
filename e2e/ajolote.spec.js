@@ -171,6 +171,30 @@ async function partial(b) {
   check("sin errores a medias", !e.length, e.join("\n"));
   await c.close();
 }
+/** Every image has arrived. */
+const missing = (p, where) => p.evaluate((where) => [...document.querySelectorAll(where + " img")].filter((img) => !img.complete || !img.naturalWidth).map((img) => img.currentSrc || img.src).join(" "), where);
+const drawn = (p, where) =>
+  p
+    .waitForFunction((where) => { const all = [...document.querySelectorAll(where + " img")]; return all.length > 0 && all.every((img) => img.complete && img.naturalWidth > 0); }, where, { timeout: 8000 })
+    .then(() => true, () => false);
+/** A mood changes for another once its image has arrived, and nothing of the last one stays. */
+async function moods(b) {
+  const [c, p, e] = await open(b);
+  await go(p, "/", ".pet .axolotl");
+  check("tranquilo", await drawn(p, ".pet"), await missing(p, ".pet"));
+  // Whole, alone and in its place.
+  const pose = async (name) => check("se pone " + name, await p.waitForFunction((name) => { const all = [...document.querySelectorAll(".pet .ax-pose")]; return all.length === 1 && all[0].dataset.pose === name && all[0].dataset.state === "here" && [...all[0].querySelectorAll("img")].every((img) => img.naturalWidth > 0); }, name, { timeout: 12_000 }).then(() => true, () => false));
+  await pose("calm");
+  // The first greeting of all is an achievement. The next ones are only a greeting and, now and then, a surprise.
+  for (const [luck, name] of [[0.9, "celebrating"], [0.9, "happy"], [0.1, "surprised"]]) {
+    await p.evaluate((luck) => (Math.random = () => luck), luck);
+    await p.locator(".pet").click();
+    await pose(name);
+    await pose("calm");
+  }
+  check("sin errores estados", !e.length, e.join("\n"));
+  await c.close();
+}
 async function room(b, mob) {
   const tag = mob ? "390" : "1440";
   const [c, p, e] = await open(b, mob ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {});
@@ -180,13 +204,14 @@ async function room(b, mob) {
   const lab = () => p.locator(".room").getAttribute("aria-label");
   const l0 = await lab();
   check("12 se describe", /Tu ajolote/.test(l0), l0);
+  check("ninguna imagen falta", await drawn(p, ".room"), await missing(p, ".room"));
   await over(p, "cuarto " + tag);
   await btn(p, "Decorar").click();
   await settled(p);
   await over(p, "decorar " + tag);
   if (mob) await small(p, "decorar");
   const how = [];
-  for (const s of ["Pared", "Cama", "Alfombra", "Planta", "Objeto", "Juguete", "Luz"]) {
+  for (const s of ["Pared", "Cama", "Cojín", "Alfombra", "Planta", "Objeto", "Juguete", "Luz"]) {
     await p.locator(".places label", { hasText: s }).click();
     await settled(p);
     for (const x of await p.locator(".shelf-item:not([data-mine]):not(.shelf-none)").allInnerTexts()) how.push(x);
@@ -391,7 +416,7 @@ async function back(b) {
   check("4 nada se pierde", (await pts(p)) === x);
   await btn(p, "Ir a Inicio").click();
   await settled(p);
-  const m = await p.locator(".pet .ax").getAttribute("class");
+  const m = await p.locator(".pet .axolotl").getAttribute("class");
   check("10 está bien", /ax-(calm|happy|playful|curious)/.test(m), m);
   await go(p, "/habitos");
   await btn(p, "Hecho: Leer").click();
@@ -502,6 +527,7 @@ test.describe("Ajolote", () => {
   test("puntos, una sola vez y con deshacer", ({ browser }) => points(browser));
   test("un solo mensaje por acción", ({ browser }) => one(browser));
   test("una rutina a medias también suma", ({ browser }) => partial(browser));
+  test("cambia de estado", ({ browser }) => moods(browser));
   test("su cuarto en el ordenador", ({ browser }) => room(browser, false));
   test("su cuarto en el móvil", ({ browser }) => room(browser, true));
   test("sin puntos no queda ninguna cifra", ({ browser }) => off(browser));

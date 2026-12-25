@@ -61,8 +61,13 @@ test.describe("Cuando algo falla", () => {
     await go(page, "/tareas");
     await add(page, "Regar el ficus");
     const { id } = await task(page, /ficus/);
+    // What has been seen of the axolotl before the worker begins, and after.
+    await go(page, "/", ".pet .axolotl");
     await page.clock.runFor(4000);
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20_000 });
+    await go(page, "/ajolote", ".room");
+    const images = (where) => page.waitForFunction((where) => { const all = [...document.querySelectorAll(`${where} img`)]; return all.length > 0 && all.every((img) => img.complete && img.naturalWidth > 0); }, where, { timeout: 8000 }).then(() => true, () => false);
+    check("el cuarto se ve", await images(".room"));
     await context.setOffline(true);
     for (const [name, title] of [["Calendario", /diciembre/], ["Hábitos", "Hábitos"], ["Análisis", "Análisis"], ["Ajolote", /ajolote/i], ["Desbloquear", "Desbloquear"], ["Tareas", "Tareas"]]) {
       await page.locator(".sidebar").getByRole("link", { name, exact: true }).click();
@@ -77,6 +82,7 @@ test.describe("Cuando algo falla", () => {
     await settled(page);
     check("lo hecho sin conexión sigue", (await db(page, "tasks")).find((item) => item.id === id).status === "done");
     for (const path of ["/", "/analisis/informe", "/configuracion/apariencia", `/empezar/${id}`, "/rescate"]) { await page.goto(path); await settled(page); check(`${path} se abre sin conexión`, (await page.locator("main h1").count()) > 0, await page.locator("body").innerText()); }
+    for (const [path, where] of [["/", ".pet"], ["/ajolote", ".room"]]) { await page.goto(path); await page.waitForSelector(where); check(`el ajolote se ve sin conexión en ${path}`, await images(where)); }
     // And nothing of the AI is ever kept.
     check("solo se guarda la app", await page.evaluate(async () => { for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) if (new URL(request.url).pathname.startsWith("/api")) return false; return true; }));
     await context.close();
