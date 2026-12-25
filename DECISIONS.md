@@ -198,6 +198,16 @@ They are left out on purpose: they change what Nexto is, and cost money every mo
 
 Speed, phase 9 and phase 10 taking turns in one browser with the processor four times slower, nine visits each (2026-12-25): second visit to Inicio 2.68 s and 2.63 s, opening Análisis 524 ms and 465 ms. The home opens in 356–384 ms (before 411–449). On the machine used, `rapidez.spec.js` stays around the limits of Inicio (2,000 ms) and Análisis (500 ms) with both versions, so it can fail there.
 
+## Phase 11: everything together
+
+| Decision | Why |
+|---|---|
+| No accounts, database or error service were added | They change what the product is and need an outside service. What is missing is written in `DEPLOY.md` |
+| The one note of Inicio comes after the next step, and is drawn beside the axolotl where there is room | Before, it pushed "Empezar" under the floating field, on the days it matters most |
+| A routine takes its moment from its name, and has none if the name does not say it | The morning by default was made up, and it decided what was proposed |
+| A notice stops asking to be read when it no longer holds. It stays in the list | Nothing is queued, but what had been given kept asking |
+| Thirteen simulated days count the records without the code of the app | Using the same code on both sides would hide its mistakes |
+
 ## Measuring the real AI
 
 `src/ai/eval/messages.ts` holds 99 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

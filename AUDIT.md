@@ -1,4 +1,4 @@
-# Auditoría de Nexto (fase 8)
+# Auditoría de Nexto (fases 8 y 11)
 
 Hecha usando la app en un navegador, no leyendo el código. **Regla:** nada está «Completo» porque exista su pantalla. Cada línea dice con qué se ha comprobado. Los nombres entre paréntesis son los archivos de prueba de `e2e/` y `src/`.
 
@@ -72,6 +72,19 @@ Las cifras se calculan en un solo sitio, `src/domain/analytics`. `recorridos` co
 | 20 | Bajo | Los puntos de una tarea borrada seguían apuntando a ella | Recorrido 7 | Arreglado (`recorridos`) |
 | 21 | Alto | El arreglo automático de datos sueltos, nuevo de esta fase, borraba un registro de hábito válido si su clave era otra, y con miles tardaba más de 8 s en abrir | 14.600 registros con otra clave | Arreglado antes de publicarse: se les pone la suya (`integrity`) |
 
+## Fase 11: trece días seguidos
+
+`semana` vive la app como una persona inventada: un buen día, poca energía, una rutina a medias, cambios de plan, un aviso perdido, un proyecto, seis días sin entrar, la vuelta y el rescate. Cada noche cuenta los registros por su cuenta y los compara con Análisis, el informe y el cuarto. **Las cuentas cuadraron desde el principio**; lo que falló fue el uso. Es una prueba de funcionamiento, no demuestra que ayude a nadie.
+
+| N.º | Gravedad | Problema | Estado |
+|---|---|---|---|
+| 22 | Alto | En un portátil, con una nota arriba, la barra de escribir tapaba «Empezar». Pasaba al volver y los días de poca energía | Arreglado: la nota va al lado del ajolote o debajo (`pantallas`, `semana`) |
+| 23 | Medio | En «Empezar» y en el rescate, la pantalla podía quedarse corrida y el texto, cortado por la izquierda | Arreglado (`semana`) |
+| 24 | Medio | En el último paso del rescate no se leía el esfuerzo: gris sobre azul | Arreglado (`contraste`) |
+| 25 | Medio | Un aviso de algo ya hecho, movido o de otro día seguía pidiendo que se leyera | Arreglado (`personal`, `semana`) |
+| 26 | Medio | «Antes de dormir» se creaba como rutina de la mañana y se proponía a las once | Arreglado: el momento sale del nombre y, si no lo dice, no se inventa (`semana`) |
+| 27 | Bajo | «Quiero organizar la mudanza» creaba un proyecto con el «Quiero» | Arreglado (`domain`) |
+
 ## Lo que sigue abierto
 
 | Gravedad | Qué | Efecto | Qué haría falta |
@@ -80,3 +93,4 @@ Las cifras se calculan en un solo sitio, `src/domain/analytics`. `recorridos` co
 | Medio | Los datos viven en un solo navegador y no hay copias automáticas | Si se borran sus datos, se pierde todo lo que no esté en una copia | Cuentas (`DECISIONS.md`) |
 | Bajo | Los límites de la IA se cuentan en la memoria del servidor | Reiniciar los pone a cero | Un límite de gasto en la web del proveedor |
 | Bajo | No se ha probado con un lector de pantalla de verdad, ni en un móvil o un Safari reales | Puede haber detalles que el navegador de pruebas no enseña | Media hora con un iPhone y VoiceOver |
+| Bajo | Abrir Inicio con 3.000 tareas en un procesador cuatro veces más lento tarda entre 1,9 y 2,9 s, según el momento, y el límite propio es 2 s | `rapidez` puede fallar en ese punto. Con la versión de la fase 9 pasa lo mismo, medidas alternadas | Repartir el arranque: no hay una causa única |

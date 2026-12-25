@@ -75,6 +75,31 @@ No está publicado en ningún sitio. Para uso propio con código está preparado
 
 El código protege la IA, no la app: quien tenga la dirección puede abrir Nexto, pero verá el suyo vacío, no tus datos.
 
+## Antes de lanzarlo
+
+**Imprescindible, para usarlo tú**
+- [ ] `npm run check` termina sin fallos.
+- [ ] La dirección empieza por `https://`.
+- [ ] Has descargado una copia, y sabes que hay que repetirlo de vez en cuando.
+- [ ] Si pones IA: `ACCESS_CODE`, un límite de gasto en la web del proveedor y `npm run eval` pasado al menos una vez.
+
+**Imprescindible, para abrirlo a más gente. Hoy no está hecho**
+- [ ] Cuentas y una base de datos con copias automáticas. Sin ellas, quien borre su navegador lo pierde todo.
+- [ ] Un texto de privacidad con quién responde de los datos, y revisado por alguien que sepa.
+- [ ] Una clave de IA por persona o un límite para cada una: ahora el límite es de todos juntos.
+
+**Recomendable**
+- [ ] Probarlo media hora en un iPhone y en un Android de verdad, también con lector de pantalla.
+- [ ] Un servicio que avise si la página se cae. Los fallos de la app solo se ven en el navegador de quien los tiene.
+- [ ] Elegir una licencia para el repositorio, que es público.
+
+**Opcional**
+- [ ] Avisos con la app cerrada: necesitan un servidor que los mande.
+- [ ] Un dominio propio. Al cambiar de dirección se empieza de cero, así que elígelo antes de usarlo en serio.
+
+### Desarrollo, prueba y producción
+No comparten nada si usan direcciones distintas: los datos son de cada dirección. Las pruebas abren un navegador vacío y una IA falsa, y no necesitan ninguna clave. Las claves de verdad van solo en la configuración del alojamiento.
+
 ## Lista de comprobación
 
 - [ ] Abre Inicio y crea una tarea. Recarga: sigue ahí.
