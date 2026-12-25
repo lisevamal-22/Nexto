@@ -167,6 +167,20 @@ They are left out on purpose: they change what Nexto is, and cost money every mo
 - **Cost.** Hosting, database with backups, email to recover access and the AI of everyone, plus attending to people. Limits per person instead of per installation.
 - **Order.** First an account and a copy in the server, only for oneself. Then synchronization. Then notices with the app closed. Opening it to more people, last, after an outside security review.
 
+## Phase 9: the redesign
+
+| Decision | Why |
+|---|---|
+| The brand blue `#A9C4D9` and green `#7F9A86` do not change. Everything else is a ramp that comes from them | They are the identity. Text and buttons need deeper steps to be readable |
+| Colors, gradients, shadows, curves and blur are written only in `themes.css`. `design.test.ts` checks it | A look made of tokens can change without searching in five files |
+| "Cream" is no longer a main color. Who had it, also in an old copy, sees blue | It contradicted the new direction. No other preference changes |
+| The deep shape of "Siguiente paso" becomes a corner on a phone | The button that starts must be seen without scrolling |
+| A long title in that panel is written smaller | The same reason |
+| With little height the assistant bar stops floating | It covered the button that starts |
+| Contrast is measured on the pixels of every screen, in eight looks (`contraste.spec.js`) | Tools that read styles cannot tell what is behind a text over a gradient |
+| The axolotl and its room are identical, pixel by pixel | They were not part of the change |
+| The styles weigh 29 % more, about 5 KB compressed. The aim was 15 % | They are the tokens of the dark theme and of each main color, and nothing in them is unused |
+
 ## Measuring the real AI
 
 `src/ai/eval/messages.ts` holds 99 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

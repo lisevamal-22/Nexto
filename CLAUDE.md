@@ -155,16 +155,15 @@ Compute everything from a log of real events, recorded from the first version. S
 
 ## A10. Visual design
 
-Refined, contemporary, memorable, neutral and welcoming. It must not look like a children's game or a generic AI dashboard.
+Cool, clear and deep, like light through water. Refined, contemporary, memorable and welcoming. It must not look like a children's game or a generic AI dashboard. `DESIGN.md` says which token to use for what; read it before styling anything.
 
-The influences do different jobs; do not apply them all everywhere:
+- **Base, almost everywhere:** a cool white canvas, white sheets on it, generous whitespace, clear hierarchy, few containers.
+- **Signature:** the "Siguiente paso" panel, a blue to green gradient with a deep organic shape cut by its edge. One per screen; nothing else competes with it.
+- **Depth:** tone, edge and shadow together, always from an `--e-*` token. In the dark, what is higher is lighter.
+- **Glass:** the navigation and the assistant bar only, two surfaces at most.
+- **Organic shapes:** behind the content, two per screen at most, and in progress moments. Never behind long text.
 
-- **Base, almost everywhere:** editorial minimalism. Clear hierarchy, generous whitespace, few containers.
-- **Accent:** modern brutalism, only in large type, a visible grid and firm lines.
-- **Exception:** subtle glass, on one floating layer at most, such as the assistant bar.
-- **Organic shapes:** reserved for the axolotl, its room and progress moments.
-
-**Color.** Soft blue leads; sage supports; cream and warm neutrals are surfaces; ink provides contrast. Starting points, to be refined: ink `#1E2A2F`, blue `#A9C4D9`, sage `#7F9A86`, cream `#F3EFE4`. Use ink, not white, for text on blue and sage. Color has a fixed meaning and never carries information alone. Avoid excessive pink and stereotypically feminine aesthetics.
+**Color.** Blue leads, green accompanies and means done. The brand colors are blue `#A9C4D9` and green `#7F9A86`; their ramps come from them. Neutrals are cool: no cream, beige or warm grey in the interface. The axolotl and its room keep their own warm colors. Color has a fixed meaning and never carries information alone. Avoid excessive pink and stereotypically feminine aesthetics.
 
 **Typography.** One expressive typeface for headings and one highly legible typeface for the interface. Both must support Spanish characters.
 
@@ -221,4 +220,4 @@ The modules form one system: completing something updates the task, the event lo
 
 **Private.** Name, photo, notices, settings and what was withdrawn never go to the AI. "Privacidad y datos" must describe exactly what is sent.
 
-Decisions already taken are in `DECISIONS.md`, the state of each part in `AUDIT.md`, and how to run and update it in `DEPLOY.md`.
+The look and its tokens are in `DESIGN.md`. Decisions already taken are in `DECISIONS.md`, the state of each part in `AUDIT.md`, and how to run and update it in `DEPLOY.md`.

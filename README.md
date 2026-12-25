@@ -34,6 +34,6 @@ npm run check
 
 Hace todo seguido: tipos, revisión del código (`npm run lint`), lógica (`npm test`), construcción y navegador (`npm run e2e`). Tarda unos seis minutos. La primera vez hace falta el navegador de pruebas: `npx playwright install chromium`. La evaluación con la IA real gasta saldo y va aparte: `npm run eval`.
 
-El estado de cada parte, con lo que se ha comprobado, está en `AUDIT.md`, y las decisiones en `DECISIONS.md`.
+El estado de cada parte, con lo que se ha comprobado, está en `AUDIT.md`, las decisiones en `DECISIONS.md` y el diseño en `DESIGN.md`.
 
 Los avisos solo llegan mientras la app está abierta; una cita se puede llevar al calendario del móvil con un archivo.
