@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/domain/zod";
 import { isDay, isTime } from "@/domain/dates";
 import { overlay } from "@/domain/changes";
 import { cleanPreferences } from "@/domain/preferences";

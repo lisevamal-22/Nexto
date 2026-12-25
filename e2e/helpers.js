@@ -6,6 +6,8 @@ export const TODAY = "2026-12-24";
 export const NOW = `${TODAY}T11:20:00+01:00`;
 export const DEMO = "http://localhost:3100",
   AI = "http://localhost:3101";
+/** The code of the server that has an AI, which is false. */
+export const CODE = "codigo-de-prueba";
 export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" });
 export const dayIn = (instant) => madrid.format(new Date(instant));
@@ -21,7 +23,8 @@ export const watch = (page, errors) => {
 
 /** A person with nothing saved, in Madrid. `now` is the time their clock shows. */
 export async function open(browser, options = {}, now = NOW) {
-  const context = await browser.newContext({ baseURL: DEMO, viewport: { width: 1440, height: 900 }, locale: "es-ES", timezoneId: "Europe/Madrid", ...options });
+  const context = await browser.newContext({ baseURL: DEMO, viewport: { width: 1440, height: 900 }, locale: "es-ES", timezoneId: "Europe/Madrid", serviceWorkers: "block", ...options });
+  if (options.baseURL === AI && !options.locked) await context.request.post(`${AI}/api/assistant/access`, { headers: { origin: AI }, data: { code: CODE } });
   await context.clock.install({ time: new Date(now) });
   const page = await context.newPage(),
     errors = [];

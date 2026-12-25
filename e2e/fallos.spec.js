@@ -55,20 +55,30 @@ test.describe("Cuando algo falla", () => {
     await context.close();
   });
 
-  test("sin conexión se puede seguir", async ({ browser }) => {
-    const [context, page] = await open(browser);
+  test("sin conexión se recarga, se recorre todo y lo hecho se guarda", async ({ browser }) => {
+    const [context, page] = await open(browser, { serviceWorkers: "allow" });
     await calm(page);
     await go(page, "/tareas");
     await add(page, "Regar el ficus");
-    await page.waitForFunction(() => !navigator.serviceWorker || navigator.serviceWorker.ready.then(() => true), null, { timeout: 5000 }).catch(() => {});
+    const { id } = await task(page, /ficus/);
+    await page.clock.runFor(4000);
+    await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20_000 });
     await context.setOffline(true);
-    for (const name of ["Calendario", "Hábitos", "Análisis", "Ajolote", "Desbloquear", "Tareas", "Inicio"]) {
-      await page.getByRole("link", { name, exact: true }).first().click();
-      await expect.soft(page.locator("h1, .move h2").first(), name).toBeVisible();
-      await settled(page).catch(() => {});
+    for (const [name, title] of [["Calendario", /diciembre/], ["Hábitos", "Hábitos"], ["Análisis", "Análisis"], ["Ajolote", /ajolote/i], ["Desbloquear", "Desbloquear"], ["Tareas", "Tareas"]]) {
+      await page.locator(".sidebar").getByRole("link", { name, exact: true }).click();
+      await expect.soft(page.locator("h1").first(), name).toHaveText(title);
     }
-    const again = await page.reload().catch(() => null);
-    check("recargar sin conexión", !!again && (await page.locator("h1").count()) > 0);
+    // One never opened before, by its address and from a link.
+    await page.goto(`/tareas/${id}`);
+    await expect(page.locator("h1 textarea, h1 input").first()).toHaveValue("Regar el ficus");
+    await btn(page, "Terminada").click();
+    await settled(page);
+    await page.reload();
+    await settled(page);
+    check("lo hecho sin conexión sigue", (await db(page, "tasks")).find((item) => item.id === id).status === "done");
+    for (const path of ["/", "/analisis/informe", "/configuracion/apariencia", `/empezar/${id}`, "/rescate"]) { await page.goto(path); await settled(page); check(`${path} se abre sin conexión`, (await page.locator("main h1").count()) > 0, await page.locator("body").innerText()); }
+    // And nothing of the AI is ever kept.
+    check("solo se guarda la app", await page.evaluate(async () => { for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) if (new URL(request.url).pathname.startsWith("/api")) return false; return true; }));
     await context.close();
   });
 

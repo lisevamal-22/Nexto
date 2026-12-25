@@ -50,9 +50,15 @@ export function Shell({ children }: { children: ReactNode }) {
     addEventListener("error", failed); addEventListener("unhandledrejection", rejected);
     return () => { removeEventListener("error", failed); removeEventListener("unhandledrejection", rejected); };
   }, []);
+  // Once open and at rest, the app is kept for when there is no connection.
+  useEffect(() => {
+    if (status !== "ready" || process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    const timer = setTimeout(() => void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {}), 3000);
+    return () => clearTimeout(timer);
+  }, [status]);
   const focused = path.startsWith("/empezar") || path === "/rescate";
   const link = ({ href, label, icon: Icon }: (typeof SECTIONS)[number], onClick?: () => void) => (
-    <Link key={href} href={href} onClick={onClick} aria-current={path === href ? "page" : href !== "/" && path.startsWith(`${href}/`) ? "true" : undefined}><Icon size={20} strokeWidth={1.75} aria-hidden /><span>{label}</span></Link>
+    <Link key={href} href={href} prefetch onClick={onClick} aria-current={path === href ? "page" : href !== "/" && path.startsWith(`${href}/`) ? "true" : undefined}><Icon size={20} strokeWidth={1.75} aria-hidden /><span>{label}</span></Link>
   );
   return (
     <div className={focused ? "shell shell-focused" : "shell"}>

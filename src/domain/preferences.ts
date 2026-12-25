@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/domain/zod";
 import { DEFAULT_ZONE, isDay, isTime, isZone, weekday } from "./dates";
 import { HOME_MODULES, type Preferences, type Snapshot } from "./types";
 

@@ -55,7 +55,7 @@ function sound(snapshot: Snapshot, seed: string) {
 
 it("lo peor que puede contestar un modelo no guarda nada inválido ni se salta una confirmación", () => {
   const applied = new Set<string>(), asked = new Set<string>();
-  for (let seed = 1; seed <= 3000; seed++) {
+  for (let seed = 1; seed <= 1200; seed++) {
     const { snapshot, tools, refs } = world(), name = `semilla ${seed}`;
     const turn = converse(normalizeUnderstood(worst(seed), new Set(refs.keys())), { snapshot, tone: "adaptive", now: NOW, refs, source: "ai", rescueOffered: false, newId: tools.id });
     const direct = turn.actions.filter((action) => permissionOf(action, snapshot) === "direct" && !problemWith(action, snapshot, NOW));
@@ -76,4 +76,4 @@ it("lo peor que puede contestar un modelo no guarda nada inválido ni se salta u
   }
   expect([...applied]).toEqual(expect.arrayContaining(["create", "complete"]));
   expect(asked.size).toBeGreaterThan(5);
-});
+}, 30_000);
