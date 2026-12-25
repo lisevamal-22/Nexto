@@ -199,6 +199,11 @@ The modules form one system: completing something updates the task, the event lo
 - AI provider behind an interface, with the model name in an environment variable. Check the provider's current documentation before integrating it.
 - Without a key, the assistant uses a simple local parser and the interface says "Asistente en modo demo". Never pass this off as AI.
 - Private content is not written to server logs or analytics services.
+- **Saving.** Everything goes through `commit`, and it is only said to be saved once it is. A new kind of record needs its schema in `backup.ts`, its rules in `integrity.ts` and its place in `COLLECTIONS`. A new achievement declares `one` or `reads`, or the random test fails.
+- **AI route.** `guard.ts` decides who enters. In production, without `ACCESS_CODE`, no request reaches the provider. Nothing in the reply of a model is trusted: `hostile.test.ts` must keep passing.
+- **Content policy** (`src/proxy.ts`): no inline script without its nonce and nothing that writes code while running. Do not loosen it to make a library work.
+- **Speed limits**, with the processor four times slower, 3,000 tasks and 20 habits: Inicio 2 s, changing section 500 ms, marking 100 ms, typing 50 ms.
+- **Checks.** `npm run check` runs everything. A fault gets first a test that fails. A test that fails sometimes is a failure. Never real data, keys or fixed waits in `e2e/`.
 
 ## A13. Preferences and notices
 
@@ -216,4 +221,4 @@ The modules form one system: completing something updates the task, the event lo
 
 **Private.** Name, photo, notices, settings and what was withdrawn never go to the AI. "Privacidad y datos" must describe exactly what is sent.
 
-Decisions already taken are in `DECISIONS.md`.
+Decisions already taken are in `DECISIONS.md`, the state of each part in `AUDIT.md`, and how to run and update it in `DEPLOY.md`.

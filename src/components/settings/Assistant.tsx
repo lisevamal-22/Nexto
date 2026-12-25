@@ -38,7 +38,7 @@ function Access() {
   if (aiCode === "given") return <><p role="status">La IA está abierta en este navegador. El permiso dura un mes.</p><button type="button" className="button" onClick={() => void closeAi()}>Cerrarla aquí</button></>;
   return <form className="access" onSubmit={async (event) => { event.preventDefault(); setBusy(true); setProblem(await openAi(code.trim()) ?? ""); setBusy(false); }}>
     <label htmlFor="codigo-ia">Escribe el código para usar la IA en este navegador</label>
-    <div className="choices"><input id="codigo-ia" type="password" autoComplete="current-password" required maxLength={200} value={code} aria-describedby={problem ? "codigo-ia-error" : undefined} aria-invalid={problem ? true : undefined} onChange={(event) => { setCode(event.target.value); setProblem(""); }} /><button type="submit" className="button primary" disabled={busy}>{busy ? "Comprobando…" : "Abrir la IA"}</button></div>
+    <div className="choices"><input id="codigo-ia" className="text-field" type="password" autoComplete="current-password" required maxLength={200} value={code} aria-describedby={problem ? "codigo-ia-error" : undefined} aria-invalid={problem ? true : undefined} onChange={(event) => { setCode(event.target.value); setProblem(""); }} /><button type="submit" className="button primary" disabled={busy}>{busy ? "Comprobando…" : "Abrir la IA"}</button></div>
     {problem && <p id="codigo-ia-error" className="composer-error" role="alert">{problem}</p>}
     <p className="hint">Mientras tanto, el asistente sigue en modo demo. Es un cierre para tu propia instalación, no una cuenta.</p></form>;
 }

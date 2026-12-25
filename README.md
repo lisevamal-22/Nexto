@@ -16,6 +16,24 @@ npm run dev
 
 Abre http://localhost:3000. Sin clave de IA, el asistente funciona en modo demo.
 
-Para usar IA, copia `.env.example` como `.env.local`, pon tu `ANTHROPIC_API_KEY` y reinicia. `ASSISTANT_MODEL` cambia el modelo. Antes de publicar la app en internet, lee el final de `DECISIONS.md`.
+Para usar IA, copia `.env.example` como `.env.local`, pon tu `ANTHROPIC_API_KEY` y reinicia. Para usarla a diario, ponerla en internet, actualizarla o volver atrás, sigue `DEPLOY.md`: allí está también el código de acceso, sin el cual la IA no funciona fuera del modo de desarrollo.
 
-Pruebas: `npm test`. Tipos: `npm run typecheck`. Evaluación de la IA real (gasta saldo): `npm run eval`. Los datos se guardan solo en el navegador. Los avisos solo llegan mientras la app está abierta; una cita se puede llevar al calendario del móvil con un archivo.
+## Tus datos y las copias
+
+Todo se guarda solo en este navegador. **No hay copias automáticas**, ni forma de volver a un día anterior si no es con una copia tuya.
+
+- **Qué lleva una copia:** todo lo que hay en la app (tareas, proyectos, hábitos, historial, puntos, cuarto, conversación, ajustes y foto). No lleva la lista de cambios para deshacer.
+- **Cada cuánto:** una vez a la semana si la usas a diario, y siempre antes de actualizar o de cambiar de navegador. Es un archivo sin cifrar: guárdalo donde guardas lo privado.
+- **Cómo se recupera:** Configuración, «Privacidad y datos», «Recuperar desde un archivo». Sustituye lo que haya, y antes te lo enseña y te pregunta. Valen las copias de versiones anteriores.
+
+## Comprobar que todo funciona
+
+```bash
+npm run check
+```
+
+Hace todo seguido: tipos, revisión del código (`npm run lint`), lógica (`npm test`), construcción y navegador (`npm run e2e`). Tarda unos seis minutos. La primera vez hace falta el navegador de pruebas: `npx playwright install chromium`. La evaluación con la IA real gasta saldo y va aparte: `npm run eval`.
+
+El estado de cada parte, con lo que se ha comprobado, está en `AUDIT.md`, y las decisiones en `DECISIONS.md`.
+
+Los avisos solo llegan mientras la app está abierta; una cita se puede llevar al calendario del móvil con un archivo.

@@ -137,10 +137,36 @@ Decisions taken where the specification left room.
 
 A server that knows the time of each notice, a service worker, Web Push keys, the browser's permission, and an account to know whose they are. On iPhone, also adding Nexto to the home screen. The server would hold what is private today, so it has to be decided together with accounts. `duesBetween` and `decide` do not touch the screen and could run there.
 
-## Before putting it online
+## Phase 8
 
-`/api/assistant` has no login or usage limit yet. With an API key configured, anyone who can open the site can spend it. Keep it local or behind a password until accounts arrive.
+| Decision | Reason |
+|---|---|
+| Changes are joined with what is stored, record by record and field by field, inside one transaction | Two tabs, or one left open for days, lose nothing in silence |
+| "Guardado" is said only once it is saved. If it fails, the screen goes back to what is stored and offers to try again | What is on the screen must be true |
+| A record that cannot be read is set aside, not deleted. A copy of everything as it is can always be taken | One damaged record must not close the app |
+| In production, a key without `ACCESS_CODE` stays off | The safe mistake is the AI not working, not someone else spending it |
+| The code gives a signed cookie for 30 days, which JavaScript cannot read. It is a lock for one's own installation, not an account | Enough for one person, without storing anything about them |
+| Limits are counted in the server's memory | No database. `DEPLOY.md` says what that does not cover |
+| Pages are made on each visit, because the content policy marks the scripts of each reply | A strict policy is worth more than a few milliseconds. `style-src-attr` stays open: bars and the room set their sizes with it, and it cannot run anything |
+| zod runs without generating code | The policy forbids it |
+| A small service worker keeps only the app itself. With connection the page always comes from the server | It opens without network, and nobody stays in an old version |
+| Without connection the assistant says so and offers the demo rules. It never changes by itself | They understand less, and the person must know |
+| Each achievement says which records can bring it, and only those are looked at. 300 random lives check that the result is the same | Looking through years at every tap took 0.4 s |
+| What was achieved with something deleted stays, without pointing to it | Points are never lost, and nothing points to nothing |
+| What is being written to the assistant is kept in the tab until it is sent | Reloading lost it |
+| oxlint instead of ESLint | The Next.js rules for ESLint do not support TypeScript 7 yet |
+| GitHub Actions do not measure speed | The machine is shared and the figures would mean nothing |
+
+### What accounts would need
+
+They are left out on purpose: they change what Nexto is, and cost money every month.
+
+- **Data.** The same records in PostgreSQL, each with its owner, its version and the date it was deleted. `store.ts` is the only door, and `merge.ts` already joins changes from two places: it would do the same between two devices.
+- **Moving.** The first time someone signs in, their browser uploads a copy with the format it already has. Nothing is deleted from the browser until the server confirms the same number of records.
+- **Privacy.** Today nobody else can read anything. With a server someone could: conversations, medicines, habits. It needs encryption in transit and at rest, real deletion, export, a legal text, and to decide whether not even the administrator can read it, which rules out notices and AI on the server.
+- **Cost.** Hosting, database with backups, email to recover access and the AI of everyone, plus attending to people. Limits per person instead of per installation.
+- **Order.** First an account and a copy in the server, only for oneself. Then synchronization. Then notices with the app closed. Opening it to more people, last, after an outside security review.
 
 ## Measuring the real AI
 
-`src/ai/eval/messages.ts` holds 97 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.
+`src/ai/eval/messages.ts` holds 99 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

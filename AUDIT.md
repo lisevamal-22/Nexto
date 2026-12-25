@@ -2,6 +2,8 @@
 
 Hecha usando la app en un navegador, no leyendo el código. **Regla:** nada está «Completo» porque exista su pantalla. Cada línea dice con qué se ha comprobado. Los nombres entre paréntesis son los archivos de prueba de `e2e/` y `src/`.
 
+La columna «Estado al empezar» es la foto del primer día de la fase. Lo que faltaba está en «Problemas», con su arreglo.
+
 Estados: **Completa**, **Parcial**, **Simulada**, **Rota**, **No existe**.
 
 ## Inventario
@@ -23,7 +25,7 @@ Estados: **Completa**, **Parcial**, **Simulada**, **Rota**, **No existe**.
 | Todas | Guardar en este navegador | **Rota si el guardado falla** o si hay dos pestañas desconectadas | `fallos` |
 | Todas | Copias: descargar y recuperar | Completa. No hay copias automáticas | `migraciones`, `integrity` |
 | Todas | Actualizar desde las versiones 1 a 6 | Completa | `migraciones` |
-| Todas | Salir de un error, dirección equivocada, sin conexión | **No existía** | `fallos` |
+| Todas | Salir de un error, dirección equivocada, sin conexión | **No existía**; ahora completa | `fallos` |
 | Todas | Cuentas, sincronización entre aparatos | **No existe**, a propósito (ver `DECISIONS.md`) | |
 
 ## Quién escribe y quién lee
@@ -42,7 +44,7 @@ Todo se escribe por un solo sitio (`commit`), que completa las relaciones y los 
 | Memoria y observaciones | Asistente, Análisis, solo si se acepta | Asistente, «Siguiente paso» |
 | Preferencias | Configuración, Asistente | Todo |
 
-Cifras calculadas en dos sitios: ninguna encontrada. Análisis, Inicio y el asistente usan las mismas funciones de `src/domain/analytics`, y `analisis` compara cada cifra con los registros.
+Las cifras se calculan en un solo sitio, `src/domain/analytics`. `recorridos` compara lo que dicen Análisis, el informe, el cuarto y el asistente sobre un mismo hecho, y `analisis`, cada cifra con sus registros.
 
 ## Problemas
 
@@ -50,15 +52,30 @@ Cifras calculadas en dos sitios: ninguna encontrada. Análisis, Inicio y el asis
 |---|---|---|---|---|
 | 1 | Crítico | Decía «Guardado» antes de guardar. Si fallaba, lo escrito desaparecía al recargar | Impedir que el navegador escriba y crear una tarea | Arreglado |
 | 2 | Crítico | Dos pestañas: la última borraba lo que había hecho la otra | Terminar en una y cambiar el título en la otra: la tarea volvía a estar pendiente | Arreglado: se juntan los dos cambios |
-| 3 | Crítico | La puerta de la IA no tenía código, límites, tamaño ni control de origen: con una clave puesta, cualquiera podría gastarla | Llamarla desde fuera muchas veces | Pendiente |
+| 3 | Crítico | La puerta de la IA no tenía código, límites, tamaño ni control de origen: con una clave puesta, cualquiera podría gastarla | Llamarla desde fuera muchas veces | Arreglado: código, cookie firmada, límites, tamaño y origen (`guard`, `seguridad`) |
 | 4 | Alto | Cualquier fallo al abrir decía «ventana privada», y no dejaba sacar los datos | Abrir con datos de una versión más nueva | Arreglado |
 | 5 | Alto | Un solo registro dañado impedía abrir la app | Guardar una tarea con el título roto | Arreglado: queda aparte, sin borrarse |
 | 6 | Alto | Un error en una pantalla o una dirección equivocada no tenían salida | `/no-existe` | Arreglado |
-| 7 | Alto | Sin conexión no se podía recargar | Desconectar y recargar | Pendiente |
+| 7 | Alto | Sin conexión no se podía recargar | Desconectar y recargar | Arreglado: la app se guarda al abrirla (`fallos`) |
 | 8 | Medio | Deshacer podía quitar un logro anterior sin relación, o dar uno nuevo | 120 secuencias al azar, deshaciendo cada paso | Arreglado |
 | 9 | Medio | Borrar los avisos dejaba su texto en el registro de cambios guardado | Borrar avisos y mirar lo almacenado | Arreglado |
 | 10 | Medio | Tableta: el menú ocupaba el 28 % y los días de la semana se pisaban | 768 px | Arreglado |
 | 11 | Medio | Una palabra muy larga se salía de la pantalla, hasta 234 px en «Empezar» | Nombre con una palabra de 34 letras | Arreglado |
-| 12 | Medio | Marcar un hábito tardaba 444 ms y abrir Análisis 1.082 ms | 3.000 tareas, 20 hábitos, procesador cuatro veces más lento | Pendiente |
+| 12 | Medio | Marcar un hábito tardaba 444 ms y abrir Análisis 1.082 ms | 3.000 tareas, 20 hábitos, procesador cuatro veces más lento | Arreglado: 61 ms y 336 ms (`rapidez`) |
 | 13 | Medio | Lectores de pantalla: la campana fuera de toda zona, y nombres leídos distintos de lo escrito | Revisión automática (axe) | Arreglado |
-| 14 | Medio | Sin linter ni comprobaciones en GitHub, y las pruebas de navegador fuera del proyecto | | Pendiente |
+| 14 | Medio | Sin linter ni comprobaciones en GitHub, y las pruebas de navegador fuera del proyecto | | Arreglado: `npm run check` y `.github/workflows`. En GitHub se estrenan al subir |
+| 15 | Alto | Un modelo podía dejar una prioridad imposible, y con ella la copia de seguridad ya no se podía recuperar | 1.200 respuestas hostiles al azar | Arreglado (`hostile`) |
+| 16 | Medio | Terminar dos veces seguidas la misma tarea dejaba dos registros de actividad | Doble toque | Arreglado (`manual`, `recorridos`) |
+| 17 | Medio | Un día imposible rompía el gesto de apuntar un hábito, y a mano se admitían nombres sin límite | Los mismos valores absurdos que al modelo | Arreglado (`manual`) |
+| 18 | Medio | Recargar perdía lo que se estaba escribiendo al asistente | Recorrido 8 | Arreglado (`recorridos`) |
+| 19 | Medio | Al abrir sin conexión, el asistente pasaba a modo demo sin preguntar | Recorrido 8 | Arreglado (`recorridos`) |
+| 20 | Bajo | Los puntos de una tarea borrada seguían apuntando a ella | Recorrido 7 | Arreglado (`recorridos`) |
+
+## Lo que sigue abierto
+
+| Gravedad | Qué | Efecto | Qué haría falta |
+|---|---|---|---|
+| Medio | La IA de verdad nunca se ha probado con la app | No se sabe cuánto acierta. Lo que devuelva se comprueba igual que lo del modelo falso | Una clave y ejecutar `npm run eval`, que cuesta dinero |
+| Medio | Los datos viven en un solo navegador y no hay copias automáticas | Si se borran sus datos, se pierde todo lo que no esté en una copia | Cuentas (`DECISIONS.md`) |
+| Bajo | Los límites de la IA se cuentan en la memoria del servidor | Reiniciar los pone a cero | Un límite de gasto en la web del proveedor |
+| Bajo | No se ha probado con un lector de pantalla de verdad, ni en un móvil o un Safari reales | Puede haber detalles que el navegador de pruebas no enseña | Media hora con un iPhone y VoiceOver |

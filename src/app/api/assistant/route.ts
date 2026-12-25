@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     // Only the kind of failure is logged, never what the person wrote.
-    console.error("assistant failed:", error instanceof Error ? error.constructor.name : "unknown");
+    console.error("assistant failed:", (error as { status?: number }).status ?? (error instanceof Error ? error.name : "unknown"));
     return refuse("unavailable", 502);
   }
 }
