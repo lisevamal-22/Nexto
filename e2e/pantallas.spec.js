@@ -40,9 +40,10 @@ test.describe("Pantallas", () => {
     await context.close();
   });
   test("Empezar se ve entero sin bajar", async ({ browser }) => {
-    for (const [name, width, height] of SIZES.slice(0, 5)) {
+    // Also with something to say beside it, as on the way back, and with little energy.
+    for (const [name, width, height, over] of [...SIZES.slice(0, 5), ...[["portátil", 1366, 768], ["portátil pequeño", 1280, 720], ["ventana", 1280, 860], ...SIZES.slice(0, 5)].flatMap(([name, ...size]) => [[`${name} con nota`, ...size, { noticesTold: false }], [`${name} la primera vez`, ...size, { setup: "open" }]])]) {
       const [context, page] = await open(browser, { viewport: { width, height }, hasTouch: width < 1100 });
-      await go(page, "/", ".move h2"); await prefs(page, { setup: "done", noticesTold: true }); await go(page, "/", ".move h2"); await settled(page);
+      await go(page, "/", ".move h2"); await prefs(page, { setup: "done", noticesTold: true, ...over }); await go(page, "/", ".move h2"); await settled(page);
       const [end, bar] = await page.evaluate(() => [document.querySelector(".move .primary").getBoundingClientRect().bottom, Math.min(innerHeight, ...[...document.querySelectorAll(".bottom-bar, .floating")].filter((item) => getComputedStyle(item).position === "fixed" && item.checkVisibility()).map((item) => item.getBoundingClientRect().top))]);
       check(name, end <= bar, `${end} de ${bar}`);
       await context.close();

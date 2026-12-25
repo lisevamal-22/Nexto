@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { check, go, open, PHONE, prefs, settled } from "./helpers";
+import { btn, check, go, open, PHONE, prefs, settled } from "./helpers";
 import { full, PAGES } from "./life";
 
 /**
@@ -84,6 +84,9 @@ test.describe("Contraste medido en lo pintado", () => {
           check(`${name} ${path} ${at}`, !found.length, found.join(" | "));
         }
       }
+      // The last screen of the rescue is not an address.
+      await go(page, "/rescate"); await btn(page, "Dame solo un paso").click(); await page.locator(".move").waitFor(); await settled(page);
+      const found = await low(page); check(`${name} un paso, en el rescate`, !found.length, found.join(" | "));
       await context.close();
     });
 });
