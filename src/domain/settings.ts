@@ -72,7 +72,7 @@ export const SETTINGS = {
   lugares: at("ajolote", "Dónde ves al ajolote", "Su cuarto sigue siempre en «Ajolote».", ["petHome", "petDone", "petReturn"], "mascota esconder quitar"),
 
   tema: at("apariencia", "Tema", "Al imprimir y en los informes siempre es claro.", ["theme"], "oscuro claro noche negro modo"),
-  color: at("apariencia", "Color principal", "El del siguiente paso y lo que está elegido. Los colores que significan algo no cambian.", ["accent"], "azul verde crema gris"),
+  color: at("apariencia", "Color principal", "El del siguiente paso y lo que está elegido. Los colores que significan algo no cambian.", ["accent"], "azul verde gris"),
   letra: at("apariencia", "Tamaño de letra", "Se suma al zoom del navegador.", ["textSize"], "texto grande leer vista gafas"),
   movimiento: at("apariencia", "Animaciones", "Si tu dispositivo pide menos movimiento, no se mueve nada elijas lo que elijas.", ["motion"], "movimiento mareo quieto"),
   calma: at("apariencia", "Menos cosas en pantalla", "Esconde textos y secciones secundarias y deja una sola acción principal.", ["calm"], "simple minimalista distraccion agobio ruido"),
@@ -128,7 +128,7 @@ export const CITIES: Record<string, string> = {
   "America/Mexico_City": "Ciudad de México", "America/Bogota": "Bogotá", "America/Lima": "Lima", "America/Santiago": "Santiago de Chile", "America/Argentina/Buenos_Aires": "Buenos Aires", "America/Caracas": "Caracas", "America/Montevideo": "Montevideo", "America/Guayaquil": "Guayaquil", "America/New_York": "Nueva York", "America/Los_Angeles": "Los Ángeles", "Asia/Tokyo": "Tokio",
 };
 
-const WORDS = { tone: { adaptive: "Tono adaptativo", supportive: "Tono cercano", direct: "Tono directo" }, theme: { light: "Tema claro", dark: "Tema oscuro", system: "Tema del dispositivo" }, accent: { blue: "azul", sage: "verde", cream: "crema", neutral: "neutro" }, size: { normal: "letra normal", large: "letra grande", larger: "letra muy grande" }, view: { hoy: "Se abren en Hoy", todos: "Se abren en Todos", rutinas: "Se abren en Rutinas", ritmo: "Se abren en Mi ritmo" } };
+const WORDS = { tone: { adaptive: "Tono adaptativo", supportive: "Tono cercano", direct: "Tono directo" }, theme: { light: "Tema claro", dark: "Tema oscuro", system: "Tema del dispositivo" }, accent: { blue: "azul", sage: "verde", neutral: "neutro" }, size: { normal: "letra normal", large: "letra grande", larger: "letra muy grande" }, view: { hoy: "Se abren en Hoy", todos: "Se abren en Todos", rutinas: "Se abren en Rutinas", ritmo: "Se abren en Mi ritmo" } };
 /** The present values of a section, in one line. */
 export function summaryOf(section: Section, p: Preferences, now = new Date()): string {
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

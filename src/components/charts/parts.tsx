@@ -13,8 +13,8 @@ export type SeriesKey = (typeof SERIES)[number]["key"];
 export function Textures({ id }: { id: string }) {
   return (
     <defs>
-      <pattern id={`${id}-task`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" className="fill-task" /><rect width="1.4" height="5" fill="#fff" /></pattern>
-      <pattern id={`${id}-habit`} width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" className="fill-habit" /><circle cx="2.5" cy="2.5" r="1" fill="#fff" /></pattern>
+      <pattern id={`${id}-task`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" className="fill-task" /><rect width="1.4" height="5" className="fill-sheet" /></pattern>
+      <pattern id={`${id}-habit`} width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" className="fill-habit" /><circle cx="2.5" cy="2.5" r="1" className="fill-sheet" /></pattern>
     </defs>
   );
 }

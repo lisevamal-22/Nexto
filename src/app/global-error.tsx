@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { ScreenFailed } from "@/components/Failed";
 import { recordError } from "@/data/errors";
+import "./themes.css";
 import "./globals.css";
 
 /** Only when what surrounds every screen fails. */

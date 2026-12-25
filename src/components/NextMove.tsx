@@ -15,6 +15,8 @@ import { dayOf, relativeDay } from "@/domain/dates";
 import { ProjectMark } from "./ProjectMark";
 import { useNow } from "./useNow";
 
+/** A long title gets smaller, so the button that starts it stays in sight. */
+const isLong = (title: string) => title.length > 50 || undefined;
 const ENERGY: [Energy, string][] = [["low", "Baja"], ["medium", "Media"], ["high", "Alta"]];
 
 /** Said on another day. It stays as it was until the user says otherwise. */
@@ -105,7 +107,7 @@ export function NextMove({ taskId = null, projectId = null, quiet = false, tasks
     <section className={quiet ? "move move-quiet" : "move"} aria-labelledby="siguiente">
       <div className="move-main" key={`${task.id}-${step.title}`}>
         <p className="move-label" id="siguiente">Siguiente paso</p>
-        <h2>{step.title}</h2>
+        <h2 data-long={isLong(step.title)}>{step.title}</h2>
         {step.microId && <p className="move-task">Para <strong>{task.title}</strong>{done > 0 && <span>. Ya llevas {done === 1 ? "un paso hecho" : `${done} pasos hechos`}</span>}</p>}
       </div>
       {showMinutes ? <p className="move-time"><strong>{step.minutes}</strong><span>min</span><small>{effortOf(task)}</small></p> : <p className="move-time move-effort"><small>{effortOf(task)}</small></p>}
@@ -136,7 +138,7 @@ function HabitNext({ move, quiet, leave, more, onMore, tired }: { move: HabitMov
     <section className={quiet ? "move move-quiet" : "move"} aria-labelledby="siguiente">
       <div className="move-main" key={`${move.id}-${move.title}`}>
         <p className="move-label" id="siguiente">Siguiente paso</p>
-        <h2>{move.title}</h2>
+        <h2 data-long={isLong(move.title)}>{move.title}</h2>
         {(routine || move.level) && <p className="move-task">{move.level ? <>Para <strong>{habit.name}</strong>{routine ? `, de «${routine.name}»` : ""}</> : <>De <strong>{routine!.name}</strong></>}</p>}
       </div>
       <p className="move-time move-habit"><ProjectMark project={habit} size={72} /><small>{measure ? measureText(measure) : "Hábito"}</small></p>

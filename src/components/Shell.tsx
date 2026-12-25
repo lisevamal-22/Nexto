@@ -60,8 +60,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const link = ({ href, label, icon: Icon }: (typeof SECTIONS)[number], onClick?: () => void) => (
     <Link key={href} href={href} prefetch onClick={onClick} aria-current={path === href ? "page" : href !== "/" && path.startsWith(`${href}/`) ? "true" : undefined}><Icon size={20} strokeWidth={1.75} aria-hidden /><span>{label}</span></Link>
   );
+  // Light in the air of the few screens where one arrives or thinks. Lists, forms and grids stay quiet.
+  const airy = ["/", "/desbloquear", "/analisis"].includes(path);
   return (
     <div className={focused ? "shell shell-focused" : "shell"}>
+      {airy && <div className="air" aria-hidden="true"><i /><i /></div>}
       <a className="skip-link" href="#contenido">Ir al contenido</a>
       {!focused && <><nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div><Entrances path={path} /></div></nav><nav className="topbar" aria-label="Avisos y configuración"><Entrances path={path} /></nav></>}
       <main id="contenido" tabIndex={-1}>

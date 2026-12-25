@@ -24,7 +24,7 @@ const SHAPE = {
   noticeLevel: z.enum(["all", "important", "choose"]), noticeMine: yes, noticeAppointments: yes, appointmentLead: z.union([z.literal(5), z.literal(15), z.literal(30), z.literal(60)]), noticeDeadlines: yes, noticePlans: yes, noticeAwards: yes, noticeMax: z.number().int().min(1).max(50).nullable(),
   quiet: yes, quietStart: time, quietEnd: time, quietAfter: z.enum(["together", "drop"]), silence: z.object({ from: instant, until: instant.nullable() }).nullable(), dailyReview: yes, dailyAt: time, weeklyReview: yes, weeklyDay: z.number().int().min(0).max(6), weeklyAt: time,
   weekFocus: z.object({ monday: z.string().refine(isDay), taskIds: z.array(z.string()).max(3) }).nullable(),
-  theme: z.enum(["light", "dark", "system"]), accent: z.enum(["blue", "sage", "cream", "neutral"]), textSize: z.enum(["normal", "large", "larger"]), compact: yes, contrast: yes, calm: yes, home: z.array(z.enum(HOME_MODULES)).transform((list) => [...new Set(list)]),
+  theme: z.enum(["light", "dark", "system"]), accent: z.preprocess((value) => (value === "cream" ? "blue" : value), z.enum(["blue", "sage", "neutral"])), textSize: z.enum(["normal", "large", "larger"]), compact: yes, contrast: yes, calm: yes, home: z.array(z.enum(HOME_MODULES)).transform((list) => [...new Set(list)]),
   setup: z.enum(["open", "done"]), noticesTold: yes, offers: z.array(z.string().max(20)).max(20), lastOffer: z.string().refine(isDay).nullable(), lastCopy: instant.nullable(),
 } satisfies Record<keyof Preferences, z.ZodType>;
 

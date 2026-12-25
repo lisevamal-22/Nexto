@@ -350,7 +350,7 @@ export interface Preferences extends Stored {
 
   // --- Apariencia y comodidad
   theme: "light" | "dark" | "system";
-  accent: "blue" | "sage" | "cream" | "neutral";
+  accent: "blue" | "sage" | "neutral";
   textSize: "normal" | "large" | "larger";
   compact: boolean;
   contrast: boolean;

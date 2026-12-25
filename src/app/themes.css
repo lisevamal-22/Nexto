@@ -1,44 +1,124 @@
-/* Every colour of the app. The report keeps the light ones: it is made to be printed. */
+/* Every colour, gradient, shadow, radius and blur of the app. Nothing outside this file writes one by hand (design.test.ts).
+   How to use each one: DESIGN.md. The axolotl and its room keep their own colours, in companion.css. */
 :root, .report {
-  --ink: #1e2a2f; --ink-soft: #4a5a61; --ink-lift: #33444b; --paper: #fbf9f3; --cream: #f3efe4; --line: #c3ccce;
-  --ground: #e9f0f4; --blue: #a9c4d9; --blue-deep: #8fb1cb; --blue-wash: var(--ground); --sage: #7f9a86; --sage-wash: #d5dfd3;
-  /* Triplets to use with some transparency: marks on a surface, what shows through, and what is behind a dialog. */
-  --shade: 30 42 47; --glass: 251 249 243; --scrim: 30 42 47 / .4;
-  /* Lines of the drawings. They do not change, because the drawings have their own light. */
-  --drawn: #1e2a2f; --engraved: #a9c4d9; --engraved-2: #a5baa8;
-  /* Charts */
-  --step: #2b78b0; --task: #a8482a; --habit: #5fa777; --grid: #cbd6db; --track: #d3dee4; --part-done: #1f5a86; --part-doing: #5d9cc8; --part-todo: #a9c4d9;
+  /* Ramps. The two brand colours, set in phase 1, are inside and do not change: --blue-300 and --green-400. */
+  --blue-50: #f3f8fc; --blue-100: #e2eef7; --blue-200: #c9deed; --blue-300: #a9c4d9; --blue-400: #6fa9d2; --blue-500: #4089bf; --blue-600: #2b78b0; --blue-700: #1f5a86; --blue-800: #18466a; --blue-900: #12304a;
+  --green-50: #f1f8f6; --green-100: #dcefe9; --green-200: #c1dfd5; --green-300: #a3c7ae; --green-400: #7f9a86; --green-500: #5c8a6b; --green-600: #4a7a5b; --green-700: #3f6b52; --green-800: #2d5140; --green-900: #1f3a2e;
+  --cool-50: #f7fafc; --cool-100: #edf4f9; --cool-200: #dbe6ee; --cool-300: #c3d2dc; --cool-500: #728a99; --cool-700: #435866; --cool-900: #1e2a2f;
+  /* What leads and what accompanies: this is all an accent changes. */
+  --lead-50: var(--blue-50); --lead-100: var(--blue-100); --lead-200: var(--blue-200); --lead-300: var(--blue-300); --lead-600: var(--blue-600); --lead-700: var(--blue-700); --lead-800: var(--blue-800);
+  --with-100: var(--green-100); --with-200: var(--green-200); --with-300: var(--green-300);
+  --glow: 214 236 250; --tide: 176 219 205;
+
+  /* Roles. Components use these and nothing above. */
+  --ink: var(--cool-900); --ink-soft: var(--cool-700); --on-lead: #fff; --on-pick: #fff; --cool-ink: #14201f; --sheet: #fff; --sheet-line: #d5dfe6; --sheet-track: #e8eef2;
+  --primary: var(--lead-600); --primary-deep: var(--lead-700); --primary-ink: var(--lead-700); --primary-soft: var(--lead-100); --focus: var(--lead-800);
+  --done: var(--green-400); --done-soft: var(--green-100); --done-ink: var(--green-700); --done-line: var(--green-300);
+  --canvas: var(--cool-100); --surface: #fff; --raised: #fff; --surface-2: var(--lead-50); --veil: rgb(255 255 255 / .62); --glass: rgb(255 255 255 / .74); --rim: rgb(255 255 255 / .85);
+  --line: var(--cool-200); --line-strong: var(--cool-300); --edge: var(--cool-500);
+  --info: var(--blue-700); --success: var(--green-700); --warning: #7a5a12; --warning-soft: #f4f1de; --error: #a3303c; --error-soft: #fbeef0;
+  --hover: rgb(24 70 106 / .06); --scrim: rgb(18 48 74 / .34);
+  --move-ink: var(--cool-900); --move-soft: #2a414e; --move-base: #a9cbe0; --move-line: rgb(24 70 106 / .2); --move-mid: #9dcbe6; --move-end: #a6d2c6; --deep-base: var(--lead-700);
+
+  /* Gradients */
+  --grad-canvas: radial-gradient(60rem 42rem at 8% -10%, #fff, transparent 70%), radial-gradient(56rem 46rem at 104% 4%, rgb(var(--glow) / .95), transparent 72%), radial-gradient(58rem 44rem at 82% 108%, rgb(var(--tide) / .34), transparent 72%), linear-gradient(var(--cool-50), var(--canvas));
+  --grad-move: radial-gradient(90% 130% at 0% 0%, rgb(var(--glow)) 0%, transparent 62%), radial-gradient(70% 90% at 62% 116%, rgb(var(--tide)) 0%, transparent 70%), linear-gradient(115deg in oklab, var(--move-base), var(--move-mid) 42%, var(--move-end));
+  --grad-deep: radial-gradient(90% 60% at 30% 6%, rgb(255 255 255 / .16), transparent 70%), linear-gradient(200deg in oklab, var(--lead-600), var(--lead-700) 62%, var(--deep-end));
+  --deep-end: #1c5f66;
+  --grad-action: linear-gradient(180deg in oklab, var(--lead-600), var(--lead-700)); --grad-action-hover: linear-gradient(180deg in oklab, var(--lead-700), var(--lead-800));
+  --grad-blue-veil: linear-gradient(140deg in oklab, #fff, var(--lead-100)); --grad-green-veil: linear-gradient(140deg in oklab, #fff, var(--with-100));
+  --grad-progress: linear-gradient(90deg in oklab, var(--lead-400, #6fa9d2), #6fb5a8 60%, var(--green-400));
+  --grad-atmosphere: linear-gradient(160deg in oklab, rgb(var(--glow) / .95), rgb(var(--tide) / .28) 70%, transparent); --grad-atmosphere-2: linear-gradient(20deg in oklab, rgb(var(--tide) / .45), rgb(var(--glow) / .5) 65%, transparent);
+  --grad-shape: radial-gradient(9rem 7rem at 100% 104%, rgb(var(--tide) / .55) 98%, transparent), radial-gradient(13rem 10rem at 92% 116%, rgb(var(--glow)) 98%, transparent);
+  --grad-calm: radial-gradient(80% 90% at 0% 0%, #fff, transparent 70%), radial-gradient(80% 80% at 100% 0%, rgb(var(--glow)), transparent 75%);
+  --grad-milestone: radial-gradient(80% 120% at 0% 0%, #fff, transparent 60%), linear-gradient(120deg in oklab, var(--lead-200), #bfe3d8 60%, var(--with-200));
+  --grad-half: linear-gradient(90deg, var(--done) 50%, transparent 50%); --grad-half-soft: linear-gradient(90deg, var(--with-200) 50%, var(--surface) 50%);
+
+  /* Height: tone, edge and shadow, always the three together. */
+  --e-subtle: 0 1px 2px rgb(24 70 106 / .07), 0 2px 6px -2px rgb(24 70 106 / .06);
+  --e-card: 0 1px 2px rgb(24 70 106 / .06), 0 12px 28px -12px rgb(24 70 106 / .18);
+  --e-lift: 0 2px 4px rgb(24 70 106 / .07), 0 18px 36px -12px rgb(24 70 106 / .24);
+  --e-floating: 0 2px 6px rgb(24 70 106 / .08), 0 22px 48px -14px rgb(24 70 106 / .3);
+  --e-menu: 0 2px 6px rgb(24 70 106 / .1), 0 16px 40px -8px rgb(24 70 106 / .28);
+  --e-modal: 0 4px 12px rgb(18 48 74 / .1), 0 40px 90px -20px rgb(18 48 74 / .45);
+  --e-nav: 0 1px 2px rgb(24 70 106 / .05), 0 16px 40px -18px rgb(24 70 106 / .22);
+  --e-highlight: 0 2px 6px rgb(24 70 106 / .08), 0 30px 60px -26px rgb(31 90 134 / .55);
+  --e-action: 0 1px 2px rgb(18 48 74 / .2), 0 8px 18px -8px rgb(31 90 134 / .6);
+  --shine: inset 0 1px 0 rgb(255 255 255 / .75); --ring: 0 0 0 3px rgb(64 137 191 / .28); --pressed: inset 0 1px 3px rgb(18 48 74 / .16); --blur: blur(16px) saturate(1.35);
+
+  /* Shape */
+  --r-xs: 6px; --r-s: 10px; --r-m: 14px; --r-l: 22px; --r-xl: 30px; --r-pill: 999px; --r-circle: 50%; --r-organic: 58% 42% 55% 45% / 52% 60% 40% 48%; --r-tide: 54% 0 0 46% / 38% 0 0 62%;
+
+  /* Charts. Steps, tasks and habits, checked together for colour blindness. */
+  --step: #5fb0dc; --task: #1f5fa8; --habit: #3fa36b; --grid: #dfe9f0; --track: #e2ecf3; --part-done: #1f5a86; --part-doing: #5d9cc8; --part-todo: #a9c4d9;
   --level-1: #cfe0ec; --level-2: #9cc3de; --level-3: #5b9ac7; --level-4: #1f5a86; --on-level-1: #1e2a2f; --on-level-2: #1e2a2f; --on-level-3: #1e2a2f; --on-level-4: #fff;
+  /* Marks of the projects, and the lines of the engravings and of the axolotl, which have their own light. */
+  --tone-blue: #a9c4d9; --tone-sage: #7f9a86; --tone-pale: #e8f2f8; --tone-ink: #1e2a2f; --drawn: #1e2a2f; --engraved: #a9c4d9; --engraved-2: #a3c7ae;
+  /* The samples of each main colour, and what is behind the picture of the axolotl: they do not follow the theme. */
+  --dot-blue: linear-gradient(135deg, #a9c4d9 50%, #1f5a86 50%); --dot-sage: linear-gradient(135deg, #a3c7ae 50%, #3f6b52 50%); --dot-neutral: linear-gradient(135deg, #b5c3cc 50%, #415864 50%); --pet-back: #a9c4d9;
   color-scheme: light;
 }
-:root[data-accent="sage"] { --ground: #ecf1ea; --blue: #b7cbb8; --blue-deep: #9ab49c; }
-:root[data-accent="cream"] { --ground: #f4efe2; --blue: #e4d3ae; --blue-deep: #d0b985; --cream: #ece4d0; }
-:root[data-accent="neutral"] { --ground: #eef0ef; --blue: #cdd3d3; --blue-deep: #b2bbbc; }
+:root[data-accent="sage"] {
+  --lead-50: var(--green-50); --lead-100: var(--green-100); --lead-200: var(--green-200); --lead-300: var(--green-300); --lead-600: var(--green-600); --lead-700: var(--green-700); --lead-800: var(--green-800); --with-100: var(--blue-100); --with-200: var(--blue-200); --with-300: var(--blue-300);
+  --glow: 215 240 225; --tide: 178 212 234; --move-base: #a6cdb6; --move-mid: #a3d3b8; --move-end: #a3c9dc; --deep-end: #1f5a70; --canvas: #edf5f1;
+}
+:root[data-accent="neutral"] {
+  --lead-50: #f5f8fa; --lead-100: #e6edf1; --lead-200: #d2dce3; --lead-300: #b5c3cc; --lead-600: #566f7e; --lead-700: #415864; --lead-800: #2f424d; --with-100: #e6efec; --with-200: #d3e0db; --with-300: #b5c7c0;
+  --glow: 226 235 241; --tide: 205 221 217; --move-base: #b9c8d1; --move-mid: #bccbd4; --move-end: #bccfca; --deep-end: #3a5a5c;
+}
 
-/* Dark: each step chosen for this ground, not turned around. On paper it is always light. */
+/* Dark: deep water. Each layer is lighter as it rises, with a thin light on its edge instead of a shadow. On paper it is always light. */
 @media screen {
   :root[data-theme="dark"] {
-    --ink: #e9edeb; --ink-soft: #b3c0c4; --ink-lift: #cfd7d6; --paper: #212c31; --cream: #1c262b; --line: #3b4a51;
-    --ground: #161f24; --blue: #2b4a60; --blue-deep: #3f6883; --sage: #7f9a86; --sage-wash: #2a3a30;
-    --shade: 233 237 235; --glass: 33 44 49; --scrim: 0 0 0 / .55;
-    --engraved: #2f5570; --engraved-2: #3c5744;
-    --step: #3987c5; --task: #d0502a; --habit: #5fb37c; --grid: #2f3d44; --track: #2c3a41; --part-done: #a5d0ea; --part-doing: #5a9cc8; --part-todo: #2f5f80;
-    --level-1: #24404f; --level-2: #2f5f80; --level-3: #5a9cc8; --level-4: #a5d0ea; --on-level-1: #e9edeb; --on-level-2: #e9edeb; --on-level-3: #10181c; --on-level-4: #10181c;
+    --on-pick: #0f1b24; --cool-50: #13212b; --cool-100: #0f1b24; --cool-200: #2b3f4c; --cool-300: #3b5260; --cool-500: #7d96a5; --cool-700: #b2c5cf; --cool-900: #eaf2f6;
+    --lead-50: #1b2f3c; --lead-100: #1f3b4f; --lead-200: #29506b; --lead-300: #33658a; --lead-600: #2f79b0; --lead-700: #245f8c; --lead-800: #1b4a70; --with-100: #1d3a31; --with-200: #28503f; --with-300: #386a54;
+    --glow: 38 92 128; --tide: 34 92 82;
+    --primary: #8fc6ea; --primary-deep: #a9d6f3; --primary-ink: #a9d6f3; --focus: #cfe8f8;
+    --done: #7fb594; --done-soft: #1d3a31; --done-ink: #a9d8bb; --done-line: #44765f;
+    --surface: #1a2c38; --raised: #2b4759; --surface-2: #20353f; --veil: rgb(30 52 66 / .55); --glass: rgb(24 42 54 / .92); --rim: rgb(190 225 245 / .1);
+    --info: #a9d6f3; --success: #a9d8bb; --warning: #e6cd8a; --warning-soft: #332f1e; --error: #f2a7ae; --error-soft: #3c2329;
+    --hover: rgb(190 225 245 / .08); --scrim: rgb(4 12 18 / .62);
+    --move-ink: #f1f8fc; --move-soft: #cfe2ec; --move-base: #24516b; --move-line: rgb(225 242 252 / .2);
+    --grad-canvas: radial-gradient(60rem 42rem at 8% -10%, rgb(36 72 95 / .6), transparent 70%), radial-gradient(56rem 46rem at 104% 4%, rgb(var(--glow) / .38), transparent 72%), radial-gradient(58rem 44rem at 82% 108%, rgb(var(--tide) / .3), transparent 72%), linear-gradient(var(--cool-50), var(--canvas));
+    --grad-move: radial-gradient(90% 130% at 0% 0%, rgb(48 104 140 / .75) 0%, transparent 62%), radial-gradient(70% 90% at 62% 116%, rgb(var(--tide)) 0%, transparent 70%), linear-gradient(115deg in oklab, #245a7c, #234c66 55%, #1f5550);
+    --grad-blue-veil: linear-gradient(140deg in oklab, var(--surface), var(--lead-100)); --grad-green-veil: linear-gradient(140deg in oklab, var(--surface), var(--with-100));
+    --grad-atmosphere: linear-gradient(160deg in oklab, rgb(var(--glow) / .5), rgb(var(--tide) / .16) 70%, transparent); --grad-atmosphere-2: linear-gradient(20deg in oklab, rgb(var(--tide) / .34), rgb(var(--glow) / .2) 65%, transparent);
+    --grad-shape: radial-gradient(9rem 7rem at 100% 104%, rgb(var(--tide) / .55) 98%, transparent), radial-gradient(13rem 10rem at 92% 116%, rgb(var(--glow)) 98%, transparent);
+    --grad-calm: radial-gradient(80% 90% at 0% 0%, rgb(var(--glow) / .5), transparent 70%);
+    --grad-milestone: linear-gradient(120deg in oklab, var(--lead-200), #245a58 60%, var(--with-200));
+    --e-subtle: 0 1px 2px rgb(0 0 0 / .25); --e-card: 0 1px 2px rgb(0 0 0 / .25), 0 12px 28px -14px rgb(0 0 0 / .5); --e-lift: 0 2px 4px rgb(0 0 0 / .3), 0 18px 36px -12px rgb(0 0 0 / .6); --e-floating: 0 2px 6px rgb(0 0 0 / .3), 0 22px 48px -14px rgb(0 0 0 / .7); --e-menu: 0 16px 40px -8px rgb(0 0 0 / .7); --e-modal: 0 40px 90px -20px rgb(0 0 0 / .85); --e-nav: 0 16px 40px -18px rgb(0 0 0 / .6); --e-highlight: 0 30px 60px -30px rgb(0 0 0 / .8); --e-action: 0 8px 18px -10px rgb(0 0 0 / .7);
+    --shine: inset 0 1px 0 rgb(200 232 250 / .1); --ring: 0 0 0 3px rgb(143 198 234 / .35); --pressed: inset 0 1px 3px rgb(0 0 0 / .4);
+    --step: #52a6dc; --task: #3870c2; --habit: #3f9d6b; --grid: #2a3e4a; --track: #263b47; --part-done: #a5d0ea; --part-doing: #5a9cc8; --part-todo: #2f5f80;
+    --level-1: #24404f; --level-2: #2f5f80; --level-3: #5a9cc8; --level-4: #a5d0ea; --on-level-1: #eaf2f6; --on-level-2: #eaf2f6; --on-level-3: #0f1b24; --on-level-4: #0f1b24;
+    --pet-back: #2b4a60; --tone-blue: #6fa3c8; --tone-pale: #cfe0ea; --tone-ink: #0b141a; --engraved: #2f5570; --engraved-2: #2f5a48;
     color-scheme: dark;
   }
-  :root[data-theme="dark"][data-accent="sage"] { --ground: #161f1a; --blue: #33513d; --blue-deep: #4a7056; }
-  :root[data-theme="dark"][data-accent="cream"] { --ground: #1f1c16; --cream: #26221a; --blue: #574628; --blue-deep: #7a6338; }
-  :root[data-theme="dark"][data-accent="neutral"] { --ground: #181d1f; --blue: #3a464b; --blue-deep: #54636a; }
+  :root[data-theme="dark"][data-accent="sage"] {
+    --lead-50: #1b3029; --lead-100: #1f3d32; --lead-200: #2a5544; --lead-300: #386a54; --lead-600: #46805f; --lead-700: #38694e; --lead-800: #2a513c; --with-100: #1f3b4f; --with-200: #29506b; --with-300: #33658a;
+    --glow: 40 98 78; --tide: 34 78 106; --primary: #9ed3b3; --primary-deep: #b8e3c8; --primary-ink: #b8e3c8; --focus: #d6f0df; --canvas: #0f1d1a; --move-base: #245845; --surface: #1a2e29; --raised: #2b4a40; --surface-2: #20372f; --cool-50: #13251f;
+    --grad-move: radial-gradient(90% 130% at 0% 0%, rgb(56 118 92 / .7) 0%, transparent 62%), radial-gradient(70% 90% at 62% 116%, rgb(var(--tide)) 0%, transparent 70%), linear-gradient(115deg in oklab, #28604b, #235443 55%, #1f5060);
+  }
+  :root[data-theme="dark"][data-accent="neutral"] {
+    --lead-50: #222d34; --lead-100: #2a3942; --lead-200: #394b56; --lead-300: #4c616d; --lead-600: #587080; --lead-700: #465b68; --lead-800: #364852; --with-100: #293934; --with-200: #37493f; --with-300: #4b6156;
+    --glow: 62 84 98; --tide: 54 76 72; --primary: #b9cbd6; --primary-deep: #d0dee6; --primary-ink: #d0dee6; --focus: #e6eff4; --move-base: #3a4e5a; --surface: #1f2a31; --raised: #35464f; --surface-2: #26323a;
+    --grad-move: radial-gradient(90% 130% at 0% 0%, rgb(84 108 122 / .7) 0%, transparent 62%), linear-gradient(115deg in oklab, #40545f, #384a55 55%, #37504d);
+  }
   /* The room keeps its colours, with less light. */
   :root[data-theme="dark"] :is(.room, .thumb) { filter: brightness(.86) saturate(.92); }
   :root[data-theme="dark"] .ax-shadow { fill: #000; opacity: .35; }
-  :root[data-theme="dark"] :is(.rescue-choices [aria-pressed="true"], .habit-button[data-state="done"]) { background: #4f6b57; }
-  :root[data-contrast] { --ink: #0c1316; --ink-soft: #26343a; --line: #6b7a80; }
-  :root[data-theme="dark"][data-contrast] { --ink: #fff; --ink-soft: #dfe6e8; --line: #8a9aa1; --paper: #151d21; }
-  :root[data-contrast] { --rule: 2px solid var(--ink); } :root[data-contrast] :is(.button.quiet) { border-color: var(--ink-soft); } :root[data-contrast] a:not(.button) { text-decoration-thickness: 2px; } :root[data-contrast] :is(.floating, .dock) { background: var(--paper); backdrop-filter: none; }
+
+  /* High contrast: solid layers, firm edges, no glass and no gradient behind a text. */
+  :root:root[data-contrast] {
+    --cool-700: #26343a; --cool-900: #0c1316; --cool-200: #6b7a80; --cool-300: #55656c; --cool-500: #3c4b52; --primary: var(--lead-700); --primary-ink: var(--lead-800); --move-soft: #0c1316;
+    --veil: var(--surface); --glass: var(--surface); --rim: var(--ink-soft); --blur: none; --rule: 2px solid var(--ink);
+    --grad-canvas: none; --grad-move: none; --move-base: var(--lead-200); --grad-deep: none; --deep-base: var(--lead-800); --grad-action: linear-gradient(var(--lead-800), var(--lead-800)); --grad-atmosphere: none; --grad-atmosphere-2: none; --grad-blue-veil: none; --grad-green-veil: none; --grad-milestone: none; --grad-calm: none; --grad-shape: none;
+  }
+  :root[data-theme="dark"][data-contrast] { --cool-900: #fff; --cool-700: #dfe6e8; --cool-200: #8a9aa1; --cool-300: #a5b4bb; --cool-500: #c2ced4; --surface: #101a21; --raised: #101a21; --primary: #cfe8f8; --primary-ink: #e2f2fb; --move-ink: #fff; --move-soft: #fff; }
+  :root[data-contrast] a:not(.button) { text-decoration-thickness: 2px; }
 }
+@media (prefers-reduced-transparency: reduce) { :root { --glass: var(--surface); --veil: var(--surface); --blur: none; } }
 /* Everything is measured in rem, so the whole page grows. */
-:root[data-text="large"] { font-size: 112.5%; } :root[data-text="larger"] { font-size: 131.25%; --step-hero: clamp(2rem, 1rem + 3.4vw, 3.75rem); --step-title: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem); }
+:root[data-text="large"] { font-size: 112.5%; } :root[data-text="larger"] { font-size: 131.25%; --step-hero: clamp(2rem, 1rem + 3.4vw, 3.5rem); --step-title: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem); }
 :root[data-compact] { --s4: .8rem; --s5: 1.1rem; --s6: 1.4rem; --s7: 2rem; --s8: 3rem; }
 /* Fewer things in view: Inicio folds the rest of the day, and secondary explanations go away. The ones that say why something is not working stay. */
-:root[data-calm] :is(.rescue-link + .day, .settings-list small, .pet-line a) { display: none; }
+:root[data-calm] :is(.rescue-link + .day, .settings-list small, .pet-line a) { display: none; } :root[data-calm] { --grad-atmosphere: none; --grad-atmosphere-2: none; }

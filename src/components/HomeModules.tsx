@@ -23,7 +23,7 @@ const BODY: Record<HomeModule, (snapshot: Snapshot, now: Date) => Body> = {
   tasks: (snapshot, now) => ({ rows: tasksOn(snapshot, dayOf(now), now).map((task) => <li key={task.id}><Link href={`/tareas/${task.id}`}>{task.title}</Link></li>), empty: "No has puesto nada para hoy.", more: ["Ver las de hoy", "/tareas?vista=hoy"] }),
   habits: (snapshot, now) => ({ rows: habitsToday(snapshot, now).open.map((habit) => <li key={habit.id}><Link href={`/habitos/${habit.id}`}>{habit.name}</Link></li>), empty: "Hoy no toca ninguno más.", more: ["Ver los de hoy", "/habitos?vista=hoy"] }),
   routine: (snapshot, now) => ({ rows: habitsToday(snapshot, now).routines.filter((routine) => isMoment(routine, now)).map((routine) => <li key={routine.id}><Link href={`/empezar/rutina/${routine.id}`}>{routine.name}</Link></li>), empty: "Ahora no toca ninguna.", more: ["Ver las rutinas", "/habitos?vista=rutinas"] }),
-  projects: (snapshot) => ({ rows: Object.values(snapshot.projects).filter((project) => project.status === "active").map((project) => { const progress = projectProgress(tasksOf(snapshot, project.id)); return <li key={project.id}><ProjectMark project={project} size={20} /><span><Link href={`/tareas/proyecto/${project.id}`}>{project.name}</Link>{progress && <small>{progressText(progress, "tareas")}</small>}</span></li>; }), empty: "No tienes proyectos activos.", more: ["Ver los proyectos", "/tareas?vista=proyectos"] }),
+  projects: (snapshot) => ({ rows: Object.values(snapshot.projects).filter((project) => project.status === "active").map((project) => { const progress = projectProgress(tasksOf(snapshot, project.id)); return <li key={project.id}><ProjectMark project={project} size={20} /><span><Link href={`/tareas/proyecto/${project.id}`}>{project.name}</Link>{progress && <><small>{progressText(progress, "tareas")}</small><span className="bar" aria-hidden="true"><span style={{ width: `${progress.percent}%` }} /></span></>}</span></li>; }), empty: "No tienes proyectos activos.", more: ["Ver los proyectos", "/tareas?vista=proyectos"] }),
   insight: (snapshot, now) => ({ rows: insightsOf(snapshot, dayOf(now)).slice(0, 1).map((item) => <li key={item.key}><span>{item.title}<small>{item.text}</small></span></li>), empty: "Todavía no hay nada claro que contarte.", more: ["Ver las observaciones", "/analisis?vista=observaciones"] }),
 };
 
@@ -35,6 +35,6 @@ export function HomeModules({ modules, now, folded }: { modules: HomeModule[]; n
 function Module({ module, now }: { module: HomeModule; now: Date }) {
   const snapshot = useApp((state) => state.snapshot);
   const { rows, empty, more: [text, href] } = useMemo(() => BODY[module](snapshot, now), [module, snapshot, now]);
-  return <section aria-labelledby={`m-${module}`}><h2 id={`m-${module}`}>{MODULE_TEXT[module]}</h2>
+  return <section data-module={module} aria-labelledby={`m-${module}`}><h2 id={`m-${module}`}>{MODULE_TEXT[module]}</h2>
     {rows.length ? <ul>{rows.slice(0, ROWS)}</ul> : <p className="muted">{empty}</p>}{rows.length > ROWS && <p className="module-more"><Link href={href}>{text}</Link></p>}</section>;
 }

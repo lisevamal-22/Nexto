@@ -12,6 +12,6 @@ export function keepLook(preferences: Preferences): void {
 /** Runs before the first paint, so it is plain text. Also when the device changes its own theme. */
 export const LOOK_SCRIPT = `(function(){var r=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),l={};
 window.nextoLook=function(x){l=x||{};var d=l.theme==="dark"||(l.theme==="system"&&m.matches);r.dataset.theme=d?"dark":"light";r.dataset.accent=l.accent||"blue";r.dataset.text=l.textSize||"normal";
-["compact","contrast","calm"].forEach(function(k){if(l[k]===true)r.dataset[k]="";else delete r.dataset[k]});var t=document.querySelector("meta[name=theme-color]");if(t)t.content=getComputedStyle(r).getPropertyValue("--ground").trim()||t.content};
+["compact","contrast","calm"].forEach(function(k){if(l[k]===true)r.dataset[k]="";else delete r.dataset[k]});var t=document.querySelector("meta[name=theme-color]");if(t)t.content=getComputedStyle(r).getPropertyValue("--canvas").trim()||t.content};
 try{window.nextoLook(JSON.parse(localStorage.getItem("${LOOK_KEY}")||"{}"))}catch(e){window.nextoLook({})}
 m.addEventListener("change",function(){window.nextoLook(l)});})()`;

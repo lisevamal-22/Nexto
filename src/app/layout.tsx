@@ -11,7 +11,7 @@ import { Shell } from "@/components/Shell";
 import { LOOK_SCRIPT } from "@/domain/look";
 
 export const metadata: Metadata = { title: "Siguiente paso", description: "Organiza tu día a día empezando por algo pequeño." };
-export const viewport: Viewport = { themeColor: "#e9f0f4", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#edf4f9", viewportFit: "cover" };
 
 /** Made for each visit, because the policy marks the scripts of each reply with a different word. */
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

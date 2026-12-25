@@ -13,7 +13,7 @@ export function Appearance() {
   return (
     <>
       <Setting id="tema"><Options name="theme" label="Tema" options={[["light", "Claro"], ["dark", "Oscuro"], ["system", "Como el dispositivo"]]} /></Setting>
-      <Setting id="color"><Options name="accent" label="Color principal" options={[["blue", <>{swatch("blue")}Azul</>], ["sage", <>{swatch("sage")}Verde</>], ["cream", <>{swatch("cream")}Crema</>], ["neutral", <>{swatch("neutral")}Neutro</>]]} /></Setting>
+      <Setting id="color"><Options name="accent" label="Color principal" options={[["blue", <>{swatch("blue")}Azul</>], ["sage", <>{swatch("sage")}Verde</>], ["neutral", <>{swatch("neutral")}Neutro</>]]} /></Setting>
       <Setting id="letra"><Options name="textSize" label="Tamaño de letra" options={[["normal", "Normal"], ["large", "Grande"], ["larger", "Muy grande"]]} /></Setting>
       <Setting id="movimiento"><Options name="motion" label="Animaciones" options={[["all", "Todas", "También los saltos y las celebraciones."], ["soft", "Suaves", "Solo respira y parpadea."], ["none", "Ninguna", "Todo quieto."]]} /></Setting>
       <Switch id="calma" name="calm" />
