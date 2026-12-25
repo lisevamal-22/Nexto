@@ -20,13 +20,13 @@ export async function askAssistant<Schema extends z.ZodType>(request: AssistantR
 export type Door = "demo" | "locked" | "ai";
 const DOOR = "nexto-ia";
 /** Without connection there is no way to know, so it is what it was the last time: never the demo without having asked. */
-export async function readDoor(): Promise<{ mode: Door; code: boolean }> {
+export async function readDoor(): Promise<{ mode: Door; code: boolean; account?: boolean }> {
   try {
-    const door = await fetch("/api/assistant").then((reply) => reply.json()) as { mode: Door; code: boolean };
+    const door = await fetch("/api/assistant").then((reply) => reply.json()) as { mode: Door; code: boolean; account?: boolean };
     localStorage.setItem(DOOR, JSON.stringify(door));
     return door;
   } catch {
-    try { const known = JSON.parse(localStorage.getItem(DOOR) ?? "null"); if (["ai", "locked"].includes(known?.mode)) return { mode: known.mode, code: !!known.code }; } catch { /* Nothing kept. */ }
+    try { const known = JSON.parse(localStorage.getItem(DOOR) ?? "null"); if (["ai", "locked"].includes(known?.mode)) return { mode: known.mode, code: !!known.code, account: !!known.account }; } catch { /* Nothing kept. */ }
     return { mode: "demo", code: false };
   }
 }

@@ -72,5 +72,5 @@ it("si falla, ni la respuesta ni el registro repiten lo escrito", async () => {
   const one = await server({ ACCESS_CODE: CODE }), reply = await one.POST(post({ cookie: await one.pass() }, { ...BODY, task: "FALLA mi diagnóstico" }));
   expect(reply.status).toBe(502);
   expect(await reply.text() + said.join()).not.toMatch(/diagnóstico|SECRETO|banco/);
-  expect(said.join()).toContain("assistant failed");
+  expect(said.join()).toContain("ai.failed");
 });

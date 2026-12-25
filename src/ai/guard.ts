@@ -57,7 +57,7 @@ export async function readBody(request: Request, limit = MAX_BYTES): Promise<{ o
   try { return { ok: true, value: JSON.parse(Buffer.concat(parts).toString("utf8")) }; } catch { return { ok: false, status: 400 }; }
 }
 
-/** Counted in memory: it starts again with the server, and each server counts on its own. The real ceiling is the provider's. */
+/** Counted in memory: it starts again with the server, and each server counts on its own. With accounts, each person's day is counted in the database. The real ceiling is the provider's. */
 export function createLimits() {
   let minute: number[] = [], day = { of: "", used: 0 }, tries: number[] = [];
   const number = (value: string | undefined, usual: number) => { const asked = Number(value); return value && Number.isInteger(asked) && asked > 0 ? asked : usual; };

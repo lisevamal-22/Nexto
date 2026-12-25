@@ -69,7 +69,8 @@ export function hasCredentials(): boolean {
   return !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 }
 
-export function createClaudeProvider(): AssistantProvider {
+/** `used`: how much it took, in tokens, also when the reply is of no use. */
+export function createClaudeProvider(used: (input: number, output: number) => void = () => {}): AssistantProvider {
   const client = new Anthropic({ timeout: 45_000, maxRetries: 1 });
 
   async function ask<Schema extends z.ZodType>(schema: Schema, system: string, content: string): Promise<z.infer<Schema>> {
@@ -84,6 +85,7 @@ export function createClaudeProvider(): AssistantProvider {
       fallbacks: "default",
       // With a retry in between, all of it must still end before the server is cut off.
     }, { signal: AbortSignal.timeout(55_000) });
+    used(response.usage?.input_tokens ?? 0, response.usage?.output_tokens ?? 0);
     if (response.stop_reason !== "end_turn" || !response.parsed_output) throw new Error(`unusable reply: ${response.stop_reason}`);
     return schema.parse(response.parsed_output);
   }
