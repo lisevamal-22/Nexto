@@ -1,9 +1,10 @@
 /** Lower case without accents, keeping one character per character so indexes still match. */
 export function plain(text: string): string {
-  return Array.from(text.normalize("NFC"), (char) => {
+  // Only what is not plain a–z needs taking apart. It runs many times over long texts.
+  return text.normalize("NFC").replace(/[A-Z]+/g, (run) => run.toLowerCase()).replace(/\P{ASCII}/gu, (char) => {
     const base = char.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     return base.length === char.length ? base : char;
-  }).join("");
+  });
 }
 export function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase("es-ES") + text.slice(1);
