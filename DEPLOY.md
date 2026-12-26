@@ -100,7 +100,19 @@ La base de datos decide qué ve cada persona. Si Nexto se equivocara, seguiría 
 
 En Vercel, cada variable se escribe por separado para «Preview» (prueba) y «Production». **Nunca pongas en prueba la base de datos de producción.** Nada de datos reales en prueba.
 
-## Ponerlo en internet
+## Un enlace para compartir, sin cuentas ni IA
+
+La forma corta. Cada persona tiene su propio Nexto en su navegador y nadie ve lo de otra. No hace falta ninguna variable.
+
+1. ✋ Crea una cuenta en [Vercel](https://vercel.com) con la de GitHub.
+2. ✋ En https://vercel.com/new, importa `Nexto`. No toques nada ni escribas variables. Pulsa «Deploy».
+3. Abre `/api/salud`: tiene que decir `"ok":true`, `"data":"off"` y `"ai":"off"`.
+
+- Cualquiera que tenga el enlace puede entrar. Los buscadores no lo muestran.
+- **Desde entonces, lo que se sube a `main` se publica solo.**
+- Tus datos de `localhost` no viajan al enlace: descarga una copia allí y recupérala en la dirección nueva.
+
+## Ponerlo en internet con cuentas
 
 Hoy no está publicado. Cada paso marcado con ✋ lo haces tú, porque es tu cuenta, tu dinero o tu decisión.
 

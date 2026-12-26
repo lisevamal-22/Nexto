@@ -1,5 +1,11 @@
 # Novedades
 
+## 0.15.1, lista para compartir
+
+- Al publicarla, los buscadores no la muestran: solo entra quien tenga el enlace.
+
+**Volver atrás:** no cambia nada guardado.
+
 ## 0.15.0, cada cuánto, a tu manera
 
 - Un hábito puede juntar cuántas veces por semana, qué días te vienen mejor y el descanso entre una vez y otra: «lavarme el pelo 3 veces por semana, martes, jueves y domingo, un día sí y otro no».

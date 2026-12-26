@@ -8,7 +8,7 @@ test.describe("Seguridad", () => {
     const [context, page, errors] = await open(browser);
     const reply = await page.goto("/"), headers = reply.headers(), policy = headers["content-security-policy"] ?? "";
     check("política estricta", /default-src 'none'/.test(policy) && /script-src 'self' 'nonce-/.test(policy) && !/script-src[^;]*unsafe/.test(policy) && /frame-ancestors 'none'/.test(policy), policy);
-    for (const [name, value] of [["x-content-type-options", "nosniff"], ["x-frame-options", "DENY"], ["referrer-policy", "no-referrer"]]) check(name, headers[name] === value, headers[name]);
+    for (const [name, value] of [["x-content-type-options", "nosniff"], ["x-frame-options", "DENY"], ["referrer-policy", "no-referrer"], ["x-robots-tag", "noindex, nofollow"]]) check(name, headers[name] === value, headers[name]);
     check("no dice con qué está hecha", !headers["x-powered-by"]);
     check("la palabra cambia en cada visita", policy !== (await page.request.get("/")).headers()["content-security-policy"]);
     await calm(page); await full(page);

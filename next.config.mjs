@@ -7,6 +7,8 @@ const headers = [
   { key: "Referrer-Policy", value: "no-referrer" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)" },
+  // Whoever has the link can come in, but search engines do not show it.
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
   // Browsers only listen to it over https.
   { key: "Strict-Transport-Security", value: "max-age=31536000" },
 ];
