@@ -10,7 +10,7 @@ import { dayProgress, RoutineToday, routineWhen } from "@/components/habits/Rout
 import { ProjectMark } from "@/components/ProjectMark";
 import { dayOf } from "@/domain/dates";
 import { PART_LABEL } from "@/domain/dayparts";
-import { byMoment, habitsToday, historyOf, isMoment, isRoutineDay, number, partIn, pausedOn, planAt, rhythmOf, routineDay, ruleOf, ruleText } from "@/domain/habits";
+import { byMoment, habitsToday, historyOf, isMoment, isRoutineDay, isUsualDay, number, partIn, pausedOn, planAt, rhythmOf, routineDay, ruleOf, ruleText } from "@/domain/habits";
 import type { DayPart, Habit } from "@/domain/types";
 import { useApp } from "@/state/app-store";
 
@@ -24,7 +24,7 @@ export function TodayHabits({ now }: View) {
   const finished = (id: string) => { const day = routineDay(snapshot.routines[id]!, snapshot, today); return day.closed || (day.total > 0 && day.done === day.total); };
   const current = routines.find((routine) => isMoment(routine, now) && !finished(routine.id));
   const others = routines.filter((routine) => routine !== current);
-  const fixed = open.filter((habit) => ["weekdays", "every"].includes(planAt(habit, today).rule.kind)), free = open.filter((habit) => !fixed.includes(habit));
+  const fixed = open.filter((habit) => isUsualDay(planAt(habit, today).rule, today)), free = open.filter((habit) => !fixed.includes(habit));
   if (!Object.values(snapshot.habits).some((habit) => habit.status === "active") && !routines.length) return <p className="empty">Todavía no hay hábitos. Escribe algo que te gustaría practicar y cada cuánto, por ejemplo «caminar 2 veces por semana».</p>;
   const loose = [...fixed, ...free];
   return (

@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.15.0, cada cuánto, a tu manera
+
+- Un hábito puede juntar cuántas veces por semana, qué días te vienen mejor y el descanso entre una vez y otra: «lavarme el pelo 3 veces por semana, martes, jueves y domingo, un día sí y otro no».
+- Si un día no sale, se propone al siguiente y lo demás se mueve para respetar el descanso. No se acumula ni pasa a la semana siguiente.
+- También cada 2 semanas, una vez al mes, cada 2 meses… con su día o el que sea.
+- Las tareas que se repiten también admiten cada varias semanas o meses.
+
+**Volver atrás:** lo guardado antes no cambia. Una versión anterior no entendería las frecuencias nuevas: haz una copia antes de volver.
+
 ## 0.14.0, letra nueva
 
 - Los títulos y los números grandes van en Coiny, redonda y gruesa como el ajolote. Lo que se lee seguido (frases, botones, respuestas) sigue en Atkinson Hyperlegible.

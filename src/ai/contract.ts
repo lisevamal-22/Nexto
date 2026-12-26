@@ -52,9 +52,12 @@ export const TaskActionSchema = z.object({
 });
 export const HABIT_INTENTS = ["create", "log", "skip", "still_open", "frequency", "amount", "pause", "resume", "archive", "smaller", "remind", "idea", "which_now", "routine_create", "routine_add", "routine_remove", "routine_order", "routine_pause", "routine_resume", "routine_archive"] as const;
 export const FrequencySchema = z.object({
-  kind: z.enum(["weekdays", "every", "weekly", "flexible"]).describe("weekdays: días fijos de la semana, o todos. every: cada N días. weekly: N veces por semana, cualquier día. flexible: aproximado, entre min y max días"),
+  kind: z.enum(["weekdays", "every", "weekly", "flexible", "weeks", "months"]).describe("weekdays: días fijos de la semana, o todos. every: cada N días. weekly: N veces por semana; si además dice qué días prefiere van en on, y si es un día sí y otro no, gap es 2. flexible: aproximado, entre min y max días. weeks y months: una vez cada every semanas o meses"),
   days: z.array(z.number().int()).describe("En weekdays: 0 domingo, 1 lunes… 6 sábado"),
   every: z.number().int(), times: z.number().int(), min: z.number().int(), max: z.number().int(),
+  on: z.array(z.number().int()).optional().describe("En weekly y weeks: los días que mejor le vienen, si los dice"),
+  gap: z.number().int().optional().describe("En weekly: días de una vez a la siguiente, si lo dice"),
+  monthDay: z.number().int().optional().describe("En months: hacia qué día del mes, si lo dice"),
 });
 export const HabitActionSchema = z.object({
   intent: z.enum(HABIT_INTENTS),
@@ -151,9 +154,10 @@ export function normalize(result: Organized): Organized {
     }),
   };
 }
-function cleanRule({ kind, days, every, times, min, max }: z.infer<typeof FrequencySchema>) {
+function cleanRule({ kind, days, every, times, min, max, on = [], gap, monthDay }: z.infer<typeof FrequencySchema>) {
+  const usual = [...new Set(on.filter((day) => day >= 0 && day <= 6))];
   const from = clamp(min, 1, 365);
-  return ruleOf({ kind, ...(kind === "weekdays" ? { days: [...new Set(days.filter((day) => day >= 0 && day <= 6))] } : {}), ...(kind === "every" ? { every: clamp(every, 1, 365) } : {}), ...(kind === "weekly" ? { times: clamp(times, 1, 7) } : {}), ...(kind === "flexible" ? { min: from, max: Math.max(from, clamp(max, 1, 365)) } : {}) });
+  return ruleOf({ kind, ...(kind === "weekdays" ? { days: [...new Set(days.filter((day) => day >= 0 && day <= 6))] } : {}), ...(kind === "every" || kind === "weeks" || kind === "months" ? { every: clamp(every, 1, kind === "every" ? 365 : 60) } : {}), ...(kind === "months" && monthDay ? { monthDay: clamp(monthDay, 1, 31) } : {}), ...(kind === "weeks" && usual.length ? { on: usual.slice(0, 1) } : {}), ...(kind === "weekly" && usual.length ? { on: usual } : {}), ...(kind === "weekly" && gap && gap > 1 ? { gap: clamp(gap, 2, 6) } : {}), ...(kind === "weekly" ? { times: clamp(times, 1, 7) } : {}), ...(kind === "flexible" ? { min: from, max: Math.max(from, clamp(max, 1, 365)) } : {}) });
 }
 export function normalizeUnderstood(raw: Understood, refs: ReadonlySet<string>): Understood {
   const known = (ref: string | null) => (ref && refs.has(ref) ? ref : null);

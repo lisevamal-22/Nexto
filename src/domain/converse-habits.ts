@@ -23,7 +23,13 @@ const STARTERS: Record<DayPart, string[]> = {
   evening: ["Dejar la ropa preparada", "Lavarme los dientes", "Dejar el móvil lejos de la cama"],
 };
 const SAME_UNIT = (a: string, b: string) => { const short = (unit: string) => plain(unit).replace(/e?s$/, ""); return short(a) === short(b) || (short(a).startsWith("min") && short(b).startsWith("min")); };
-export const repeatFromRule = (rule: HabitRule): Repeat => ({ kind: rule.kind === "weekdays" ? "weekdays" : "every", days: rule.kind === "weekdays" ? rule.days : [], monthDay: 1, every: rule.kind === "every" ? rule.every : rule.kind === "weekly" ? Math.max(1, Math.round(7 / rule.times)) : rule.max });
+export function repeatFromRule(rule: HabitRule): Repeat {
+  const base = { days: [], monthDay: 1, every: 1 };
+  if (rule.kind === "weekdays") return { ...base, kind: "weekdays", days: rule.days };
+  if (rule.kind === "months" && rule.monthDay) return { ...base, kind: "monthly", monthDay: rule.monthDay, ...(rule.every > 1 ? { each: rule.every } : {}) };
+  if ((rule.kind === "weekly" || rule.kind === "weeks") && rule.on?.length) return { ...base, kind: "weekdays", days: rule.on, ...(rule.kind === "weeks" && rule.every > 1 ? { each: rule.every } : {}) };
+  return { ...base, kind: "every", every: rule.kind === "every" ? rule.every : rule.kind === "weekly" ? Math.max(1, Math.round(7 / rule.times)) : rule.kind === "weeks" ? rule.every * 7 : rule.kind === "months" ? Math.min(365, rule.every * 30) : rule.max };
+}
 function versionsFor(name: string): Versions {
   const steps = decomposeLocally(name), of = (level: "min" | "mid" | "full") => steps.find((step) => step.level === level)?.title;
   return { min: of("min") ?? "Dos minutos y ya", mid: of("mid") ?? "Un rato corto", full: of("full") ?? "Lo que habías pensado" };

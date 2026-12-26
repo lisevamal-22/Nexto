@@ -260,3 +260,12 @@ Speed, phase 9 and phase 10 taking turns in one browser with the processor four 
 ## Measuring the real AI
 
 `src/ai/eval/messages.ts` holds 99 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.
+
+## After trying it: caresses, spoken tasks, type and frequencies
+
+- **A caress gives nothing.** No points and no record, so it can never become a duty.
+- **"Debería" is a task.** People say what they have to do in many ways. The title is the thing itself (`domain/spoken.ts`). "Me gustaría" is still a wish.
+- **Coiny for titles, Atkinson for reading.** Its V was almost a U ("Uamos"), so it was redrawn; the licence allows it.
+- **Icons only in the bar of the phone.** The names stay for screen readers.
+- **One frequency with layers, not three that compete.** How many times a week, then the days that suit it (`on`), then the rest between times (`gap`). When a day does not work out, the next one will do, inside the same week; the rest between times wins over the usual day. Nothing is carried to the next week.
+- **By weeks and months it counts from the usual day nearest to the last time**, so doing it a little early or late does not move the series.

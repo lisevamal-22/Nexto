@@ -574,7 +574,33 @@ async function aiHabits(b) {
   await c.close();
 }
 
+/** How many times, the days that suit it and the rest between them, all in one habit, and also by weeks and months. */
+async function layers(b) {
+  const [c, p, e] = await open(b);
+  await calm(p); await go(p, "/habitos");
+  await p.getByLabel("Hábito nuevo").fill("Mascarilla del pelo 3 veces por semana");
+  await btn(p, "Cambiar la frecuencia").click();
+  const days = p.getByRole("group", { name: "Días que te vienen mejor" });
+  for (const name of ["Martes", "Jueves", "Domingo"]) await days.getByRole("checkbox", { name }).check({ force: true });
+  await p.getByLabel("Entre una vez y la siguiente").selectOption({ label: "Un día sí y otro no" });
+  const said = "3 veces por semana, mejor martes, jueves y domingo, un día sí y otro no";
+  check("se lee entero antes de crear", (await p.locator(".habit-read [role=status]").innerText()).includes(said));
+  await btn(p, "Crear").click(); await settled(p);
+  const { rule } = (await db(p, "habits")).find((one) => /Mascarilla/.test(one.name)).plans.at(-1);
+  check("se guardan las tres cosas", rule.times === 3 && rule.gap === 2 && [...rule.on].sort().join() === "0,2,4", JSON.stringify(rule));
+  await go(p, `/habitos/${(await db(p, "habits")).find((one) => /Mascarilla/.test(one.name)).id}`);
+  check("y se ven en su página", (await text(p)).includes(said));
+  await btn(p, "Cambiar").first().click();
+  await p.getByLabel("Con qué frecuencia").selectOption("months");
+  await p.getByLabel(/Una vez cada/).fill("2"); await p.getByLabel("Qué día del mes").selectOption("5");
+  await btn(p, "Guardar").first().click(); await settled(p);
+  check("cada dos meses", (await text(p)).includes("Cada 2 meses, hacia el día 5"));
+  check("sin errores", !e.length, e.join("\n"));
+  await c.close();
+}
+
 test.describe("Habitos", () => {
+  test("cada cuánto, por capas", ({ browser }) => layers(browser));
   test("las pantallas en el ordenador", ({ browser }) => screens(browser, false));
   test("las pantallas en el móvil", ({ browser }) => screens(browser, true));
   test("frecuencias y la siguiente vez", ({ browser }) => basics(browser));

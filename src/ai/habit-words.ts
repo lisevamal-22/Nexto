@@ -13,7 +13,7 @@ const WEEK = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "s
 const DAY = "(?:domingo|lunes|martes|miercoles|jueves|viernes|sabado)s?";
 const PARTS: Record<string, DayPart> = { manana: "morning", tarde: "afternoon", noche: "evening" };
 
-export interface Frequency { rule: HabitRule; part: DayPart | null; at: number; length: number }
+export interface Frequency { rule: HabitRule; part: DayPart | null; at: number; length: number; /** Other pieces of the sentence that also say when. */ also?: [at: number, length: number][] }
 const clamp = (amount: number, max: number) => Math.min(max, Math.max(1, Math.round(amount)));
 /** Each pattern goes before the ones it could be mistaken for. */
 const PATTERNS: [RegExp, (match: RegExpMatchArray) => HabitRule | null][] = [
@@ -21,23 +21,44 @@ const PATTERNS: [RegExp, (match: RegExpMatchArray) => HabitRule | null][] = [
   [/\b(?:(?:todos )?los (?:fines de semana|findes)|cada (?:finde|fin de semana))\b/, () => ruleOf({ kind: "weekdays", days: [6, 0] })],
   [new RegExp(`\\b${N} ?(?:veces|dias|vez) (?:a|por|cada|en) (?:la )?semana\\b`), (match) => (value(match[1]!) >= 7 ? ruleOf({ kind: "weekdays" }) : ruleOf({ kind: "weekly", times: clamp(value(match[1]!), 7) }))],
   [/\b(?:semanalmente|todas las semanas|cada semana)\b/, () => ruleOf({ kind: "weekly", times: 1 })],
-  [new RegExp(`\\b${N} ?(?:veces|dias|vez) (?:al|por|cada) mes\\b`), (match) => windowFor(clamp(30 / value(match[1]!), 31))],
+  [new RegExp(`\\b${N} ?(?:veces|dias|vez) (?:al|por|cada) mes\\b`), (match) => (value(match[1]!) === 1 ? ruleOf({ kind: "months", every: 1 }) : windowFor(clamp(30 / value(match[1]!), 31)))],
   [new RegExp(`\\bcada ${N} (?:o|a|u) ${N} dias\\b`), (match) => { const [min, max] = [value(match[1]!), value(match[2]!)].sort((a, b) => a - b) as [number, number]; return ruleOf({ kind: "flexible", min: clamp(min, 365), max: clamp(max, 365) }); }],
   [new RegExp(`\\b(?:una vez )cada ${N} dias\\b`), (match) => { const days = clamp(value(match[1]!), 365); return days >= 5 ? windowFor(days) : ruleOf({ kind: "every", every: days }); }],
   [new RegExp(`\\bcada ${N} dias(?:,? (?:mas o menos|aproximadamente|o asi))\\b`), (match) => windowFor(clamp(value(match[1]!), 365))],
   [new RegExp(`\\bcada ${N} dias\\b`), (match) => ruleOf({ kind: "every", every: clamp(value(match[1]!), 365) })],
   [/\b(?:un dia si y (?:otro|un dia) no|en dias alternos|dia si,? dia no)\b/, () => ruleOf({ kind: "every", every: 2 })],
-  [new RegExp(`\\bcada ${N} semanas\\b`), (match) => windowFor(clamp(value(match[1]!) * 7, 365))],
+  [new RegExp(`\\b(?:una vez )?cada ${N} semanas\\b`), (match) => ruleOf({ kind: "weeks", every: clamp(value(match[1]!), 52) })],
+  [new RegExp(`\\b(?:una vez )?cada ${N} meses\\b`), (match) => ruleOf({ kind: "months", every: clamp(value(match[1]!), 24) })],
+  [/\b(?:(?:el )?(?:dia )?(\d{1,2}) de cada mes)\b/, (match) => ruleOf({ kind: "months", every: 1, monthDay: clamp(value(match[1]!), 31) })],
+  [/\b(?:una vez )?(?:cada mes|todos los meses|mensualmente)\b/, () => ruleOf({ kind: "months", every: 1 })],
   [new RegExp(`\\b(?:(?:todos )?los|cada) (${DAY}(?:(?:, | y |, y )${DAY})*)\\b`), (match) => ruleOf({ kind: "weekdays", days: WEEK.flatMap((name, day) => (match[1]!.includes(name) ? [day] : [])) })],
   [/\b(?:cada|todas las) (?:mananas?|tardes?|noches?)\b/, () => ruleOf({ kind: "weekdays" })],
   [/\b(?:(?:una vez )?(?:cada dia|al dia)|todos los dias|a diario|diariamente|diario)\b/, () => ruleOf({ kind: "weekdays" })],
 ];
+const DAYS_SAID = new RegExp(`(?<!\\b(?:desde|hasta|antes de|a partir de)\\s+(?:el |los )?)(?:\\b(?:que )?(?:suelen? ser|son|normalmente|sobre todo|preferiblemente|a poder ser|mejor))?[\\s,]*(?<!\\b(?:desde|hasta|antes de|a partir de)\\s+(?:el |los )?)\\b(?:(?:todos )?los |el |cada )?(${DAY}(?:(?:, | y |, y )(?:los |el )?${DAY})*)\\b`);
+const ALTERNATE = /[\s,]*\b(?:un dia si,? (?:y )?(?:otro|un dia) no|en dias alternos|dia si,? (?:y )?dia no)\b/;
+const MONTH_DAY = /[\s,]*\b(?:hacia |sobre )?el (?:dia )(\d{1,2})\b(?: del mes)?/;
+/** "3 veces por semana, martes, jueves y domingo, un día sí y otro no": the pieces are one rule, not three. */
+function together(flat: string, first: Frequency): Frequency {
+  const rest = flat.slice(0, first.at) + " ".repeat(first.length) + flat.slice(first.at + first.length), also: [number, number][] = [];
+  const take = (re: RegExp) => { const match = rest.match(re); if (match) also.push([match.index!, match[0].length]); return match; };
+  const daysIn = (said: string) => WEEK.flatMap((name, day) => (said.includes(name) ? [day] : []));
+  let { rule } = first;
+  if (rule.kind === "months" && !rule.monthDay) { const day = take(MONTH_DAY); if (day) rule = { ...rule, monthDay: clamp(Number(day[1]), 31) }; }
+  else if (rule.kind === "weeks") { const said = take(DAYS_SAID); if (said) rule = { ...rule, on: daysIn(said[1]!).slice(0, 1) }; }
+  else if (rule.kind === "weekly") {
+    const said = take(DAYS_SAID), on = said ? daysIn(said[1]!) : [], rested = rule.times > 1 && rule.times <= 4 && take(ALTERNATE);
+    rule = { ...rule, times: Math.max(rule.times, on.length), ...(on.length ? { on } : {}), ...(rested ? { gap: 2 } : {}) };
+  } else if (rule.kind === "weekdays" && rule.days.length > 1 && rule.days.length <= 4 && take(ALTERNATE)) rule = ruleOf({ kind: "weekly", times: rule.days.length, on: rule.days, gap: 2 });
+  else if (rule.kind === "every" && rule.every === 2) { const said = take(DAYS_SAID), on = said ? daysIn(said[1]!) : []; if (on.length > 1 && on.length <= 4) rule = ruleOf({ kind: "weekly", times: on.length, on, gap: 2 }); else also.length = 0; }
+  return { ...first, rule, also };
+}
 export function readFrequency(flat: string): Frequency | null {
   for (const [re, build] of PATTERNS) {
     const match = flat.match(re), rule = match && build(match);
     if (!match || !rule) continue;
     const part = match[0].match(/\b(manana|tarde|noche)s?$/);
-    return { rule, part: part ? PARTS[part[1]!]! : null, at: match.index!, length: match[0].length };
+    return together(flat, { rule, part: part ? PARTS[part[1]!]! : null, at: match.index!, length: match[0].length });
   }
   return null;
 }
@@ -60,7 +81,8 @@ export interface HabitWords { name: string; rule: HabitRule | null; measure: Mea
 export function readHabit(text: string): HabitWords {
   let rest = text.normalize("NFC");
   const frequency = readFrequency(plain(rest));
-  if (frequency) rest = cut(rest, frequency.at, frequency.length);
+  // From the end, so the earlier places stay where they were.
+  if (frequency) for (const [at, length] of [[frequency.at, frequency.length] as [number, number], ...(frequency.also ?? [])].sort((a, b) => b[0] - a[0])) rest = cut(rest, at, length);
   const clock = plain(rest).match(/\ba las? \d{1,2}(?:[:.]\d{2}| y (?:media|cuarto))?(?: ?h)?(?: de la (?:manana|tarde|noche))?/);
   const time = clock ? readWhen(clock[0], dayOf(new Date())).time : null;
   if (clock && isTime(time)) rest = cut(rest, clock.index!, clock[0].length);

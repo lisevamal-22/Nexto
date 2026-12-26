@@ -1,5 +1,5 @@
 import { currentDay, nextOccurrence } from "./calendar";
-import { addDays, dayOf, daysBetween, hourOf, mondayOf, timeOf, toMinutes, weekday } from "./dates";
+import { addDays, addMonths, dayOf, daysBetween, hourOf, mondayOf, timeOf, toMinutes, weekday } from "./dates";
 import { cameFrom } from "./changes";
 import { dayPartOf, localDay, localPart } from "./dayparts";
 import { plain } from "./text";
@@ -54,6 +54,32 @@ export const levelOf = (log: HabitLog | undefined): EffortLevel | null => (["ful
 /** Weekdays and intervals follow the same engine as repeating tasks. */
 const asRepeat = (rule: HabitRule): Repeat => ({ kind: rule.kind === "weekdays" ? "weekdays" : "every", days: rule.days, every: rule.every, monthDay: 1 });
 
+/** The day from which it is wanted again, when it goes by weeks or months. It counts from the usual day nearest to the last time, so doing it a little early or late does not move the rest. */
+function wantedFrom(rule: HabitRule, last: string | null, start: string): string {
+  if (rule.kind === "months") {
+    const { monthDay } = rule;
+    if (monthDay === undefined) return last ? addDays(addMonths(last, rule.every), -7) : start;
+    if (!last) { const here = addMonths(start, 0, monthDay); return here >= start ? here : addMonths(start, 1, monthDay); }
+    const near = [-1, 0, 1].map((month) => addMonths(last, month, monthDay)).sort((a, b) => Math.abs(daysBetween(a, last)) - Math.abs(daysBetween(b, last)))[0]!;
+    return addMonths(near, rule.every, monthDay);
+  }
+  const usual = rule.on?.[0];
+  if (usual === undefined) return last ? addDays(last, rule.every * 6) : start;
+  if (!last) return addDays(start, (usual - weekday(start) + 7) % 7);
+  const after = (weekday(last) - usual + 7) % 7;
+  return addDays(last, (after <= 3 ? -after : 7 - after) + rule.every * 7);
+}
+/** So many times a week, better on some days and with rest in between. A day that did not work out moves to the next one, only within its week. */
+function wantedInWeek(rule: HabitRule, history: HabitLog[], day: string): boolean {
+  const done = doneInWeek(history, day, day), last = lastBefore(history, day);
+  if (done >= rule.times || (rule.gap && last && daysBetween(last, day) < rule.gap)) return false;
+  if (!rule.on?.length) return true;
+  const monday = mondayOf(day), gone = rule.on.filter((usual) => addDays(monday, (usual + 6) % 7) <= day).length;
+  return gone + Math.max(0, rule.times - rule.on.length) > done;
+}
+/** One of the days chosen for it, not just a day that would do. */
+export const isUsualDay = (rule: HabitRule, day: string) => (rule.kind === "weekly" || rule.kind === "weeks" ? !!rule.on?.includes(weekday(day)) : rule.kind === "months" ? !!rule.monthDay && addMonths(day, 0, rule.monthDay) === day : rule.kind === "weekdays" || rule.kind === "every");
+
 /** Whether it is one of the days for it. What was not done before never adds up: the answer is yes or no. */
 export function isDue(habit: Habit, history: HabitLog[], day: string): boolean {
   if (!isLive(habit, day) || day < habit.startDay) return false;
@@ -61,7 +87,8 @@ export function isDue(habit: Habit, history: HabitLog[], day: string): boolean {
   switch (rule.kind) {
     case "weekdays": return rule.days.includes(weekday(day));
     case "every": return !last || day >= nextOccurrence(asRepeat(rule), last);
-    case "weekly": return doneInWeek(history, day, day) < rule.times;
+    case "weekly": return wantedInWeek(rule, history, day);
+    case "weeks": case "months": return day >= wantedFrom(rule, last, habit.startDay);
     case "flexible": return !last || day >= addDays(last, rule.min);
   }
 }
@@ -78,7 +105,8 @@ export function nextDay(habit: Habit, history: HabitLog[], today: string): strin
   switch (rule.kind) {
     case "weekdays": return rule.days.length ? currentDay(asRepeat(rule), addDays(from, -7), from) : null;
     case "every": { const next = last ? nextOccurrence(asRepeat(rule), last) : from; return next > from ? next : from; }
-    case "weekly": { const monday = addDays(mondayOf(today), 7); return doneInWeek(history, from) >= rule.times && from < monday ? monday : from; }
+    case "weeks": case "months": { const next = wantedFrom(rule, last, habit.startDay); return next > from ? next : from; }
+    case "weekly": if (rule.on?.length || rule.gap) { for (let ahead = 0; ahead < 21; ahead++) if (wantedInWeek(rule, history, addDays(from, ahead))) return addDays(from, ahead); return null; } else { const monday = addDays(mondayOf(today), 7); return doneInWeek(history, from) >= rule.times && from < monday ? monday : from; }
     case "flexible": { const next = last ? addDays(last, rule.min) : from; return next > from ? next : from; }
   }
 }
@@ -89,15 +117,20 @@ export function weekOf(habit: Habit, history: HabitLog[], day: string): { done: 
   return { done: doneInWeek(history, day), target };
 }
 
+const WEEKDAY = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const betterOn = (on: number[] | undefined) => (on?.length ? `, mejor ${new Intl.ListFormat("es-ES").format(byWeek(on).map((day) => WEEKDAY[day]!))}` : "");
+const byWeek = (days: number[]) => [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
 const WEEKDAYS = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"];
 export function ruleText(rule: HabitRule): string {
   switch (rule.kind) {
     case "weekdays": {
-      const days = [...rule.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+      const days = byWeek(rule.days);
       return days.length === 7 ? "Cada día" : days.join() === "1,2,3,4,5" ? "De lunes a viernes" : days.join() === "6,0" ? "Los fines de semana" : `Los ${new Intl.ListFormat("es-ES").format(days.map((day) => WEEKDAYS[day]!))}`;
     }
     case "every": return rule.every === 1 ? "Cada día" : `Cada ${rule.every} días desde la última vez`;
-    case "weekly": return rule.times === 1 ? "Una vez por semana" : `${rule.times} veces por semana`;
+    case "weekly": return `${rule.times === 1 ? "Una vez por semana" : `${rule.times} veces por semana`}${betterOn(rule.on)}${!rule.gap || rule.gap < 2 ? "" : rule.gap === 2 ? ", un día sí y otro no" : `, con ${rule.gap - 1} días de descanso`}`;
+    case "weeks": return `${rule.every === 1 ? "Una vez por semana" : `Cada ${rule.every} semanas`}${betterOn(rule.on)}`;
+    case "months": return `${rule.every === 1 ? "Una vez al mes" : `Cada ${rule.every} meses`}${rule.monthDay ? `, hacia el día ${rule.monthDay}` : ""}`;
     case "flexible": return rule.min === rule.max ? `Cada ${rule.max} días, más o menos` : `Cada ${rule.min} a ${rule.max} días, más o menos`;
   }
 }
@@ -181,7 +214,7 @@ export const byMoment = (a: Routine, b: Routine) => order(a) - order(b) || a.cre
 // --- Today -----------------------------------------------------------------------
 
 export interface TodayHabits { routines: Routine[]; /** Loose ones that suit today, not settled yet. */ open: Habit[]; settled: Habit[] }
-const FIRST = { weekdays: 0, every: 0, weekly: 1, flexible: 2 };
+const FIRST = { weekdays: 0, every: 0, weekly: 1, weeks: 1, months: 1, flexible: 2 };
 /** What makes sense today. A routine's habits are shown inside it, not twice. */
 export function habitsToday(snapshot: Pick<Snapshot, "habits" | "habitLogs" | "routines" | "routineLogs">, now: Date): TodayHabits {
   const today = dayOf(now);

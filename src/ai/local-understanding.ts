@@ -248,6 +248,11 @@ export function readRepeat(flat: string): { repeat: Repeat; at: number } | null 
   const none = { days: [], every: 1, monthDay: 1 };
   const month = flat.match(/\b(?:el )?(?:dia )?(\d{1,2}) de cada mes\b/);
   if (month && Number(month[1]) >= 1 && Number(month[1]) <= 31) return { at: month.index!, repeat: { ...none, kind: "monthly", monthDay: Number(month[1]) } };
+  const NUMBERS = ["", "", "dos", "tres", "cuatro", "cinco", "seis"], count = (word: string) => Number(word) || NUMBERS.indexOf(word);
+  const months = flat.match(/\b(?:el (?:dia )?(\d{1,2}),? )?(?:una vez )?cada (\d{1,2}|dos|tres|cuatro|cinco|seis) meses\b/);
+  if (months && Number(months[1]) >= 1 && Number(months[1]) <= 31 && count(months[2]!) > 1) return { at: months.index!, repeat: { ...none, kind: "monthly", monthDay: Number(months[1]), each: Math.min(24, count(months[2]!)) } };
+  const weeks = flat.match(/\b(?:(?:el|los) (domingo|lunes|martes|miercoles|jueves|viernes|sabado)s?,? )?(?:una vez )?cada (\d{1,2}|dos|tres|cuatro|cinco|seis) semanas(?:,? (?:el|los) (domingo|lunes|martes|miercoles|jueves|viernes|sabado)s?)?\b/);
+  if (weeks && (weeks[1] ?? weeks[3]) && count(weeks[2]!) > 1) return { at: weeks.index!, repeat: { ...none, kind: "weekdays", days: [WEEK.indexOf((weeks[1] ?? weeks[3])!)], each: Math.min(26, count(weeks[2]!)) } };
   const every = flat.match(/\bcada (\d{1,3}) dias\b/);
   if (every && Number(every[1]) > 0) return { at: every.index!, repeat: { ...none, kind: "every", every: Number(every[1]) } };
   if (/\b(cada dia|todos los dias)\b/.test(flat)) return { at: flat.search(/\b(cada dia|todos los dias)\b/), repeat: { ...none, kind: "weekdays", days: [0, 1, 2, 3, 4, 5, 6] } };

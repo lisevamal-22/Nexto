@@ -32,7 +32,7 @@ const PROGRESS = new Set<EventType>(["micro_done", "partial", "task_done"]);
 
 /** How many days of a week fulfil a rule. */
 export function daysWanted(rule: HabitRule): number {
-  return rule.kind === "weekdays" ? rule.days.length : rule.kind === "weekly" ? rule.times : Math.max(1, Math.floor(7 / (rule.kind === "every" ? rule.every : rule.max)));
+  return rule.kind === "weekdays" ? rule.days.length : rule.kind === "weekly" ? rule.times : rule.kind === "weeks" || rule.kind === "months" ? 1 : Math.max(1, Math.floor(7 / (rule.kind === "every" ? rule.every : rule.max)));
 }
 function weeksInRhythm(habit: Habit, snapshot: Snapshot): number {
   const days = new Map<string, Set<string>>();

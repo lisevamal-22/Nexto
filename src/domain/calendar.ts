@@ -10,25 +10,38 @@ export function nextOccurrence(repeat: Repeat, from: string): string {
   if (repeat.kind === "every") return addDays(from, Math.max(1, repeat.every));
   if (repeat.kind === "monthly") {
     const here = addMonths(from, 0, repeat.monthDay);
-    return here > from ? here : addMonths(from, 1, repeat.monthDay);
+    return here > from ? here : addMonths(from, repeat.each ?? 1, repeat.monthDay);
   }
-  for (let ahead = 1; ahead <= 7; ahead++) if (repeat.days.includes(weekday(addDays(from, ahead)))) return addDays(from, ahead);
-  return addDays(from, 7);
+  const each = repeat.each ?? 1, monday = mondayOf(from);
+  for (let ahead = 1; ahead <= 7; ahead++) { const day = addDays(from, ahead); if (repeat.days.includes(weekday(day))) return mondayOf(day) === monday ? day : addDays(day, 7 * (each - 1)); }
+  return addDays(from, 7 * each);
+}
+/** The first day of a series that starts on `from` or later. */
+export const firstOccurrence = (repeat: Repeat, from: string): string => (repeat.kind === "every" ? from : nextOccurrence({ ...repeat, each: 1 }, addDays(from, -1)));
+/** "Every two weeks" counts from its own days, so it is followed step by step from the last one. */
+function onwards(repeat: Repeat, day: string, enough: (day: string) => boolean): string {
+  let next = day;
+  for (let count = 0; count < 600 && !enough(next); count++) next = nextOccurrence(repeat, next);
+  return next;
 }
 /** Where a missed occurrence stands today. Nothing accumulates: there is always just one. */
 export function currentDay(repeat: Repeat | null, day: string, today: string): string {
   if (!repeat || day >= today) return day;
-  return repeat.kind === "every" ? today : nextOccurrence(repeat, addDays(today, -1));
+  if (repeat.kind === "every") return today;
+  return (repeat.each ?? 1) > 1 ? onwards(repeat, day, (next) => next >= today) : nextOccurrence(repeat, addDays(today, -1));
 }
 /** The day of the occurrence that follows one finished on `doneOn`. */
 export function followingDay(repeat: Repeat, planned: string | null, doneOn: string): string {
+  if (planned && repeat.kind !== "every" && (repeat.each ?? 1) > 1) return onwards(repeat, nextOccurrence(repeat, planned), (next) => next > doneOn);
   return repeat.kind === "every" || !planned || planned < doneOn ? nextOccurrence(repeat, doneOn) : nextOccurrence(repeat, planned);
 }
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 export function repeatText(repeat: Repeat): string {
   if (repeat.kind === "every") return repeat.every === 1 ? "Cada día" : `Cada ${repeat.every} días desde que la terminas`;
-  if (repeat.kind === "monthly") return `El día ${repeat.monthDay} de cada mes`;
+  const each = repeat.each ?? 1;
+  if (repeat.kind === "monthly") return each > 1 ? `El día ${repeat.monthDay}, cada ${each} meses` : `El día ${repeat.monthDay} de cada mes`;
   const days = [...repeat.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((day) => WEEKDAYS[day]!);
+  if (each > 1) return `Cada ${each} semanas, ${days.length === 7 ? "todos los días" : `el ${new Intl.ListFormat("es-ES").format(days)}`}`;
   return days.length === 7 ? "Cada día" : `Cada ${new Intl.ListFormat("es-ES").format(days)}`;
 }
 

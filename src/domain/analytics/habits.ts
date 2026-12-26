@@ -43,7 +43,7 @@ export function habitView(habit: Habit, { snapshot, period }: World): HabitView 
 function noteOf({ perWeek, interval, rule }: Omit<HabitView, "note">, kind: string): string {
   const chosen = rule.charAt(0).toLowerCase() + rule.slice(1);
   if ((kind === "weekly" || kind === "weekdays") && perWeek) return `Elegiste ${chosen}. En ${perWeek.weeks === 1 ? "la semana entera de este periodo" : `las ${perWeek.weeks} semanas enteras`}, ${perWeek.weeks === 1 ? plural(perWeek.real, "día", "días") : `${decimal(perWeek.real)} ${perWeek.real === 1 ? "día" : "días"} de media`}.`;
-  if ((kind === "every" || kind === "flexible") && interval !== null) return `Elegiste ${chosen}. Lo habitual ha sido ${interval === 1 ? "cada día" : `cada ${decimal(interval)} días`}.`;
+  if ((kind === "every" || kind === "flexible" || kind === "weeks" || kind === "months") && interval !== null) return `Elegiste ${chosen}. Lo habitual ha sido ${interval === 1 ? "cada día" : `cada ${decimal(interval)} días`}.`;
   return `Elegiste ${chosen}. Aún no hay bastante para compararlo.`;
 }
 /** In alphabetical order: this is not a ranking. */

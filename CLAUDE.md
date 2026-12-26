@@ -104,9 +104,11 @@ A task can have three effort levels. Example, "Estudiar inglés": **Mínimo** op
 | Specific weekdays | Next chosen weekday | Goes to the next chosen day |
 | Every X days | Actual completion date + X days | Stays available today; nothing accumulates |
 | X times per week | Any day until the weekly count is met | Count resets on Monday, with no debt |
+| X times per week, with usual days and rest | Its usual days; if one is missed, the next day that keeps the rest | Never carried to the next week |
+| Every X weeks or months, with a day or without | From that day until it is done | Counts from the usual day nearest to the last time |
 | Approximate frequency | A window, e.g. every 5 to 8 days after completion | Shown as "buen momento", never as late |
 
-Habits use the four rows; repeating tasks, the first two. Only one real occurrence exists at a time; the following ones are drawn as "Previsto" and never accumulate.
+Habits use all the rows. Repeating tasks use chosen weekdays, every X days and a day of the month, and the first and last can be every X weeks or months. Only one real occurrence exists at a time; the following ones are drawn as "Previsto" and never accumulate.
 
 Example: washing hair every 2 days, planned for Monday and done on Tuesday, is next due on Thursday. Recurrence works on calendar dates in the user's time zone. Default zone: Europe/Madrid.
 

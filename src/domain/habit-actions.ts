@@ -65,9 +65,9 @@ export function changeRoutineHabits(routine: Routine, habitIds: string[], snapsh
 export const pauseHabit = (habit: Habit, until: string | null, today: string): Changes => ({ habits: { [habit.id]: paused(habit, today, until) } });
 
 const RULES: Record<Repeat["kind"], (repeat: Repeat) => HabitRule> = {
-  weekdays: (repeat) => ruleOf({ kind: "weekdays", days: repeat.days }),
+  weekdays: (repeat) => ((repeat.each ?? 1) > 1 ? ruleOf({ kind: "weeks", every: repeat.each!, on: repeat.days.slice(0, 1) }) : ruleOf({ kind: "weekdays", days: repeat.days })),
   every: (repeat) => ruleOf({ kind: "every", every: repeat.every }),
-  monthly: () => ruleOf({ kind: "flexible", min: 25, max: 31 }),
+  monthly: (repeat) => ruleOf({ kind: "months", every: repeat.each ?? 1, monthDay: repeat.monthDay }),
 };
 export const ruleFromRepeat = (repeat: Repeat) => RULES[repeat.kind](repeat);
 /** A repeating task becomes a habit. The times it was done become its history; the pending one is archived. */

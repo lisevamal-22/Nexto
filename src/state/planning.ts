@@ -1,6 +1,6 @@
 import { buildBlock, skipOccurrence } from "@/domain/actions";
-import { blocksOf, currentDay, repeatText } from "@/domain/calendar";
-import { clock, addDays, dayOf, isDay, isTime, longDay, weekday } from "@/domain/dates";
+import { blocksOf, currentDay, firstOccurrence, repeatText } from "@/domain/calendar";
+import { clock, dayOf, isDay, isTime, longDay, weekday } from "@/domain/dates";
 import type { Repeat, ScheduledBlock, Task } from "@/domain/types";
 import type { AppState, Core, When } from "./types";
 
@@ -65,7 +65,7 @@ export function planningSlice({ get, tools, commit, event, withTask }: Core): Pl
     setRepeat: (taskId, repeat) => withTask(taskId, (task) => {
       if (repeat?.kind === "weekdays" && !repeat.days.length) return get().notify("Elige al menos un día.");
       const today = dayOf(new Date()), planned = blocksOf(get().snapshot, taskId);
-      const block = repeat && !planned.length ? buildBlock(taskId, repeat.kind === "every" ? today : currentDay(repeat, addDays(today, -1), today), null, task.estimateMin, tools(), task.example) : null;
+      const block = repeat && !planned.length ? buildBlock(taskId, firstOccurrence(repeat, today), null, task.estimateMin, tools(), task.example) : null;
       commit({ tasks: { [taskId]: { ...task, repeat } }, ...(block ? { blocks: { [block.id]: block } } : {}) }, { summary: repeat ? `«${task.title}» se repite: ${repeatText(repeat).toLowerCase()}` : `«${task.title}» ya no se repite`, why: "Lo cambiaste tú.", toast: repeat ? repeatText(repeat) + "." : "Ya no se repite. Esta sigue guardada." });
     }),
     skipOccurrence: (taskId) => withTask(taskId, (task) => {

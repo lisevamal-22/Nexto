@@ -40,6 +40,8 @@ export interface Repeat {
   every: number;
   /** Day of the month, or the last one when the month is shorter. For "monthly". */
   monthDay: number;
+  /** Every so many weeks or months, for "weekdays" and "monthly". Without it, all of them. */
+  each?: number;
 }
 export type EffortLevel = "min" | "mid" | "full";
 export type DayPart = "morning" | "afternoon" | "evening";
@@ -121,8 +123,8 @@ export interface Project extends Stored {
 
 /** How often. Only the fields of its kind count. */
 export interface HabitRule {
-  /** Chosen weekdays, every X days since it was really done, X different days a week, or roughly every so many days. */
-  kind: "weekdays" | "every" | "weekly" | "flexible";
+  /** Chosen weekdays, every X days since it was really done, X different days a week, roughly every so many days, or once every X weeks or months. */
+  kind: "weekdays" | "every" | "weekly" | "flexible" | "weeks" | "months";
   /** 0 = Sunday. */
   days: number[];
   every: number;
@@ -130,6 +132,12 @@ export interface HabitRule {
   /** "flexible": the good moment goes from `min` to `max` days after the last time. */
   min: number;
   max: number;
+  /** The days that suit it best, for "weekly" and "weeks". If one is missed, the next day will do. */
+  on?: number[];
+  /** For "weekly": days from one time to the next. 2 is a day yes and a day no. */
+  gap?: number;
+  /** For "months": around this day of the month. */
+  monthDay?: number;
 }
 export interface Measure { target: number; unit: string }
 /** What applies from a day on. Older plans stay, so past weeks are read with the rule they had. */

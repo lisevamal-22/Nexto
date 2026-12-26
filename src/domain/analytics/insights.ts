@@ -81,7 +81,7 @@ const PART_SAY: Record<DayPart, string> = { morning: "por la mañana", afternoon
 
 const weekdays: Maker = ({ snapshot, weeks: { span, list: every, count } }) => {
   // Habits with fixed days would only repeat what the user already decided.
-  const fixed = new Set(Object.values(snapshot.habits).filter((habit) => habit.plans.some(({ rule }) => rule.kind === "weekdays" && rule.days.length < 7)).map((habit) => habit.id)), list = every.filter((fact) => !fact.habitId || !fixed.has(fact.habitId));
+  const fixed = new Set(Object.values(snapshot.habits).filter((habit) => habit.plans.some(({ rule }) => (rule.kind === "weekdays" && rule.days.length < 7) || !!rule.on?.length)).map((habit) => habit.id)), list = every.filter((fact) => !fact.habitId || !fixed.has(fact.habitId));
   if (count < EVIDENCE.minWeeks) return [];
   const table = Array.from({ length: count }, () => [0, 0, 0, 0, 0, 0, 0]);
   for (const fact of list) table[Math.floor(daysBetween(span.from, fact.day) / 7)]![(weekday(fact.day) + 6) % 7]!++;
