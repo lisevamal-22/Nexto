@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.16.0, cada persona con su cuenta
+
+- Donde hay cuentas, hay que entrar para usar Nexto. Se crea con correo, contraseña y un nombre de usuario (@ana), siempre en minúscula y de una sola persona.
+- Se entra con el usuario o con el correo.
+- «Dejar la sesión iniciada»: marcada, se entra directamente la próxima vez. Sin marcar, al cerrar el navegador se cierra y lo tuyo se quita de ese aparato; sigue en la cuenta.
+- Salir quita siempre lo tuyo de ese navegador, para que la siguiente persona no lo encuentre.
+- Donde no hay cuentas, como en tu ordenador, todo sigue igual.
+
+**Antes de publicar:** aplicar `supabase/migrations/20261227000002_handles.sql`. **Volver atrás:** la migración solo añade; la versión anterior funciona con ella puesta.
+
 ## 0.15.1, lista para compartir
 
 - Al publicarla, los buscadores no la muestran: solo entra quien tenga el enlace.

@@ -1,4 +1,4 @@
-import type { ReportKind } from "@/data/account";
+import type { Asked, ReportKind } from "@/data/account";
 import type { DataStore, Failure } from "@/data/store";
 import type { Account } from "./account";
 import type { Tools } from "@/domain/actions";
@@ -51,12 +51,12 @@ export interface AppState {
   openAi(code: string): Promise<string | null>;
   closeAi(): Promise<void>;
   /** `sent`: there is an e-mail on its way. */
-  enterAccount(asked: { do: "enter" | "create"; email: string; password: string } | { do: "forgot"; email: string }): Promise<{ problem?: string; sent?: boolean; entered?: boolean }>;
+  enterAccount(asked: Extract<Asked, { do: "enter" | "create" | "forgot" }>): Promise<{ problem?: string; /** This browser holds the data of somebody else. */ other?: boolean; sent?: boolean; entered?: boolean }>;
   openAccountLink(kind: "signup" | "recovery" | "invite", token: string): Promise<{ problem?: string; /** A password has to be chosen now. */ choose?: boolean }>;
   /** Null when it is done, as in the ones below. `old` is not needed right after opening a link. */
   changePassword(password: string, old?: string): Promise<string | null>;
-  /** `clean`: takes the data away from this browser too. */
-  leaveAccount(clean: boolean): Promise<void>;
+  /** It takes the data away from this browser too: the next person to come in must not find it. */
+  leaveAccount(): Promise<void>;
   deleteAccount(password: string): Promise<string | null>;
   syncNow(): Promise<void>;
   report(kind: ReportKind, text: string, details: Record<string, string>): Promise<string | null>;

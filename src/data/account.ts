@@ -2,12 +2,17 @@
 export const REPORT_KINDS = ["fallo", "lio", "ia", "falta", "lento", "aspecto", "idea", "bien"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 export type Asked =
-  | { do: "enter" | "create"; email: string; password: string } | { do: "forgot"; email: string } | { do: "link"; kind: "signup" | "recovery" | "invite"; token: string }
+  | { do: "enter"; who: string; password: string; keep: boolean } | { do: "create"; email: string; password: string; handle: string; keep: boolean } | { do: "forgot"; email: string } | { do: "link"; kind: "signup" | "recovery" | "invite"; token: string; keep: boolean }
   | { do: "password"; password: string; old?: string } | { do: "leave" } | { do: "delete"; password: string } | { do: "report"; kind: ReportKind; text: string; details?: Record<string, string> };
-export interface Person { id: string; email: string }
+export interface Person { id: string; email: string; handle: string }
 /** `error` is a word of ours, never what a server wrote. */
 export interface Answer { error?: string; person?: Person | null; sent?: boolean; choose?: boolean }
-const KNOWN = "nexto-cuenta";
+const KNOWN = "nexto-cuenta", KEEP = "nexto-seguir", OPEN = "nexto-abierta";
+/** Whether the session stays after closing the browser. A mark that goes with the browser tells apart "still open" from "closed and back", even without connection. */
+export function rememberHere(keep: boolean) { try { localStorage.setItem(KEEP, keep ? "1" : "0"); document.cookie = `${OPEN}=1; Path=/; SameSite=Strict`; } catch { /* It will ask again. */ } }
+export const staysOpen = () => { try { return localStorage.getItem(KEEP) === "1"; } catch { return false; } };
+export const stillOpen = () => staysOpen() || document.cookie.split("; ").includes(`${OPEN}=1`);
+export const closeHere = () => { document.cookie = `${OPEN}=; Path=/; Max-Age=0; SameSite=Strict`; };
 /** There are accounts here, so what fails can be told to whoever keeps this running. */
 export const hasServer = () => { try { return localStorage.getItem(KNOWN) === "1"; } catch { return false; } };
 /** Null when there is no answer: without connection there is no way to know. */

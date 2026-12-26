@@ -40,8 +40,6 @@ export interface DataStore {
   sent(records: Sent[], epoch?: string): Promise<void>;
   /** Joins what comes from other devices. `whole`: it is everything the account has, and what is not there has been deleted. */
   receive(records: Received[], epoch: string, since: number, whole: boolean): Promise<{ changed: number; gone: CollectionName[]; joined: CollectionName[] }>;
-  /** The browser goes on by itself. What it holds stays. */
-  unlink(): Promise<void>;
   /** Called when another tab has written something, or has deleted everything. */
   onExternalChange(listener: (wiped: boolean) => void): () => void;
 }
@@ -293,11 +291,6 @@ export function createBrowserStore(name = "organizacion-personal"): DataStore {
       await tx.done;
       if (result.changed) channel?.postMessage("changed");
       return result;
-    },
-    async unlink() {
-      const tx = (await db()).transaction([UNSENT, LINK], "readwrite");
-      await Promise.all([tx.objectStore(UNSENT).clear(), tx.objectStore(LINK).clear(), tx.done]);
-      channel?.postMessage("changed");
     },
     onExternalChange(listener) {
       const heard = (event: MessageEvent) => listener(event.data === "wiped");

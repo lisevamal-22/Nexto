@@ -58,7 +58,7 @@ for (let turn = 0; ; turn++) { try { psql("select 1"); break; } catch (error) { 
 psql(`create role anon nologin noinherit; create role authenticated nologin noinherit; create role service_role nologin noinherit bypassrls;
 create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;
 create role supabase_auth_admin login createrole noinherit; create schema auth authorization supabase_auth_admin; grant create on database postgres to supabase_auth_admin;
-alter role supabase_auth_admin set search_path = 'auth'; grant usage on schema auth to anon, authenticated, service_role; grant usage on schema public to anon, authenticated, service_role;
+alter role supabase_auth_admin set search_path = 'auth'; create schema extensions; grant usage on schema auth to anon, authenticated, service_role; grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role; alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`);
 
 // --- Accounts, with their e-mail caught here
@@ -84,7 +84,7 @@ const site = process.env.SITE_URL ?? "http://localhost:3102", own = `http://127.
 const authEnv = {
   GOTRUE_DB_DRIVER: "postgres", DATABASE_URL: `postgres://supabase_auth_admin@127.0.0.1:${PG}/postgres?sslmode=disable`, DB_NAMESPACE: "auth", GOTRUE_API_HOST: "127.0.0.1", PORT: String(AUTH), API_EXTERNAL_URL: own, GOTRUE_SITE_URL: site,
   GOTRUE_JWT_SECRET: secret, GOTRUE_JWT_EXP: process.env.JWT_EXP ?? "3600", GOTRUE_JWT_AUD: "authenticated", GOTRUE_JWT_DEFAULT_GROUP_NAME: "authenticated", GOTRUE_JWT_ADMIN_ROLES: "service_role",
-  GOTRUE_PASSWORD_MIN_LENGTH: "10", GOTRUE_DISABLE_SIGNUP: process.env.SIGNUP_CLOSED ? "true" : "false", GOTRUE_EXTERNAL_EMAIL_ENABLED: "true", GOTRUE_MAILER_AUTOCONFIRM: "false", GOTRUE_SMTP_HOST: "127.0.0.1", GOTRUE_SMTP_PORT: String(MAIL), GOTRUE_SMTP_ADMIN_EMAIL: "nexto@example.com", GOTRUE_SMTP_SENDER_NAME: "Nexto", GOTRUE_SMTP_MAX_FREQUENCY: "0s", GOTRUE_RATE_LIMIT_EMAIL_SENT: "10000",
+  GOTRUE_PASSWORD_MIN_LENGTH: "10", GOTRUE_DISABLE_SIGNUP: process.env.SIGNUP_CLOSED ? "true" : "false", GOTRUE_EXTERNAL_EMAIL_ENABLED: "true", GOTRUE_MAILER_AUTOCONFIRM: process.env.WITHOUT_CONFIRMING ? "true" : "false", GOTRUE_SMTP_HOST: "127.0.0.1", GOTRUE_SMTP_PORT: String(MAIL), GOTRUE_SMTP_ADMIN_EMAIL: "nexto@example.com", GOTRUE_SMTP_SENDER_NAME: "Nexto", GOTRUE_SMTP_MAX_FREQUENCY: "0s", GOTRUE_RATE_LIMIT_EMAIL_SENT: "10000",
   GOTRUE_MAILER_TEMPLATES_CONFIRMATION: `${own}/plantilla/confirmation`, GOTRUE_MAILER_TEMPLATES_RECOVERY: `${own}/plantilla/recovery`, GOTRUE_MAILER_TEMPLATES_INVITE: `${own}/plantilla/invite`, GOTRUE_LOG_LEVEL: "error",
 };
 const restEnv = { PGRST_DB_URI: `postgres://authenticator@127.0.0.1:${PG}/postgres`, PGRST_DB_SCHEMAS: "public", PGRST_DB_ANON_ROLE: "anon", PGRST_JWT_SECRET: secret, PGRST_JWT_AUD: "authenticated", PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: String(REST), PGRST_LOG_LEVEL: "error" };

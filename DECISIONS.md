@@ -261,6 +261,13 @@ Speed, phase 9 and phase 10 taking turns in one browser with the processor four 
 
 `src/ai/eval/messages.ts` holds 99 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.
 
+## Accounts are the way in, where there are accounts
+
+- **Nothing is shown before knowing who is in.** Whoever is still in does not wait for the answer, so it also opens without connection.
+- **Leaving always takes the data away.** Now that everybody comes in with an account, data left behind would be joined to the next person's.
+- **The user name also opens the door, but never gives away the e-mail.** The database only answers with the e-mail to whoever brings the right password, and counts its own attempts.
+- **"Dejar la sesión iniciada" starts unchecked.** Without it, the session goes with the browser; what is on the device goes too, but only once the account has all of it.
+
 ## After trying it: caresses, spoken tasks, type and frequencies
 
 - **A caress gives nothing.** No points and no record, so it can never become a duty.

@@ -123,7 +123,8 @@ Hoy no está publicado. Cada paso marcado con ✋ lo haces tú, porque es tu cue
    - «Site URL»: la dirección de Nexto que le toca.
    - Contraseña mínima: 10 caracteres.
    - Plantillas de correo «Confirm signup», «Reset password» e «Invite user»: pega las de `supabase/templates`. Sin esto los enlaces no llevan a Nexto.
-   - **Desactiva que cualquiera se registre** mientras sea una prueba privada.
+   - **¿Quién puede registrarse?** Si cualquiera con el enlace, deja activado «Allow new users to sign up». Si solo a quien tú invites, desactívalo.
+   - **«Confirm email».** Con el correo de Supabase los mensajes solo llegan a tu equipo: hasta tener un servicio de envío, desactívalo o nadie más podrá terminar de crear su cuenta. Mientras tanto, «No recuerdo la contraseña» tampoco llega a los demás.
 5. ✋ En Vercel, importa el repositorio de GitHub y escribe las variables: primero las de prueba y luego las de producción.
 6. Abre `/api/salud`: tiene que decir `"ok":true` y `"data":"ok"`.
 7. Haz la lista de comprobación en la dirección de prueba. Solo después, en la de producción.

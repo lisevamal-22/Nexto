@@ -1,4 +1,4 @@
-import { askAccount, readAccount, type Answer, type Asked } from "@/data/account";
+import { askAccount, closeHere, hasServer, readAccount, rememberHere, staysOpen, stillOpen, type Answer, type Asked, type Person } from "@/data/account";
 import { joinAccount, SyncError, syncOnce, type Trouble } from "@/data/sync";
 import type { CollectionName } from "@/domain/types";
 import { hasExamples } from "./selectors";
@@ -7,7 +7,10 @@ import type { AppState, Core } from "./types";
 export interface Account {
   /** `off`: this installation has no accounts. `out`: it does, and nobody has signed in here. */
   status: "off" | "out" | "on";
+  /** False until it is known whether somebody is in. Nothing of theirs is shown before. */
+  known: boolean;
   email: string;
+  handle: string;
   /** A trial installation, whose data can be deleted. */
   trial: boolean;
   sync: "ok" | "busy" | Trouble;
@@ -51,11 +54,11 @@ export function accountSlice({ set, get, store, reload, readDoor, onSaved }: Cor
     if (!mine) soon(3000);
   }
   /** After signing in. Null when all went well. */
-  async function begin(person: { id: string; email: string }): Promise<string | null> {
+  async function begin(person: Person, keep: boolean): Promise<string | null> {
     const { link } = await store().link();
     if (link && link.user !== person.id) {
       await askAccount({ do: "leave" });
-      return "En este navegador están los datos de otra cuenta. Para no mezclarlos, cierra antes esa sesión en «Privacidad y datos».";
+      return OTHER;
     }
     if (!link) {
       if (hasExamples(get().snapshot)) get().deleteExamples();
@@ -66,7 +69,8 @@ export function accountSlice({ set, get, store, reload, readDoor, onSaved }: Cor
       }
       await reload();
     }
-    patch({ status: "on", email: person.email, sync: "busy" });
+    rememberHere(keep);
+    patch({ status: "on", known: true, email: person.email, handle: person.handle, sync: "busy" });
     void readDoor(); await run();
     return null;
   }
@@ -79,54 +83,55 @@ export function accountSlice({ set, get, store, reload, readDoor, onSaved }: Cor
     setInterval(() => { if (document.visibilityState === "visible" && get().account.sync !== "signin") soon(0); }, EVERY);
   }
   return {
-    account: { status: "off", email: "", trial: false, sync: "ok", at: null, waiting: 0 },
+    account: { status: "off", known: false, email: "", handle: "", trial: false, sync: "ok", at: null, waiting: 0 },
     async startAccount() {
-      const { link, unsent } = await store().link(), known = await readAccount();
-      // Without an answer, what is already joined goes on: it only waits.
-      if (!known) { if (link) patch({ status: "on", sync: "offline", waiting: unsent }); return; }
-      if (!known.on) return;
-      patch({ status: link ? "on" : "out", trial: known.trial, email: known.person?.email ?? "", waiting: unsent });
+      const { link, unsent } = await store().link(), open = stillOpen();
+      // Whoever is still in does not wait for the answer.
+      if (link && open) patch({ status: "on", known: true, waiting: unsent });
+      const known = await readAccount();
+      // Without an answer, what is already joined goes on: it only waits. If the browser was closed without staying in, the door comes first.
+      if (!known) return patch(link ? { status: "on", known: true, sync: open ? "offline" : "signin", waiting: unsent } : { status: hasServer() ? "out" : "off", known: true });
+      if (!known.on) return patch({ status: "off", known: true });
+      // They asked not to stay in, and everything is in the account: nothing of theirs is left here.
+      if (link && !known.person && !open && !unsent) return forgetHere();
+      patch({ status: link ? "on" : "out", known: !!link || !known.person, trial: known.trial, email: known.person?.email ?? "", handle: known.person?.handle ?? "", waiting: unsent });
       if (link) { if (known.person?.id === link.user) soon(0); else patch({ sync: "signin" }); }
       // The browser lost the data but not the session: it comes back from the account.
-      else if (known.person) await begin(known.person);
+      else if (known.person) { await begin(known.person, staysOpen()); patch({ known: true }); }
     },
     async enterAccount(asked) {
       const reply = await askAccount(asked);
       if (reply.error) return { problem: wordsFor(reply, asked.do) };
       if (!reply.person) return { sent: true };
-      const problem = await begin(reply.person);
-      return problem ? { problem } : { entered: true };
+      const problem = await begin(reply.person, "keep" in asked && asked.keep);
+      return problem ? { problem, other: problem === OTHER } : { entered: true };
     },
     async openAccountLink(kind, token) {
-      const reply = await askAccount({ do: "link", kind, token });
+      const reply = await askAccount({ do: "link", kind, token, keep: staysOpen() });
       if (reply.error || !reply.person) return { problem: wordsFor(reply, "link") };
-      const problem = await begin(reply.person);
+      const problem = await begin(reply.person, staysOpen());
       return problem ? { problem } : { choose: !!reply.choose };
     },
     async changePassword(password, old) { const reply = await askAccount({ do: "password", password, ...(old === undefined ? {} : { old }) }); return reply.error ? wordsFor(reply, "password") : null; },
-    async leaveAccount(clean) {
+    async leaveAccount() {
       clearTimeout(timer); await running;
       // Without an answer the session would still be open: saying otherwise would be a lie, above all on somebody else's computer.
       if ((await askAccount({ do: "leave" })).error) return get().notify("No he podido cerrar la sesión, así que sigue abierta. Prueba cuando haya conexión.");
-      if (clean) return forgetHere();
-      await store().unlink();
-      patch({ status: "out", email: "", sync: "ok", at: null, waiting: 0 }); void readDoor();
-      get().notify("Has salido. Lo que había aquí se queda en este navegador.");
+      return forgetHere();
     },
     async deleteAccount(password) {
       clearTimeout(timer); await running;
       const reply = await askAccount({ do: "delete", password });
       if (reply.error) return wordsFor(reply, "delete");
-      await store().unlink();
-      patch({ status: "out", email: "", sync: "ok", at: null, waiting: 0 }); void readDoor();
-      get().notify("Tu cuenta y su copia ya no existen. Lo de este navegador sigue aquí.");
+      await forgetHere();
       return null;
     },
     syncNow: () => run(),
     async report(kind, text, details) { const reply = await askAccount({ do: "report", kind, text, details }); return reply.error ? wordsFor(reply, "report") : null; },
   };
-  async function forgetHere() { try { await store().wipe(); } catch { return get().notify("No he podido quitarlos de este navegador. Prueba otra vez."); } localStorage.clear(); sessionStorage.clear(); location.replace("/cuenta"); }
+  async function forgetHere() { try { await store().wipe(); } catch { return get().notify("No he podido quitarlos de este navegador. Prueba otra vez."); } localStorage.clear(); sessionStorage.clear(); closeHere(); location.replace("/cuenta"); }
 }
+const OTHER = "En este navegador están los datos de otra persona. Para no mezclarlos, hay que quitarlos antes. Si tiene cuenta, allí siguen.";
 const OLD = "Tu cuenta la ha usado una versión más nueva de Nexto. Recarga la página para tenerla aquí también.";
 export const SYNC_WORDS: Record<Trouble, string> = {
   signin: "La sesión ha caducado. Entra otra vez y seguirá donde estaba.", offline: "Sin conexión. Lo que hagas se guarda aquí y se enviará al volver.", old: OLD,
@@ -134,10 +139,13 @@ export const SYNC_WORDS: Record<Trouble, string> = {
 };
 function wordsFor({ error }: Answer, doing: Asked["do"]): string {
   switch (error) {
-    case "wrong": return doing === "enter" ? "El correo o la contraseña no coinciden." : "La contraseña no es esa.";
+    case "wrong": return doing === "enter" ? "El usuario o la contraseña no coinciden." : "La contraseña no es esa.";
     case "unconfirmed": return "Falta confirmar tu correo. Abre el enlace que te envié.";
     case "closed": return "Ahora solo se entra con invitación.";
     case "weak": case "password": return "La contraseña tiene que tener entre 10 y 72 caracteres, y no ser de las más usadas.";
+    case "handle": return "El nombre de usuario tiene entre 3 y 20 letras sin acentos, números, puntos o guiones bajos, y empieza por una letra.";
+    case "taken": return "Ese nombre de usuario ya está cogido. Prueba con otro.";
+    case "exists": return "Ese correo ya tiene cuenta. Entra con él o recupera la contraseña.";
     case "same": return "Es la misma que ya tenías.";
     case "email": return "Ese correo no parece completo.";
     case "wait": return doing === "report" ? "Ya has enviado muchos hoy. Mañana puedes seguir." : "Demasiados intentos seguidos. Espera un cuarto de hora y prueba otra vez.";

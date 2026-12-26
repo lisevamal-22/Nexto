@@ -8,6 +8,7 @@ import { canUndo } from "@/domain/changes";
 import { preferencesOf, useApp } from "@/state/app-store";
 import { CompanionEffects, NewsPanel, useNews } from "./companion/News";
 import { isSilenced, unread } from "@/domain/notices";
+import { AccountDoor } from "./AccountDoor";
 import { Avatar } from "./Avatar";
 import { OpenFailed } from "./Failed";
 import { Notices } from "./Notices";
@@ -42,12 +43,18 @@ function useOpening(path: string): boolean {
   }, [status, settled, wanted, openAt, path, router]);
   return wanted;
 }
-export function Shell({ children }: { children: ReactNode }) {
+/** What can be seen without having signed in, where there are accounts. */
+const OPEN_TO_ALL = ["/cuenta", "/privacidad"];
+/** `accounts`: this installation has them, so somebody has to be in before anything is shown. */
+export function Shell({ accounts = false, children }: { accounts?: boolean; children: ReactNode }) {
   const path = usePathname();
   const status = useApp((state) => state.status);
   const failure = useApp((state) => state.failure);
   const start = useApp((state) => state.start);
   const opening = useOpening(path);
+  const account = useApp((state) => state.account);
+  const waiting = accounts && !account.known, shut = accounts && account.known && (account.status === "out" || (account.status === "on" && account.sync === "signin"));
+  const free = OPEN_TO_ALL.some((start) => path.startsWith(start)), outside = status !== "failed" && (waiting || shut);
   useEffect(() => void start(), [start]);
   useEffect(() => {
     const failed = (event: ErrorEvent) => recordError(event.error), rejected = (event: PromiseRejectionEvent) => recordError(event.reason);
@@ -61,7 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
       .then(({ active }) => active?.postMessage({ seen: performance.getEntriesByType("resource").map(({ name }) => name).filter((name) => name.includes("/art/")) })).catch(() => {}), 3000);
     return () => clearTimeout(timer);
   }, [status]);
-  const focused = path.startsWith("/empezar") || path === "/rescate";
+  const focused = path.startsWith("/empezar") || path === "/rescate" || outside;
   const link = ({ href, label, icon: Icon }: (typeof SECTIONS)[number], onClick?: () => void) => (
     <Link key={href} href={href} prefetch onClick={onClick} aria-current={path === href ? "page" : href !== "/" && path.startsWith(`${href}/`) ? "true" : undefined}><Icon size={20} strokeWidth={1.75} aria-hidden /><span>{label}</span></Link>
   );
@@ -72,13 +79,13 @@ export function Shell({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#contenido">Ir al contenido</a>
       {!focused && <><nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div><Entrances path={path} /></div></nav><nav className="topbar" aria-label="Avisos y configuración"><Entrances path={path} /></nav></>}
       <main id="contenido" tabIndex={-1}>
-        {status === "ready" && !opening ? children : status === "failed"
+        {status === "ready" && !opening && (!outside || free) ? children : status === "ready" && shut ? <AccountDoor inPlace /> : status === "failed"
           ? <OpenFailed failure={failure ?? "damaged"} />
           : <p className="loading" role="status">Abriendo…</p>}
       </main>
       {!focused && <MobileBar path={path} link={link} />}
-      {status === "ready" && <Notices />}
-      <CompanionEffects />
+      {status === "ready" && !outside && <Notices />}
+      {!outside && <CompanionEffects />}
       <ToastView />
     </div>
   );

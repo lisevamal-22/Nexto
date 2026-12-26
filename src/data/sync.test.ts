@@ -99,7 +99,6 @@ describe("la cuenta y el navegador", () => {
     expect(await notes(a)).toEqual({ n: "nuevo", propio: "solo aquí" }); expect(await notes(b)).toEqual(await notes(a));
   });
   it("una app antigua no escribe sobre lo de una nueva", async () => { await both(); await change(a, "n", { text: "x" }); there.newer(); await expect(syncOnce(a, there)).rejects.toThrow("old"); expect(await left(a)).toBe(1); });
-  it("al salir, los datos se quedan y ya no se envían", async () => { await change(a, "n", { text: "x" }); await both(); await a.unlink(); await change(a, "n", { text: "y" }); expect(await left(a)).toBe(0); expect(await notes(a)).toEqual({ n: "y" }); });
   it("doscientas mezclas al azar acaban iguales en los tres aparatos", async () => {
     let seed = 7; const chance = (top: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * top); };
     const c = createBrowserStore(`c${count++}`); await both(); await joinAccount(c, "yo", there); const all = [a, b, c];
