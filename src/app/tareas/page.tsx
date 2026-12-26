@@ -15,7 +15,7 @@ function Tasks() {
   const [key, , View] = VIEWS.find(([name]) => name === (asked ?? taskView)) ?? VIEWS[0];
   const now = useNow();
   return (
-    <div className="page tasks">
+    <div className="page tasks" data-view={key}>
       <h1>Tareas</h1>
       <nav className="views" aria-label="Vistas de tareas">{VIEWS.map(([name, label]) => <Link key={name} href={`/tareas?vista=${name}`} aria-current={name === key ? "page" : undefined}>{label}</Link>)}</nav>
       {key !== "proyectos" && key !== "terminadas" && <QuickAdd key={key} label={key === "bandeja" ? "Apuntar algo sin ordenar" : "Tarea nueva"} inbox={key === "bandeja"} />}

@@ -58,7 +58,7 @@ test.describe("Pantallas", () => {
       const words = (element) => { const range = document.createRange(), text = [...element.childNodes].filter((node) => node.nodeType === 3).at(-1), all = []; for (const match of text.data.matchAll(/\S+/g)) { range.setStart(text, match.index); range.setEnd(text, match.index + match[0].length); all.push([match[0], range.getClientRects().length, range.getBoundingClientRect()]); } return all; };
       const names = [...document.querySelectorAll(".bottom-bar > *")].map((item) => { const range = document.createRange(); range.selectNodeContents(item); const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT); range.selectNodeContents(walker.nextNode()); return range.getBoundingClientRect(); });
       const deep = document.querySelector(".move-time").getBoundingClientRect(), label = words(document.querySelector(".move-label"));
-      return [...label.filter(([, lines]) => lines > 1).map(([word]) => `partida: ${word}`), ...label.filter(([, , box]) => box.right > deep.left).map(([word]) => `tapada: ${word}`), ...names.slice(1).filter((box, at) => box.left < names[at].right + 1).map((_, at) => `se pisan en la barra: ${at}`)].join("; ");
+      return [...label.filter(([, lines]) => lines > 1).map(([word]) => `partida: ${word}`), ...label.filter(([, , box]) => box.right > deep.left && box.bottom > deep.top && box.top < deep.bottom).map(([word]) => `tapada: ${word}`), ...names.slice(1).filter((box, at) => box.left < names[at].right + 1).map((_, at) => `se pisan en la barra: ${at}`)].join("; ");
     });
     check("palabras", !found, found);
     await context.close();

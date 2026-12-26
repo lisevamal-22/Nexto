@@ -157,13 +157,13 @@ Compute everything from a log of real events, recorded from the first version. S
 
 ## A10. Visual design
 
-Cool, clear and deep, like light through water. Refined, contemporary, memorable and welcoming. It must not look like a children's game or a generic AI dashboard. `DESIGN.md` says which token to use for what; read it before styling anything.
+Ethereal glass: a calm place made of soft light, translucent sheets and drops of water. Refined, contemporary, memorable and welcoming. It must not look like a children's game or a generic AI dashboard. `DESIGN.md` says which token to use for what; read it before styling anything.
 
-- **Base, almost everywhere:** a cool white canvas, white sheets on it, generous whitespace, clear hierarchy, few containers.
-- **Signature:** the "Siguiente paso" panel, a blue to green gradient with a deep organic shape cut by its edge. One per screen; nothing else competes with it.
+- **Base, almost everywhere:** a cool white canvas with a soft light of blue and green that changes a little in each section, translucent sheets on it, generous whitespace, clear hierarchy, few containers.
+- **Signature:** the "Siguiente paso" panel, a sheet of floating glass with a drop whose water is the minutes. One per screen; nothing else competes with it.
 - **Depth:** tone, edge and shadow together, always from an `--e-*` token. In the dark, what is higher is lighter.
-- **Glass:** the navigation and the assistant bar only, two surfaces at most.
-- **Organic shapes:** behind the content, two per screen at most, and in progress moments. Never behind long text.
+- **Glass:** four levels, by what they hold (`DESIGN.md`). Blur only on what floats and on a few main sheets, never on lists, and hardly any on a phone. No large blocks of solid color.
+- **Organic shapes:** in the light behind the content, always still, and in the drops. Never as loose decoration.
 
 **Color.** Blue leads, green accompanies and means done. The brand colors are blue `#A9C4D9` and green `#7F9A86`; their ramps come from them. Neutrals are cool: no cream, beige or warm grey in the interface. The axolotl and its home have their own cool palette (A9). Color has a fixed meaning and never carries information alone. Avoid excessive pink and stereotypically feminine aesthetics.
 

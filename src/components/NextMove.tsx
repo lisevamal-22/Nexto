@@ -2,7 +2,7 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { mergeMoves, rankHabits, type HabitMove, type Move } from "@/domain/habit-moves";
 import { activityOf, measureText, planAt } from "@/domain/habits";
 import { pressing, rankTasks } from "@/domain/next-move";
@@ -17,6 +17,8 @@ import { useNow } from "./useNow";
 
 /** A long title gets smaller, so the button that starts it stays in sight. */
 const isLong = (title: string) => title.length > 50 || undefined;
+/** How full the drop is: five minutes are a little water, an hour more than half. The words are always over it. */
+const waterFor = (minutes: number) => ({ "--fill": `${Math.round(8 + Math.sqrt(Math.min(minutes, 90) / 60) * 44)}%` }) as CSSProperties;
 const ENERGY: [Energy, string][] = [["low", "Baja"], ["medium", "Media"], ["high", "Alta"]];
 
 /** Said on another day. It stays as it was until the user says otherwise. */
@@ -110,7 +112,7 @@ export function NextMove({ taskId = null, projectId = null, quiet = false, tasks
         <h2 data-long={isLong(step.title)}>{step.title}</h2>
         {step.microId && <p className="move-task">Para <strong>{task.title}</strong>{done > 0 && <span>. Ya llevas {done === 1 ? "un paso hecho" : `${done} pasos hechos`}</span>}</p>}
       </div>
-      {showMinutes ? <p className="move-time"><strong>{step.minutes}</strong><span>min</span><small>{effortOf(task)}</small></p> : <p className="move-time move-effort"><small>{effortOf(task)}</small></p>}
+      {showMinutes ? <p className="move-time" style={waterFor(step.minutes)}><strong>{step.minutes}</strong><span>min</span><small>{effortOf(task)}</small></p> : <p className="move-time move-effort" style={waterFor(20)}><small>{effortOf(task)}</small></p>}
       <p className="move-reason">{complete ? "Has hecho todos sus pasos. Quizá ya esté terminada." : best.reason}</p>
       <div className="move-actions">
         {complete ? <button type="button" className="button primary large" onClick={leave(() => app.finish(task.id))}>Darla por terminada</button> : <button type="button" className="button primary large" onClick={() => { app.begin(task.id); router.push(`/empezar/${task.id}`); }}>Empezar</button>}
@@ -141,7 +143,7 @@ function HabitNext({ move, quiet, leave, more, onMore, tired }: { move: HabitMov
         <h2 data-long={isLong(move.title)}>{move.title}</h2>
         {(routine || move.level) && <p className="move-task">{move.level ? <>Para <strong>{habit.name}</strong>{routine ? `, de «${routine.name}»` : ""}</> : <>De <strong>{routine!.name}</strong></>}</p>}
       </div>
-      <p className="move-time move-habit"><ProjectMark project={habit} size={72} /><small>{measure ? measureText(measure) : "Hábito"}</small></p>
+      <p className="move-time move-habit" style={waterFor(20)}><ProjectMark project={habit} size={72} /><small>{measure ? measureText(measure) : "Hábito"}</small></p>
       <p className="move-reason">{move.reason}</p>
       <div className="move-actions">
         <button type="button" className="button primary large" onClick={() => router.push(start)}>Empezar</button>

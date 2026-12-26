@@ -226,6 +226,19 @@ Speed, phase 9 and phase 10 taking turns in one browser with the processor four 
 | No notices with the app closed, no figures about what people do, no error service | New features, or more places where data goes. Logs say what fails without saying whose it is |
 | Tests run the real services of Supabase | An imitation would hide what matters: who can see what |
 
+## Phase 13: glass in the whole app
+
+| Decision | Why |
+|---|---|
+| The look is ethereal glass: light behind, translucent sheets, drops of water. The solid gradients of phase 9 go | Asked for. The exact blue and green stay |
+| The light of each section is a small still picture and not live blur | Large blurred shapes repaint and cost battery. A picture of 10 KB costs nothing when the page moves |
+| Lists have no blur, and on a phone only what floats has it | Behind them the light is already soft, so nobody would see it, and many blurred layers make scrolling slow |
+| The water of a drop means something: minutes, or how much of a habit is done | A bubble without meaning would be decoration |
+| "Tareas, Hoy" puts "Siguiente paso" beside the list on a wide screen | The list is seen without going down. No new function |
+| The panel of the room floats over its lower edge, and is not there while decorating | It would cover what is being placed |
+| Appointments are tinted glass with a deep edge, no longer solid blue | No large blocks of solid color. They are still told apart from plans without color |
+| Calm mode uses the quietest light everywhere | Fewer things in view |
+
 ## Measuring the real AI
 
 `src/ai/eval/messages.ts` holds 99 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

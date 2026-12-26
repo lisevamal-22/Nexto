@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.10.0, de cristal
+
+- Toda la app cambia de aspecto: luz suave detrás, hojas de cristal y gotas de agua. El azul y el verde son los de siempre.
+- Cada apartado tiene su propia luz, siempre quieta.
+- La gota de «Siguiente paso» se llena según los minutos, y la de cada hábito según lo que lleves hecho.
+- En pantalla ancha, el siguiente paso está al lado de las tareas de hoy.
+- Tus datos y todo lo que podías hacer siguen igual.
+
+**Volver atrás:** no cambia nada de lo guardado.
+
 ## 0.9.0, para la prueba privada
 
 - Puedes crear una cuenta, si quieres, y tener lo mismo en el móvil y en el ordenador. Sin ella todo sigue igual.

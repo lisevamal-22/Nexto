@@ -11,6 +11,7 @@ Everything in `public/art/` comes from here. Nothing is drawn by hand and nothin
 | `things.py`, `home.py` | Each item, and the nook where they are |
 | `views.py` | What is seen through the opening at each hour |
 | `pack.py` | Cuts, sizes, WebP, and `src/components/art.json` with where each image goes |
+| `luz.py` | The light behind each section, by day and at night. It only needs `numpy pillow`, takes seconds and writes to `public/art/luz` |
 | `measure.py` | Measures head, eyes and gills in every pose. They must be the same |
 
 It needs Python 3.13 with `bpy numba scikit-image scipy pillow`. The app does not: these are tools of whoever draws.

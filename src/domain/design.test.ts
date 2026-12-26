@@ -19,7 +19,7 @@ describe("el sistema de diseño", () => {
         if (/gradient\(/.test(value) && !paper) loose.push(`${file} ${selector}: ${part.trim()}`);
         if (name.trim() === "box-shadow" && !/^(none|(var\(--[a-z-]+\)(, )?)+|inset 0 0 0 1px var\(--[a-z-]+\))$/.test(value)) loose.push(`${file} ${selector}: ${part.trim()}`);
         if (/border.*radius/.test(name) && /\d(px|rem)/.test(value)) loose.push(`${file} ${selector}: ${part.trim()}`);
-        if (name.trim() === "backdrop-filter" && !/^(none|var\(--blur\))$/.test(value)) loose.push(`${file} ${selector}: ${part.trim()}`);
+        if (name.trim() === "backdrop-filter" && !/^(none|var\(--blur(-pane)?\))$/.test(value)) loose.push(`${file} ${selector}: ${part.trim()}`);
       }
     }
     expect(loose).toEqual([]);

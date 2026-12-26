@@ -37,7 +37,7 @@ test("trece días seguidos: cada noche todo cuadra", async ({ browser }) => {
 
   await test.step("0, lunes: empezar de cero y un buen día", async () => {
     await clean(page); await go(page, "/"); await shot("vacio"); await kind();
-    await btn(page, "No hace falta").click().catch(() => {});
+    await btn(page, "No hace falta").click().catch(() => {}); await settled(page);
     await go(page, "/desbloquear", "textarea[id^=soltar]");
     await talk(page, "Tengo que llamar al dentista el jueves, entregar el informe el viernes, comprar bombillas y ordenar el trastero"); await shot("soltar");
     check("nada se guarda sin mirarlo", !(await rows("tasks")).length);

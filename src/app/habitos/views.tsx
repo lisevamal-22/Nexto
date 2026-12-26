@@ -30,7 +30,7 @@ export function TodayHabits({ now }: View) {
   return (
     <>
       {current && <section className="routine-now" aria-labelledby="rutina-ahora"><div className="section-head"><h2 id="rutina-ahora"><Link href={`/habitos/rutina/${current.id}`}>{current.name}</Link></h2><p>{routineWhen(current)}</p></div><RoutineToday routine={current} now={now} /></section>}
-      <section><h2>{current ? "Aparte de la rutina" : "Si te apetece hoy"}</h2>{loose.length ? <HabitList habits={loose} now={now} /> : <p className="muted">{settled.length ? "Nada más por hoy." : "Hoy no toca nada suelto."}</p>}</section>
+      <section><h2>{current ? "Aparte de la rutina" : "Si te apetece hoy"}</h2>{loose.length ? <HabitList habits={loose} now={now} drops /> : <p className="muted">{settled.length ? "Nada más por hoy." : "Hoy no toca nada suelto."}</p>}</section>
       {others.length > 0 && <section><h2>{current ? "Otras rutinas de hoy" : "Rutinas de hoy"}</h2>{others.map((routine) => <details key={routine.id} className="fold routine-fold"><summary>{routine.name}<small>{[routineWhen(routine), finished(routine.id) ? "Terminada por hoy" : routineDay(routine, snapshot, today).done > 0 && dayProgress(routineDay(routine, snapshot, today))].filter(Boolean).join(". ")}</small></summary><RoutineToday routine={routine} now={now} /></details>)}</section>}
       {settled.length > 0 && <details className="fold"><summary>Ya apuntado hoy ({settled.length})</summary><HabitList habits={settled} now={now} first={20} /></details>}
     </>

@@ -33,13 +33,14 @@ export default function Page() {
   return (
     <div className="page pet-page"><h1>Mi ajolote</h1>
       <div className="room-frame" data-decorating={open || undefined} onClick={greet}><RoomScene items={items} mood={mood} hour={hour} tall={tall} label={roomText(items, mood)} /></div>
+      <div className="room-panel">{points && !open && <LevelLine rewards={snapshot.rewards} />}
       <div className="room-actions">
         <button type="button" className="button primary" aria-expanded={open} aria-controls="decorar" onClick={() => { setOpen(!open); setTrying({}); }}>{open ? "Listo" : "Decorar"}</button>
         <button type="button" className="button" onClick={greet}>Saludar</button>
         <p role="status">{line || (fresh.length && !open ? (fresh.length === 1 ? "Hay una cosa nueva para su cuarto." : `Hay ${fresh.length} cosas nuevas para su cuarto.`) : "")}</p>
-      </div>
+      </div></div>
       {open && <Decorate items={items} trying={trying} setTrying={setTrying} fresh={fresh.map((item) => item.id)} />}
-      {points ? <><LevelLine rewards={snapshot.rewards} /><Achievements snapshot={snapshot} today={today} /><Latest snapshot={snapshot} today={today} /><HowItWorks /><Origins snapshot={snapshot} today={today} /></>
+      {points ? <><Achievements snapshot={snapshot} today={today} /><Latest snapshot={snapshot} today={today} /><HowItWorks /><Origins snapshot={snapshot} today={today} /></>
         : <p className="points-off">Los puntos, niveles y logros están apagados, así que todo lo del cuarto es tuyo. <Link href="/configuracion/ajolote#puntos">Cambiarlo en Configuración</Link></p>}
     </div>
   );

@@ -25,6 +25,10 @@ const SECTIONS = [
 const MOBILE = ["/", "/tareas", "/desbloquear", "/habitos"].map((href) => SECTIONS.find((section) => section.href === href)!);
 const MORE = SECTIONS.filter((section) => !MOBILE.includes(section));
 
+/** The light behind each section: three pictures, some seen from the other side. Wide folds where one arrives; almost none where there is a lot to read. */
+const LIGHTS: [string, "azul" | "agua" | "calma", boolean][] = [["/desbloquear", "calma", true], ["/tareas", "azul", true], ["/calendario", "calma", false], ["/habitos", "agua", false], ["/analisis", "agua", true], ["/ajolote", "agua", false], ["/empezar", "azul", false], ["/rescate", "agua", true]];
+const lightOf = (path: string) => { const found = path === "/" ? (["", "azul", false] as const) : LIGHTS.find(([start]) => path.startsWith(start)) ?? (["", "calma", false] as const); return [found[1], found[2]] as const; };
+
 /** The first page of a visit is the one the user has chosen. Any other address is respected. */
 function useOpening(path: string): boolean {
   const router = useRouter(), status = useApp((state) => state.status), returning = useApp((state) => state.returning), openAt = useApp((state) => preferencesOf(state.snapshot).openAt);
@@ -61,11 +65,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const link = ({ href, label, icon: Icon }: (typeof SECTIONS)[number], onClick?: () => void) => (
     <Link key={href} href={href} prefetch onClick={onClick} aria-current={path === href ? "page" : href !== "/" && path.startsWith(`${href}/`) ? "true" : undefined}><Icon size={20} strokeWidth={1.75} aria-hidden /><span>{label}</span></Link>
   );
-  // Light in the air of the few screens where one arrives or thinks. Lists, forms and grids stay quiet.
-  const airy = ["/", "/desbloquear", "/analisis"].includes(path);
+  const [light, turned] = lightOf(path);
   return (
     <div className={focused ? "shell shell-focused" : "shell"}>
-      {airy && <div className="air" aria-hidden="true"><i /><i /></div>}
+      <div key={`${light}${turned}`} className="light" data-light={light} data-turned={turned || undefined} aria-hidden="true" />
       <a className="skip-link" href="#contenido">Ir al contenido</a>
       {!focused && <><nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div><Entrances path={path} /></div></nav><nav className="topbar" aria-label="Avisos y configuración"><Entrances path={path} /></nav></>}
       <main id="contenido" tabIndex={-1}>
