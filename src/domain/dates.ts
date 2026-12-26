@@ -35,12 +35,30 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.Da
   return known;
 }
 
-const dayFormats = new Map<string, Intl.DateTimeFormat>();
-/** Calendar date (yyyy-mm-dd) in the user's time zone. */
-export function dayOf(instant: Date, timeZone = zoneAt(instant)): string {
+const dayFormats = new Map<string, Intl.DateTimeFormat>(), wholeDays = new Map<string, number | null>();
+const QUARTER = 900_000, DAY = 86_400_000;
+function formatDay(at: number, timeZone: string): string {
   let known = dayFormats.get(timeZone);
   if (!known) dayFormats.set(timeZone, known = formatter("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }));
-  return known.format(instant);
+  return known.format(at);
+}
+/** How far the clock is from UTC at an instant, to the minute. */
+function offsetAt(at: number, timeZone: string): number {
+  const parts = Object.fromEntries(formatter("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map(({ type, value }) => [type, Number(value)]));
+  return Date.UTC(parts.year!, parts.month! - 1, parts.day!, parts.hour!, parts.minute!) - Math.floor(at / 60_000) * 60_000;
+}
+/**
+ * Calendar date (yyyy-mm-dd) in the user's time zone. Years of records ask for it thousands of times when opening, and formatting is slow:
+ * on a day when the clock does not change, it is a sum. On the two that it does, the formatter decides.
+ */
+export function dayOf(instant: Date, timeZone = zoneAt(instant)): string {
+  const at = instant.getTime(), utc = Math.floor(at / DAY);
+  // Before 1970 some zones were off by odd seconds, and a wrong date must fail as it always has.
+  if (!(at > 0 && at < 4e12)) return formatDay(at, timeZone);
+  const key = `${timeZone}${utc}`;
+  let offset = wholeDays.get(key);
+  if (offset === undefined) { const first = offsetAt(utc * DAY, timeZone), last = offsetAt((utc + 1) * DAY - 1, timeZone); wholeDays.set(key, offset = first === last && first % QUARTER === 0 ? first : null); }
+  return offset === null ? formatDay(at, timeZone) : new Date(at + offset).toISOString().slice(0, 10);
 }
 export function hourOf(instant: Date, timeZone = zoneAt(instant)): number {
   return Number(formatter("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(instant));
