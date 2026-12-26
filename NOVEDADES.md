@@ -1,5 +1,13 @@
 # Novedades
 
+## 0.14.0, letra nueva
+
+- Los títulos y los números grandes van en Coiny, redonda y gruesa como el ajolote. Lo que se lee seguido (frases, botones, respuestas) sigue en Atkinson Hyperlegible.
+- Su V se confundía con la U («Uamos»). Aquí tiene pico.
+- En el móvil, la barra de abajo lleva solo iconos. Los lectores de pantalla siguen diciendo su nombre.
+
+**Volver atrás:** no cambia nada de lo guardado.
+
 ## 0.13.0, hablar con rodeos
 
 - Puedes hablar como hablas: «ay, pues debería llamar al banco» se guarda como «Llamar al banco». Vale para «tengo que», «necesito», «debería», «tendría que», «habría que», «creo que»…

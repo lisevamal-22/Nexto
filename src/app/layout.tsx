@@ -1,5 +1,5 @@
-import "@fontsource-variable/bricolage-grotesque/standard.css";
 import "@fontsource-variable/atkinson-hyperlegible-next";
+import "./fonts.css";
 import "./themes.css";
 import "./globals.css";
 import "./companion.css";

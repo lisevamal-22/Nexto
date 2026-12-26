@@ -66,7 +66,7 @@ One fixed layer behind the page (`.light`, in `Shell.tsx`). It is a still pictur
 ## Shape, type and movement
 
 - Curves: `--r-s` small pieces, `--r-m` fields, `--r-l` blocks, `--r-xl` sheets, `--r-button` buttons, `--r-pill` tabs, `--r-circle` drops, `--r-organic` small marks.
-- Type: Bricolage Grotesque for titles and Atkinson Hyperlegible for the rest. `--step-micro` (14 px) is the smallest text of the interface.
+- Type: Coiny for titles and big figures, and Atkinson Hyperlegible for everything that is read: sentences, buttons, replies, small labels and the timer. Coiny has one weight, is never condensed nor tightened, and its V was redrawn so it is not read as a U (`fonts.css`). `--step-micro` (14 px) is the smallest text of the interface.
 - Movement: `--quick` for an answer, `--calm` for something that enters, `--slow` for progress and for the light when the section changes. Nothing moves on its own behind the content. With reduced motion nothing moves.
 
 ## Always
