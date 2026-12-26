@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { btn, check, open, settled } from "./helpers";
+import { at, btn, check, db, energy, go, me, open, over, PHONE, prefs, settled, small } from "./helpers";
 
 const h2 = (p) => p.locator(".move h2").innerText();
 async function a(b) {
@@ -7,8 +7,7 @@ async function a(b) {
   await p.goto("/");
   await p.waitForSelector(".move h2");
   const m = await h2(p);
-  await p.getByRole("radio", { name: "Baja" }).check();
-  await settled(p);
+  await energy(p, "Baja");
   check("energía cambia", m !== (await h2(p)));
   await btn(p, "Más").click();
   await btn(p, "Ver más opciones").click();
@@ -70,7 +69,45 @@ async function m(b) {
   check("menú móvil", true);
 }
 
+/** Asked once a day, and never on the page again. */
+async function asks(b) {
+  const [c, p, errs] = await open(b, { ...PHONE, asked: true }), card = p.locator(".energy-card"), said = async () => (await db(p, "events")).filter((event) => event.type === "energy" && !event.example);
+  await go(p, "/", ".energy-card h2");
+  check("tres escenas del ajolote", (await card.locator("li .axolotl").count()) === 3 && (await card.locator(".ax-asleep").count()) === 1);
+  await over(p, "la energía del día"); await small(p, "la energía del día");
+  check("cabe sin mover nada", await card.evaluate((item) => item.scrollHeight <= item.clientHeight + 1));
+  await card.getByRole("button", { name: "Media" }).tap(); await settled(p);
+  check("un toque y se va", (await card.count()) === 0 && (await said()).length === 1 && (await said())[0].energy === "medium");
+  check("en Inicio ya no sale", (await p.locator("main .energy").count()) === 0 && !/tu energía/i.test(await p.locator("main").innerText()));
+  await go(p, "/", ".move h2"); check("hoy no vuelve a preguntar", (await card.count()) === 0);
+  await energy(p, "Baja"); check("se cambia desde Más", (await me(p)).energy === "low" && (await said()).length === 2);
+  await p.clock.setSystemTime(at("2026-12-25T09:00:00+01:00")); await go(p, "/", ".energy-card h2"); check("mañana sí, y sin cambiarla sola", (await me(p)).energy === "low");
+  await btn(p, "Ahora no").tap(); await settled(p); check("se puede dejar", (await card.count()) === 0 && (await said()).length === 2);
+  await go(p, "/", ".move h2"); check("y no insiste", (await card.count()) === 0);
+  await p.clock.setSystemTime(at("2026-12-26T09:00:00+01:00")); await go(p, "/", ".energy-card h2"); await p.keyboard.press("Escape"); await settled(p); check("Escape la cierra", (await card.count()) === 0);
+  await prefs(p, { petHome: false }); await p.clock.setSystemTime(at("2026-12-27T09:00:00+01:00")); await go(p, "/", ".energy-card h2");
+  check("sin ajolote en Inicio, solo las palabras", (await card.locator(".axolotl").count()) === 0 && (await card.locator("li button").count()) === 3);
+  check("sin errores", !errs.length, errs.join());
+  await c.close();
+}
+/** On a phone the first line is shared with the bell, and the greeting has one line. */
+async function heads(b) {
+  for (const width of [360, 390]) {
+    const [c, p] = await open(b, { ...PHONE, viewport: { width, height: 780 } });
+    const middle = (selector) => p.locator(selector).first().evaluate((item) => { const range = document.createRange(); range.selectNodeContents(item); const box = range.getBoundingClientRect(); return { y: box.top + box.height / 2, right: box.right, lines: new Set([...range.getClientRects()].map((part) => Math.round(part.top))).size }; });
+    await go(p, "/", ".move h2");
+    for (const name of ["", "Lis", "Maximiliana"]) { await prefs(p, { name }); await go(p, "/", ".move h2"); check(`${width}: el saludo a «${name}» en un renglón`, (await middle(".home-head h1")).lines === 1); }
+    for (const path of ["/tareas", "/desbloquear", "/habitos", "/calendario", "/calendario?vista=semana", "/calendario?vista=mes", "/analisis", "/ajolote", "/avisos", "/configuracion"]) {
+      await go(p, path); const title = await middle("main h1"), bell = await p.locator(".topbar .bell").evaluate((item) => { const box = item.getBoundingClientRect(); return { y: box.top + box.height / 2, left: box.left }; });
+      check(`${width}: ${path} a la altura de la campana`, Math.abs(title.y - bell.y) < 5 && title.right <= bell.left && title.lines === 1, JSON.stringify([title, bell])); await over(p, path);
+    }
+    await p.locator(".topbar .bell").tap(); await p.waitForURL("**/avisos"); await c.close();
+  }
+}
+
 test.describe("Inicio", () => {
+  test("la energía se pregunta al entrar, una vez al día", ({ browser }) => asks(browser));
+  test("en el móvil, cada título en el renglón de la campana", ({ browser }) => heads(browser));
   test("lo de siempre: energía, empezar, deshacer y ayuda urgente", ({ browser }) => a(browser));
   test("a 360 px nada se sale y el menú funciona", ({ browser }) => m(browser));
 });

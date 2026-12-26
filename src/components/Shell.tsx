@@ -77,7 +77,7 @@ export function Shell({ accounts = false, children }: { accounts?: boolean; chil
     <div className={focused ? "shell shell-focused" : "shell"}>
       <div key={`${light}${turned}`} className="light" data-light={light} data-turned={turned || undefined} aria-hidden="true" />
       <a className="skip-link" href="#contenido">Ir al contenido</a>
-      {!focused && <><nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div><Entrances path={path} /></div></nav><nav className="topbar" aria-label="Avisos y configuración"><Entrances path={path} /></nav></>}
+      {!focused && <><nav className="sidebar" aria-label="Secciones"><div>{SECTIONS.map((section) => link(section))}</div><div><Entrances path={path} /></div></nav><nav className="topbar" aria-label="Avisos y configuración"><Entrances path={path} face={38} /></nav></>}
       <main id="contenido" tabIndex={-1}>
         {status === "ready" && !opening && (!outside || free) ? children : status === "ready" && shut ? <AccountDoor inPlace /> : status === "failed"
           ? <OpenFailed failure={failure ?? "damaged"} />
@@ -92,13 +92,13 @@ export function Shell({ accounts = false, children }: { accounts?: boolean; chil
 }
 
 /** The bell and the user's picture. A dot, never a number: how many there are says nothing about what matters. */
-function Entrances({ path }: { path: string }) {
+function Entrances({ path, face = 24 }: { path: string; face?: number }) {
   const fresh = useApp((state) => state.status === "ready" && unread(state.snapshot, Date.now()).length > 0), now = useNow();
   const silent = useApp((state) => state.status === "ready" && (!preferencesOf(state.snapshot).reminders || isSilenced(preferencesOf(state.snapshot), Math.max(now.getTime(), Date.now()))));
   const Icon = silent ? BellOff : Bell;
   return <>
     <Link href="/avisos" className="bell" aria-current={path === "/avisos" ? "page" : undefined}><i><Icon size={20} strokeWidth={1.75} aria-hidden />{fresh && <b />}</i><span>Avisos{silent && (preferencesOf(useApp.getState().snapshot).reminders ? " en silencio" : " apagados")}{fresh && <span className="sr-only">, hay sin leer</span>}</span></Link>
-    <Link href="/configuracion" aria-current={path === "/configuracion" ? "page" : path.startsWith("/configuracion/") ? "true" : undefined}><Avatar size={24} /><span>Configuración</span></Link>
+    <Link href="/configuracion" aria-current={path === "/configuracion" ? "page" : path.startsWith("/configuracion/") ? "true" : undefined}><Avatar size={face} /><span>Configuración</span></Link>
   </>;
 }
 function MobileBar({ path, link }: { path: string; link: (section: (typeof SECTIONS)[number], onClick?: () => void) => ReactNode }) {

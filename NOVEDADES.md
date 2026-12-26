@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.17.0, el móvil más recogido
+
+- Al entrar en Inicio, una vez al día, el ajolote te pregunta cuánta energía tienes: dormido, tranquilo o con ganas. Tocas una y desaparece. «Ahora no» también vale.
+- La energía ya no ocupa sitio en Inicio. Para cambiarla: «Más», «Cambiar mi energía».
+- En el móvil, el saludo va en un renglón, aunque lleve tu nombre, y el ajolote y tu foto se ven más grandes.
+- En el móvil, los títulos de cada sección van a la altura de la campana y de tu foto.
+
+**Volver atrás:** no cambia nada guardado.
+
 ## 0.16.0, cada persona con su cuenta
 
 - Donde hay cuentas, hay que entrar para usar Nexto. Se crea con correo, contraseña y un nombre de usuario (@ana), siempre en minúscula y de una sola persona.

@@ -6,7 +6,9 @@ import { Composer } from "@/components/Composer";
 import { HomeModules } from "@/components/HomeModules";
 import { HomeNotes } from "@/components/HomeNotes";
 import { Welcome } from "@/components/Welcome";
-import { EnergyPicker, NextMove, useMoves } from "@/components/NextMove";
+import { EnergyOfTheDay } from "@/components/EnergyCard";
+import { fitted } from "@/components/fitted";
+import { NextMove, useMoves } from "@/components/NextMove";
 import { useNow } from "@/components/useNow";
 import { dayOf, hourOf, longDay } from "@/domain/dates";
 import { levelOf } from "@/domain/recognition";
@@ -23,11 +25,12 @@ export default function Home() {
   const { points, name, home, calm } = preferencesOf(snapshot);
 
   if (returning) return <Welcome />;
+  const greeting = `${hour < 6 || hour >= 21 ? "Buenas noches" : hour < 14 ? "Buenos días" : "Buenas tardes"}${name && `, ${name}`}`;
   return (
     <div className="page home">
+      <EnergyOfTheDay />
       <header className="home-head">
-        <div><p>{capitalize(longDay(today))}</p><h1>{hour < 6 || hour >= 21 ? "Buenas noches" : hour < 14 ? "Buenos días" : "Buenas tardes"}{name && `, ${name}`}</h1></div>
-        <EnergyPicker />
+        <div><p>{capitalize(longDay(today))}</p><h1 style={fitted(greeting)}>{greeting}</h1></div>
       </header>
       <div className={pet ? "stage" : "stage stage-alone"}>
         {pet && <><button type="button" className="pet" aria-label="Saludar al ajolote" onClick={greet}><Companion place="petHome" moment={moment?.what ?? (writing ? "writing" : resting ? "empty" : "nothing")} /></button>

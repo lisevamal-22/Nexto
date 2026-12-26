@@ -1,7 +1,7 @@
 import { test } from "@playwright/test";
 import fs from "node:fs";
 import { data } from "./data";
-import { AI, DEMO, NOW, add, blocks, btn, check, clean, day, db, go, me, open, over, pop, prefs, put, row, run, seed, settled, talk, task, text, toast, watch } from "./helpers";
+import { AI, DEMO, NOW, add, blocks, btn, check, clean, day, db, energy, go, me, open, over, pop, prefs, put, row, run, seed, settled, talk, task, text, toast, watch } from "./helpers";
 const out = (name) => test.info().outputPath(name);
 
 const ready = async (b, o = {}, { now = NOW, seed = null, me: x = {} } = {}) => {
@@ -309,10 +309,9 @@ async function miraTiempo(b) {
   check("9 con horas, un hueco", /\d\d:\d\d/.test(await offers.first().innerText()));
   // Energía de otro día
   await go(p, "/", ".move h2");
-  await p.getByLabel("Baja").click();
-  await settled(p);
+  await energy(p, "Baja");
   await p.clock.setSystemTime(new Date("2026-12-27T10:00:00+01:00"));
-  await go(p, "/", ".move h2");
+  await go(p, "/repaso");
   check("10 pregunta y no cambia sola", (await p.getByText("¿Sigues con energía baja?").count()) === 1 && (await me(p)).energy === "low");
   await btn(p, "Estoy mejor").click();
   await settled(p);

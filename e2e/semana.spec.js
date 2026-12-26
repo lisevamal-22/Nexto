@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { add, box, btn, check, clean, db, go, habit, last, me, open, pts, settled, talk, task, text, totals } from "./helpers";
+import { add, box, btn, check, clean, db, energy, go, habit, last, me, open, pts, settled, talk, task, text, totals } from "./helpers";
 
 /* Thirteen days of an invented person, all through the interface. Each evening, what every place says is compared with the records. */
 
@@ -58,7 +58,7 @@ test("trece días seguidos: cada noche todo cuadra", async ({ browser }) => {
   await test.step("1, martes: poca energía y una rutina a medias", async () => {
     await when(1, "17:30"); await kind();
     const first = await page.locator(".move h2").innerText(), minutes = Number((await page.locator(".move-time strong").first().innerText().catch(() => "0")));
-    await page.getByRole("radio", { name: "Baja" }).check(); await settled(page); await shot("poca-energia");
+    await energy(page, "Baja"); await shot("poca-energia");
     const small = Number((await page.locator(".move-time strong").first().innerText().catch(() => "0"))); check("con poca energía no pide más", small <= Math.max(minutes, 15), `${first} ${minutes} → ${small}`);
     await btn(page.locator(".move"), "Hazlo más pequeño").click().catch(() => {}); await settled(page); await shot("mas-pequeno");
     const [routine] = await rows("routines"); await go(page, `/habitos/rutina/${routine.id}`); await btn(page, `${HABITS}Recoger la cocina`).first().click(); await settled(page); await shot("rutina-a-medias");

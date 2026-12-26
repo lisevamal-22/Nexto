@@ -10,6 +10,7 @@ import { usePreferences } from "@/components/settings/parts";
 import { drawnWeek } from "@/domain/calendar";
 import { addDays, addMonths, dayOf, isDay, longDay, monthText, rangeText } from "@/domain/dates";
 import { capitalize } from "@/domain/text";
+import { fitted } from "@/components/fitted";
 
 const VIEWS = [["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]] as const;
 
@@ -29,7 +30,7 @@ function Calendar() {
   const name = { dia: "Día", semana: "Semana", mes: "Mes" }[view];
   return (
     <div className={`page calendar calendar-${view}`}>
-      <h1>{title}</h1>
+      <h1 style={fitted(title)}>{title}</h1>
       <div className="calendar-bar">
         <nav className="views" aria-label="Vistas del calendario">{VIEWS.map(([key, label]) => <Link key={key} href={linkTo(key, day)} aria-current={key === view ? "page" : undefined}>{label}</Link>)}</nav>
         <div className="steps-nav"><Link className="button quiet icon-only" href={linkTo(view, step(-1))} aria-label={`${name} anterior`}><ChevronLeft size={20} aria-hidden /></Link><Link className="button quiet" href={linkTo(view, today)}>Hoy</Link><Link className="button quiet icon-only" href={linkTo(view, step(1))} aria-label={`${name} siguiente`}><ChevronRight size={20} aria-hidden /></Link></div>

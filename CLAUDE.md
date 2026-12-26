@@ -126,7 +126,7 @@ A routine is a set of steps tracked separately. Three of five is recognized as m
 
 ## A7. Energy, rescue mode and return
 
-**Energy.** Baja, Media or Alta, changeable at any time in one tap. It describes this moment, not the person. It is never a score.
+**Energy.** Baja, Media or Alta. Asked once a day on opening Inicio, in a card with three scenes of the axolotl that can be left ("Ahora no") and does not insist (`EnergyCard.tsx`). It is not shown on Inicio; it changes at any time from "Más" in the next step. It describes this moment, not the person. It is never a score.
 
 **Rescue mode ("Modo rescate").** The user can start it at any time; the app may offer it but never forces it. Steps: hide everything non-essential, review what is truly pressing, propose what to drop, postpone or shrink, then offer one manageable action. Never move all overdue tasks to tomorrow automatically. Anything dropped is archived after confirmation and can be recovered.
 

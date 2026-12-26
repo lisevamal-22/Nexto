@@ -21,11 +21,18 @@ export const watch = (page, errors) => {
   page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
 };
 
+/** The energy of the day is asked on opening Inicio. Whoever does not come to test that has already said "not now", whatever day the clock of the test says. */
+export const answered = (context) =>
+  context.addInitScript(() => {
+    const read = Storage.prototype.getItem, day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" });
+    Storage.prototype.getItem = function (key) { return key === "nexto-energy" ? day.format(new Date()) : read.call(this, key); };
+  });
 /** A person with nothing saved, in Madrid. `now` is the time their clock shows. */
-export async function open(browser, options = {}, now = NOW) {
+export async function open(browser, { asked = false, ...options } = {}, now = NOW) {
   const context = await browser.newContext({ baseURL: DEMO, viewport: { width: 1440, height: 900 }, locale: "es-ES", timezoneId: "Europe/Madrid", serviceWorkers: "block", ...options });
   if (options.baseURL === AI && !options.locked) await context.request.post(`${AI}/api/assistant/access`, { headers: { origin: AI }, data: { code: CODE } });
   await context.clock.install({ time: new Date(now) });
+  if (!asked) await answered(context);
   const page = await context.newPage(),
     errors = [];
   page.setDefaultTimeout(8000);
@@ -206,6 +213,13 @@ export const add = async (page, words, label = "Tarea nueva") => {
 export const habit = async (page, words) => {
   await page.getByLabel("Hábito nuevo").fill(words);
   await btn(page, "Crear").click();
+  await settled(page);
+};
+/** From the menu of the next step. */
+export const energy = async (page, level) => {
+  await btn(page.locator(".move"), "Más").click();
+  await btn(page, "Cambiar mi energía").click();
+  await page.locator(".energy-card").getByRole("button", { name: level }).click();
   await settled(page);
 };
 export const row = (page, name) => page.locator(".habit-row", { has: page.getByRole("link", { name, exact: true }) }).first();

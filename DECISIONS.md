@@ -276,3 +276,5 @@ Speed, phase 9 and phase 10 taking turns in one browser with the processor four 
 - **Icons only in the bar of the phone.** The names stay for screen readers.
 - **One frequency with layers, not three that compete.** How many times a week, then the days that suit it (`on`), then the rest between times (`gap`). When a day does not work out, the next one will do, inside the same week; the rest between times wins over the usual day. Nothing is carried to the next week.
 - **By weeks and months it counts from the usual day nearest to the last time**, so doing it a little early or late does not move the series.
+- **The energy is asked, not shown.** One card a day on opening Inicio, then it is out of the way. Two taps to change it later instead of one: the first screen stays with a single thing on it. "Ahora no" is kept on the device, an answer is an event.
+- **On a phone the title shares the line of the bell.** A title that changes (the greeting, the dates) shrinks to stay on one line (`fitted`).

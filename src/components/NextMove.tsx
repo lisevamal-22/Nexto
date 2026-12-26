@@ -13,6 +13,7 @@ import type { Energy, Snapshot } from "@/domain/types";
 import { count } from "@/data/usage";
 import { preferencesOf, situationOf, useApp } from "@/state/app-store";
 import { dayOf, relativeDay } from "@/domain/dates";
+import { EnergyCard } from "./EnergyCard";
 import { ProjectMark } from "./ProjectMark";
 import { useNow } from "./useNow";
 
@@ -158,7 +159,7 @@ function HabitNext({ move, quiet, leave, more, onMore, tired }: { move: HabitMov
 }
 
 function MoreMenu({ items }: { items: (readonly [string, () => void])[] }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [asking, setAsking] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -170,7 +171,8 @@ function MoreMenu({ items }: { items: (readonly [string, () => void])[] }) {
   return (
     <div className="menu" ref={root}>
       <button type="button" className="button quiet" aria-expanded={open} onClick={() => setOpen(!open)}>Más <ChevronDown size={18} aria-hidden /></button>
-      {open && <ul>{items.map(([label, action]) => <li key={label}><button type="button" onClick={() => { setOpen(false); action(); }}>{label}</button></li>)}</ul>}
+      {open && <ul>{items.map(([label, action]) => <li key={label}><button type="button" onClick={() => { setOpen(false); action(); }}>{label}</button></li>)}<li><button type="button" onClick={() => { setOpen(false); setAsking(true); }}>Cambiar mi energía</button></li></ul>}
+      {asking && <EnergyCard leave="Dejarla como está" onClose={() => setAsking(false)} />}
     </div>
   );
 }

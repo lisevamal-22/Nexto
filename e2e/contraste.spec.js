@@ -70,6 +70,7 @@ const LOOKS = [["azul claro", {}], ["azul oscuro", { theme: "dark" }], ["verde c
 test.describe("Contraste medido en lo pintado", () => {
   for (const [name, look] of LOOKS) for (const phone of [false, true].slice(0, name.startsWith("azul") ? 2 : 1))
     test(`${name}, ${phone ? "móvil" : "ordenador"}`, async ({ browser }) => {
+      test.setTimeout(150_000); // It measures colours, not time: a slow machine needs longer.
       const [context, page] = await open(browser, { ...(phone ? PHONE : {}), deviceScaleFactor: 1, reducedMotion: "reduce" });
       await go(page, "/tareas");
       await full(page);

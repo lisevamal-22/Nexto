@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { check, clean, day, go, prefs, settled } from "./helpers";
+import { answered, check, clean, day, go, prefs, settled } from "./helpers";
 
 /** Three thousand tasks and twenty habits with two years behind, on a machine four times slower. */
 export async function many(page) {
@@ -37,6 +37,7 @@ test("rapidez: con 3.000 tareas y 20 hábitos cumple los límites @velocidad", a
   test.setTimeout(180_000);
   // Real time: with a pinned clock there would be nothing to measure.
   const context = await browser.newContext({ baseURL: "http://localhost:3100", viewport: { width: 390, height: 844 }, locale: "es-ES", timezoneId: "Europe/Madrid", hasTouch: true, isMobile: true });
+  await answered(context);
   const page = await context.newPage(), figures = {};
   await clean(page); await many(page); await prefs(page, { setup: "done", pastCounted: true, celebrations: false });
   await go(page, "/", ".move h2");
