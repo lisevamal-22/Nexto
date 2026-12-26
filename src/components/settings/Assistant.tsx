@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ALONE, ALWAYS_ASKS, NEVER_ALONE } from "@/domain/autonomy";
 import { clock, dayOf } from "@/domain/dates";
+import { isOver, untilText } from "@/domain/for-now";
 import { planAt, ruleText } from "@/domain/habits";
 import { memoryText, observe } from "@/domain/patterns";
 import { hrefOf, daysText } from "@/domain/settings";
@@ -48,7 +49,7 @@ function Access() {
 function Memory() {
   const { snapshot, acceptPattern, editMemory, forget, useMemory: use, configure } = useApp(), preferences = usePreferences();
   const { keptPrivate, detectPatterns, workDays, dayStart, dayEnd } = preferences, kept = new Set(keptPrivate);
-  const known = Object.values(snapshot.memories).filter((memory) => memory.status === "accepted"), noticed = detectPatterns ? observe(snapshot) : [];
+  const known = Object.values(snapshot.memories).filter((memory) => memory.status === "accepted"), today = dayOf(new Date()), noticed = detectPatterns ? observe(snapshot) : [];
   const projects = Object.values(snapshot.projects).filter((project) => project.status === "active"), habits = Object.values(snapshot.habits).filter((habit) => habit.status === "active"), routines = Object.values(snapshot.routines).filter((routine) => routine.status === "active");
   const share = (id: string, name: string) => <label className="check"><input type="checkbox" checked={!kept.has(id)} aria-label={`La IA puede ver «${name}»`} onChange={(event) => configure({ keptPrivate: event.target.checked ? keptPrivate.filter((item) => item !== id) : [...keptPrivate, id] })} /> <span>La IA puede verlo</span></label>;
   const fold = (title: string, count: number, body: React.ReactNode) => count > 0 && <details className="memory-group"><summary>{title}</summary>{body}</details>;
@@ -56,14 +57,14 @@ function Memory() {
     <Setting id="memoria">
       <h3>Lo que me has dicho o aceptado</h3>
       {known.length ? <ul className="rows">{known.map((memory) => { const { text, use: what } = memoryText(memory.id, memory.value); return (
-        <li key={memory.id}><span>{text}<small>{memory.source === "said" ? "Me lo dijiste tú." : "Lo noté y lo aceptaste."} {memory.off ? "Ahora no lo uso ni lo envío." : `${what} La IA lo recibe con cada mensaje tuyo.`}</small></span>
+        <li key={memory.id}><span>{text}<small>{memory.source === "said" ? "Me lo dijiste tú." : "Lo noté y lo aceptaste."} {memory.until && isOver(memory, today) ? "Ya ha pasado, así que ni lo uso ni lo envío." : memory.off ? "Ahora no lo uso ni lo envío." : `${what} ${memory.until ? `${untilText(memory.until, today)}. ` : ""}La IA lo recibe con cada mensaje tuyo.`}</small></span>
           <span className="row-tools">{memory.id === "daypart" && <label className="select"><span className="sr-only">Momento del día</span><select value={String(memory.value)} onChange={(event) => editMemory(memory.id, event.target.value)}><option value="morning">Mañana</option><option value="afternoon">Tarde</option><option value="evening">Noche</option></select></label>}
             {memory.id.startsWith("duration:") && <input key={memory.value} type="number" min={1} max={480} aria-label="Minutos" defaultValue={Number(memory.value)} onBlur={(event) => { const value = Math.round(Number(event.target.value)); if (value >= 1 && value <= 480 && value !== memory.value) editMemory(memory.id, value); }} />}
             <button type="button" className="button" onClick={() => use(memory.id, !!memory.off)}>{memory.off ? "Volver a usarlo" : "Dejar de usarlo"}</button><button type="button" className="button" onClick={() => forget(memory.id)}>Olvidar</button></span></li>); })}</ul>
         : <p className="muted">Nada todavía. Puedes contármelo hablando, por ejemplo «me concentro mejor por la mañana».</p>}
       <h3>Lo que he notado, sin confirmar</h3>
       {noticed.length ? <ul className="rows">{noticed.map((pattern) => { const { text, use: what } = memoryText(pattern.key, pattern.value); return (
-        <li key={pattern.key}><span>{text}<small>Lo he visto en {pattern.events} avances. {pattern.active ? what : "Todavía no lo uso. ¿Lo tengo en cuenta?"} La IA no lo recibe.</small></span>
+        <li key={pattern.key}><span>{text}<small>{pattern.key.startsWith("category:") ? `Lo has cambiado así ${pattern.events} veces.` : `Lo he visto en ${pattern.events} avances.`} {pattern.active ? what : "Todavía no lo uso. ¿Lo tengo en cuenta?"} La IA no lo recibe.</small></span>
           <span className="row-tools">{!pattern.active && <button type="button" className="button" onClick={() => acceptPattern(pattern)}>Sí</button>}<button type="button" className="button" onClick={() => forget(pattern.key)}>{pattern.active ? "No lo uses" : "No"}</button></span></li>); })}</ul>
         : <p className="muted">{detectPatterns ? "Nada todavía. Hacen falta al menos cinco avances reales, y los ejemplos no cuentan." : "Has pedido que no me fije."}</p>}
       <Check name="detectPatterns">Fijarse en patrones de mis avances</Check>

@@ -10,6 +10,7 @@ import { SCORING } from "@/domain/scoring-config";
 import { allStepsDone, isOpen } from "@/domain/progress";
 import { currentStep, effortOf } from "@/domain/steps";
 import type { Energy, Snapshot } from "@/domain/types";
+import { count } from "@/data/usage";
 import { preferencesOf, situationOf, useApp } from "@/state/app-store";
 import { dayOf, relativeDay } from "@/domain/dates";
 import { ProjectMark } from "./ProjectMark";
@@ -115,9 +116,9 @@ export function NextMove({ taskId = null, projectId = null, quiet = false, tasks
       {showMinutes ? <p className="move-time" style={waterFor(step.minutes)}><strong>{step.minutes}</strong><span>min</span><small>{effortOf(task)}</small></p> : <p className="move-time move-effort" style={waterFor(20)}><small>{effortOf(task)}</small></p>}
       <p className="move-reason">{complete ? "Has hecho todos sus pasos. Quizá ya esté terminada." : best.reason}</p>
       <div className="move-actions">
-        {complete ? <button type="button" className="button primary large" onClick={leave(() => app.finish(task.id))}>Darla por terminada</button> : <button type="button" className="button primary large" onClick={() => { app.begin(task.id); router.push(`/empezar/${task.id}`); }}>Empezar</button>}
-        <button type="button" className="button" disabled={app.thinking} onClick={() => { setPinned(task.id); void app.makeSmaller(task.id); }}>{app.thinking ? "Pensando…" : "Hazlo más pequeño"}</button>
-        <button type="button" className="button" onClick={leave(() => app.skip(task.id))}>Otra sugerencia</button>
+        {complete ? <button type="button" className="button primary large" onClick={leave(() => app.finish(task.id))}>Darla por terminada</button> : <button type="button" className="button primary large" onClick={() => { count("started"); app.begin(task.id); router.push(`/empezar/${task.id}`); }}>Empezar</button>}
+        <button type="button" className="button" disabled={app.thinking} onClick={() => { count("smaller"); setPinned(task.id); void app.makeSmaller(task.id); }}>{app.thinking ? "Pensando…" : "Hazlo más pequeño"}</button>
+        <button type="button" className="button" onClick={leave(() => { count("another"); app.skip(task.id); })}>Otra sugerencia</button>
         <MoreMenu items={[
           ...(others.length && !inView ? [["Ver más opciones", () => setShowMore(true)] as const] : []),
           ...(energy !== "low" ? [["Tengo poca energía", () => app.setEnergy("low")] as const] : []),
@@ -146,9 +147,9 @@ function HabitNext({ move, quiet, leave, more, onMore, tired }: { move: HabitMov
       <p className="move-time move-habit" style={waterFor(20)}><ProjectMark project={habit} size={72} /><small>{measure ? measureText(measure) : "Hábito"}</small></p>
       <p className="move-reason">{move.reason}</p>
       <div className="move-actions">
-        <button type="button" className="button primary large" onClick={() => router.push(start)}>Empezar</button>
+        <button type="button" className="button primary large" onClick={() => { count("started"); router.push(start); }}>Empezar</button>
         <button type="button" className="button" onClick={leave(() => app.logHabit(habit.id, { do: "done", level: move.level }))}>Ya lo he hecho</button>
-        <button type="button" className="button" onClick={leave(() => app.skip(move.id))}>Otra sugerencia</button>
+        <button type="button" className="button" onClick={leave(() => { count("another"); app.skip(move.id); })}>Otra sugerencia</button>
         <MoreMenu items={[...(onMore ? [["Ver más opciones", onMore] as const] : []), ...(tired ? [] : [["Tengo poca energía", () => app.setEnergy("low")] as const]), ["Hoy no", leave(() => app.logHabit(habit.id, { do: "skip" }))], ["Abrir el hábito", () => router.push(`/habitos/${habit.id}`)]]} />
       </div>
       {more}

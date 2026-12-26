@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const headers = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -12,7 +15,7 @@ export default {
   // The address of each image of art/ carries its version.
   headers: async () => [{ source: "/:path*", headers }, { source: "/art/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }],
   // Each build is told apart, so a browser that keeps the app for when there is no connection knows when it is old.
-  env: { NEXTO_BUILD: String(Date.now()) },
+  env: { NEXTO_BUILD: String(Date.now()), APP_VERSION: version },
   // What the server sends of a section is always the same: the data is in the browser.
   experimental: { staleTimes: { dynamic: 300, static: 86_400 } },
 };

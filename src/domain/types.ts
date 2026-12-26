@@ -226,7 +226,10 @@ export interface Message extends Stored {
   suggestions: Option[];
   /** The task this message was about, so "ya está" can be understood later. */
   taskId: string | null;
+  /** What was understood of each new thing, as it was at first. Absent before version 0.11. */
+  guesses?: Record<string, Guess>;
 }
+export interface Guess { type: ItemType; category: Category; deadline: string | null }
 
 export type EventType = "captured" | "started" | "micro_done" | "partial" | "task_done" | "postponed" | "archived" | "energy"
   /** Things that are only recorded to recognize them. */
@@ -413,6 +416,8 @@ export interface Memory extends Stored {
   status: "accepted" | "dismissed";
   source: "said" | "pattern";
   value: string | number | null;
+  /** The last day it is true, for what is only for a while. */
+  until?: string;
 }
 
 /** An item understood from a message and not saved yet. */
@@ -486,7 +491,7 @@ export type Action =
   /** The whole new list: known habits by id, new ones by name. */
   | { type: "routine_habits"; routineId: string; habits: ({ id: string } | { name: string })[] }
   | { type: "routine_status"; routineId: string; status: Routine["status"] }
-  | { type: "remember"; key: string; value: string | number }
+  | { type: "remember"; key: string; value: string | number; /** The last day it counts. */ until?: string }
   | { type: "task_remind"; taskId: string; at: TaskReminder | null }
   /** The few settings that can be changed by talking. */
   | { type: "look"; key: "theme"; value: Preferences["theme"] }

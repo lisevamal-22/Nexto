@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REPORT_KINDS } from "@/data/account";
 import { isJson, isOwn, readBody } from "@/ai/guard";
 import { accountsOn, askNewPassword, call, cameByLink, cookieOf, linkCookie, mayTry, MIN_PASSWORD, openLink, personOf, Refused, renewed, sessionIn, setPassword, signIn, signOut, signUp } from "@/server/accounts";
 import { note } from "@/server/log";
@@ -14,7 +15,7 @@ const Asked = z.discriminatedUnion("do", [
   z.object({ do: z.literal("password"), password, old: old.optional() }),
   z.object({ do: z.literal("leave") }),
   z.object({ do: z.literal("delete"), password: old }),
-  z.object({ do: z.literal("report"), kind: z.enum(["fallo", "lio", "falta", "lento", "aspecto", "idea"]), text: z.string().trim().min(1).max(2000), details: z.record(z.string().max(40), z.string().max(300)).optional() }),
+  z.object({ do: z.literal("report"), kind: z.enum(REPORT_KINDS), text: z.string().trim().min(1).max(2000), details: z.record(z.string().max(40), z.string().max(300)).optional() }),
 ]);
 const withBoth = (reply: Response, cookie: string) => { reply.headers.append("set-cookie", cookie); return reply; };
 

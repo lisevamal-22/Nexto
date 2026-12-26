@@ -7,7 +7,8 @@ import type { CollectionName } from "@/domain/types";
 import { hasExamples, preferencesOf, useApp } from "@/state/app-store";
 import { RawDownload } from "../Failed";
 import { saveFile } from "../save-file";
-import { AccountSetting, ReportSetting } from "./Account";
+import { AccountSetting } from "./Account";
+import { ReportSetting, UsageSetting } from "./Feedback";
 import { useNotificationPermission } from "./Notifications";
 import { More, Setting } from "./parts";
 
@@ -42,7 +43,7 @@ export function DataSettings() {
       <Protect />
       <ReportSetting />
       <Setting id="borrar"><Erase download={download} examples={hasExamples(snapshot)} /></Setting>
-      <More><BrowserPermissions /><Setting id="registro">{log.length ? <ol className="rows log">{log.slice(0, 100).map((entry) => <li key={entry.id}><span>{entry.summary}<small>{entry.actor === "assistant" ? "Asistente" : "Tú"}, {momentText(new Date(entry.at))}. {entry.why}</small></span>{entry.undone ? <small>Deshecho</small> : canUndo(snapshot, entry) ? <button type="button" className="button" onClick={() => app.undo(entry.id)}>Deshacer</button> : <small>Hay cambios posteriores</small>}</li>)}</ol> : <p className="muted">Aquí verás cada cambio, por qué se hizo y cómo deshacerlo.</p>}</Setting><Setting id="fallos"><Errors /></Setting></More>
+      <More><UsageSetting /><BrowserPermissions /><Setting id="registro">{log.length ? <ol className="rows log">{log.slice(0, 100).map((entry) => <li key={entry.id}><span>{entry.summary}<small>{entry.actor === "assistant" ? "Asistente" : "Tú"}, {momentText(new Date(entry.at))}. {entry.why}</small></span>{entry.undone ? <small>Deshecho</small> : canUndo(snapshot, entry) ? <button type="button" className="button" onClick={() => app.undo(entry.id)}>Deshacer</button> : <small>Hay cambios posteriores</small>}</li>)}</ol> : <p className="muted">Aquí verás cada cambio, por qué se hizo y cómo deshacerlo.</p>}</Setting><Setting id="fallos"><Errors /></Setting></More>
     </>
   );
 }

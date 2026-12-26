@@ -8,6 +8,9 @@ import { converse, nextBlock, relatedProjects, relatedTasks, resolveIntent, type
 import { answer, isAnalysis, safeComment } from "@/domain/analytics/answers";
 import { dayOf } from "@/domain/dates";
 import { habitForModel, relatedHabits } from "@/domain/converse-habits";
+import { count } from "@/data/usage";
+import { categoryHabits, guessesOf, topicsOf } from "@/domain/corrections";
+import { FOR_NOW, forNow, forNowSaid, inUse, untilText } from "@/domain/for-now";
 import { memoryText } from "@/domain/patterns";
 import { isOpen } from "@/domain/progress";
 import { isSensitive, needsUrgentHelp, URGENT_REPLY } from "@/domain/safety";
@@ -65,9 +68,27 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
     if (understood.emotion === "overwhelmed" || understood.emotion === "stuck") set((state) => ({ situation: { ...state.situation, obstacle: "motivation" } }));
     if (turn.suggestions.some((item) => item.effect.do === "go" && item.effect.href === "/rescate")) set({ rescueOffered: true });
     const applied = applyDirect(turn.actions);
-    addMessages({ role: "user", source: "user", text }, ...(turn.reply || turn.block ? [{ text: turn.reply, source, ...applied, block: turn.block, queue: turn.queue, suggestions: turn.suggestions, taskId: turn.taskId }] : []));
+    const guesses = Object.assign({}, ...[turn.block, ...turn.queue.map((item) => item.block)].map((block) => (block?.type === "review" ? guessesOf(block.items) : {})), ...(applied.itemIds.length ? turn.actions.map((action) => (action.type === "create" && !action.done ? guessesOf(action.drafts) : {})) : []));
+    const suggestions = turn.suggestions.length < 3 ? [...turn.suggestions, ...offerForNow(text)] : turn.suggestions;
+    addMessages({ role: "user", source: "user", text }, ...(turn.reply || turn.block ? [{ text: turn.reply, source, ...applied, block: turn.block, queue: turn.queue, suggestions, taskId: turn.taskId, ...(Object.keys(guesses).length ? { guesses } : {}) }] : []));
     for (const taskId of turn.decompose) await splitTask(taskId, true);
     if (source === "ai" && understood.asks_app && isAnalysis(understood.asks_app)) await remark(understood.asks_app, understood.asks_period);
+  }
+
+  /** Something true for a few days is offered, never kept without asking. */
+  function offerForNow(text: string): Message["suggestions"] {
+    const today = dayOf(new Date()), said = forNowSaid(text, today);
+    if (!said || forNow(get().snapshot, new Date()) === said.value) return [];
+    const until = untilText(said.until, today).replace(", incluido", "");
+    return [{ label: `Tenerlo en cuenta ${until.charAt(0).toLowerCase()}${until.slice(1)}`, effect: { do: "act", action: { type: "remember", key: FOR_NOW, ...said }, reply: `Hecho. ${until} te propongo cosas ${said.value === "tired" ? "más ligeras" : "más cortas"}. Después se quita solo.` } }];
+  }
+
+  /** After the same correction several times, asks once if it is always so. Saying nothing is also an answer. */
+  function offerArea(ids: string[]): Message["suggestions"] {
+    const { snapshot } = get();
+    if (!preferencesOf(snapshot).detectPatterns) return [];
+    const words = new Set(ids.flatMap((id) => (snapshot.tasks[id] ? topicsOf(snapshot.tasks[id].title) : []))), found = categoryHabits(snapshot).find(({ word }) => words.has(word) && !snapshot.memories[`category:${word}`]);
+    return found ? [{ label: `Poner siempre lo de «${found.word}» en ${found.category}`, effect: { do: "act", action: { type: "remember", key: `category:${found.word}`, value: found.category }, reply: "Hecho. Lo tienes en «Lo que recuerdo de ti», por si cambias de idea." } }] : [];
   }
 
   /** Only with permission: the model sees the totals of that answer and may add a sentence below. The figures stay ours. */
@@ -171,13 +192,15 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
           projects: projects.map((project, index) => ({ ref: `p${index + 1}`, name: project.name })),
           habits: habits.map((habit, index) => habitForModel(habit, `h${index + 1}`, snapshot, today)),
           routines: routines.map((routine, index) => ({ ref: `r${index + 1}`, name: routine.name, steps: routine.habitIds.flatMap((id) => (kept.has(id) ? [] : snapshot.habits[id]?.name ?? [])) })),
-          preferences: Object.values(snapshot.memories).filter((memory) => memory.status === "accepted" && !memory.off).map((memory) => memoryText(memory.id, memory.value).text),
+          preferences: Object.values(snapshot.memories).filter((memory) => inUse(memory, today)).map((memory) => `${memoryText(memory.id, memory.value).text}${memory.until ? `. ${untilText(memory.until, today)}` : ""}`),
         }, UnderstoodSchema, controller.signal), new Set(refs.keys()));
         if (controller.signal.aborted) return { ok: false, message: "" };
         set({ thinking: false });
+        count("aiOk");
         await takeTurn(text, understood, refs, "ai");
         return { ok: true };
       } catch (error) {
+        if (!controller.signal.aborted) count("aiFailed");
         const reason = error instanceof AssistantError ? error.reason : "unavailable";
         if (reason === "locked") set({ mode: "demo", aiCode: get().account.status === "off" ? "missing" : "account" });
         return controller.signal.aborted ? { ok: false, message: "" } : { ok: false, canGoOffline: true, message: `${reason === "locked" && get().account.status !== "off" ? "Para usar la IA hay que volver a entrar en tu cuenta." : WHY_NOT[reason]} Tu texto sigue aquí y el resto de la app funciona igual.` };
@@ -230,12 +253,14 @@ export function conversationSlice({ set, get, uid, tools, base, commit, persist,
       // Saving and closing the list are one change, so undoing it brings the list back.
       const id = uid();
       commit(mergeChanges(result.changes, { events: event("organized", null) }, patchMessage(messageId, { block: { ...block, items: drafts, status: "done" }, queue: [] })), { ...result, id, actor: "assistant" });
+      count("listSaved");
       const actionable = drafts.some((draft) => draft.type === "task");
-      post(actionable ? "Guardado. De todo eso, ahora solo esto:" : "Guardado.", { changeId: id, block: actionable && !message.queue.length ? nextBlock() : null, queue: message.queue });
+      post(actionable ? "Guardado. De todo eso, ahora solo esto:" : "Guardado.", { changeId: id, block: actionable && !message.queue.length ? nextBlock() : null, queue: message.queue, suggestions: offerArea(drafts.map((draft) => draft.id)) });
     },
     dismissReview(messageId) {
       const message = get().snapshot.messages[messageId];
       if (message?.block?.type !== "review") return;
+      count("listLeft");
       commit(patchMessage(messageId, { block: closed(message.block, "dismissed"), queue: [] }), { summary: "Descartaste una lista sin guardar", why: "Lo pediste tú.", toast: "Lista descartada." });
       if (message.queue.length) post("", { queue: message.queue });
     },

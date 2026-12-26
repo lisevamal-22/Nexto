@@ -5,6 +5,7 @@ import { addDays, clock, dayOf, instantOf, longDay, relativeDay, timeOf } from "
 import { isQuietTime } from "./notices";
 import { hoursOn, preferencesOf, workDayFrom } from "./preferences";
 import { isOpen } from "./progress";
+import { areaFor } from "./corrections";
 import { aboutProgress } from "./converse-progress";
 import { habitTurn } from "./converse-habits";
 import { hasRecipe } from "./steps";
@@ -46,7 +47,7 @@ export function draftsFrom(understood: Understood, context: Context): DraftItem[
     const matches = item.type === "task" ? open.map((task) => ({ task, same: sameTask(item.title, task.title) })) : [];
     const twin = matches.find((match) => match.same === "yes") ?? matches.find((match) => match.same === "maybe");
     return {
-      id: ids[index]!, type: item.type, title: capitalize(item.title), category: item.category, priority: item.priority === 2 ? null : item.priority as Level,
+      id: ids[index]!, type: item.type, title: capitalize(item.title), category: areaFor(item.title, item.category, context.snapshot.memories), priority: item.priority === 2 ? null : item.priority as Level,
       deadline: item.deadline, dateKind: item.date_kind, unclear: item.unclear, dateGuessed: !!item.deadline && !item.deadline_explicit, time: item.time, estimateMin: context.source === "demo" && !hasRecipe(item.title) ? preferencesOf(context.snapshot).defaultMinutes : item.estimate_min, energy: item.energy,
       startDifficulty: item.start_difficulty as DraftItem["startDifficulty"], firstStep: item.first_step ? { title: item.first_step, minutes: item.first_step_min } : null,
       projectId: (item.project && context.refs.get(item.project)) || null, projectSteps: item.project_steps, dependsOn: item.depends_on === null ? null : ids[item.depends_on] ?? null, dependencyConfirmed: false,

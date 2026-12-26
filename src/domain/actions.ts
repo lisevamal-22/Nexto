@@ -3,6 +3,7 @@ import { asksFirst } from "./autonomy";
 import { mergeChanges, overlay, type Changes } from "./changes";
 import { addDays, clock, dayOf, daysBetween, instantAt, isDay, isTime, longDay, relativeDay, timeOf } from "./dates";
 import { describeHabit, habitPermission, habitProblem, habitVersion, isHabitAction, performHabit } from "./habit-actions";
+import { FOR_NOW } from "./for-now";
 import { PREFERENCES, preferencesOf } from "./preferences";
 import { isOpen } from "./progress";
 import { wouldLoop } from "./relations";
@@ -12,7 +13,7 @@ import { SHAPES, TONES, type Action, type ActivityEvent, type Category, type Dra
 export interface Tools { id(): string; now: Date; energy: Energy; /** For tasks nothing is known about. */ defaultMinutes?: number }
 export type Permission = "direct" | "confirm" | "unavailable";
 
-const KNOWN_KEYS = /^(daypart|duration:.+|affinity:.+)$/;
+const KNOWN_KEYS = /^(daypart|duration:.+|affinity:.+|category:.+|now)$/;
 
 /**
  * The only place that decides what the assistant may do by itself.
@@ -39,7 +40,7 @@ function usualPermission(action: Action, snapshot: Snapshot): Permission {
 export function problemWith(action: Action, snapshot: Snapshot, now: Date): string | null {
   if (!action || typeof action !== "object") return "No reconozco esa acción.";
   if (action.type === "create") return action.drafts.length && action.drafts.every((draft) => draft.title.trim()) ? null : "No hay nada que guardar.";
-  if (action.type === "remember") return KNOWN_KEYS.test(action.key) ? null : "Eso no es algo que pueda recordar.";
+  if (action.type === "remember") return !KNOWN_KEYS.test(action.key) || (action.key === FOR_NOW && !isDay(action.until ?? null)) ? "Eso no es algo que pueda recordar." : action.until && action.until < dayOf(now) ? "Esa fecha ya ha pasado." : null;
   if (isHabitAction(action)) return habitProblem(action, snapshot, now);
   if (permissionOf(action, snapshot) === "unavailable") return "Eso no puedo hacerlo desde aquí.";
   if (action.type === "project_status") return snapshot.projects[action.projectId] ? null : "Ese proyecto ya no existe.";
@@ -184,7 +185,7 @@ export function perform(action: Action, snapshot: Snapshot, tools: Tools): Perfo
   if (isHabitAction(action)) return performHabit(action, snapshot, tools);
   if (action.type === "create") return create(action, snapshot, tools);
   if (action.type === "remember") {
-    const memory: Memory = { ...base(tools), id: action.key, status: "accepted", source: "said", value: action.value };
+    const memory: Memory = { ...base(tools), id: action.key, status: "accepted", source: "said", value: action.value, ...(action.until ? { until: action.until } : {}) };
     return done({ memories: { [action.key]: memory } }, "Guardé una preferencia tuya", "Me lo dijiste y lo confirmaste.");
   }
   const at = tools.now.toISOString();

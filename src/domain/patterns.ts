@@ -1,4 +1,6 @@
 import { dayPartOf, PART_LABEL } from "./dayparts";
+import { categoryHabits } from "./corrections";
+import { FOR_NOW, FOR_NOW_TEXT, type ForNow } from "./for-now";
 import { activityOf } from "./habits";
 import { SCORING } from "./scoring-config";
 import type { ActivityEvent, Category, DayPart, Snapshot } from "./types";
@@ -64,6 +66,7 @@ export function observe(snapshot: Snapshot): Pattern[] {
     if (minutes.length < SCORING.preferenceMinEvents) continue;
     patterns.push({ key: `duration:${category}`, value: minutes.sort((a, b) => a - b)[Math.floor(minutes.length / 2)]!, events: minutes.length, active: false });
   }
+  for (const { word, category, times } of categoryHabits(snapshot)) patterns.push({ key: `category:${word}`, value: category, events: times, active: false });
   return patterns.filter((pattern) => !snapshot.memories[pattern.key]);
 }
 
@@ -71,5 +74,9 @@ export function memoryText(key: string, value: string | number | null): { text: 
   const [kind, detail] = key.split(":");
   if (kind === "daypart") return { text: `Te cunde más ${PART_LABEL[value as DayPart]}`, use: "A esas horas doy algo más de peso a lo que pide concentración." };
   if (kind === "duration") return { text: `Las tareas de ${detail} te llevan unos ${value} min`, use: "Uso ese tiempo al estimar tareas nuevas de esa área." };
+  if (kind === "category") return { text: `Lo de «${detail}» va en ${value}`, use: "Lo pongo ahí al ordenar cosas nuevas." };
+  if (kind === FOR_NOW) { const { name, use } = FOR_NOW_TEXT[value as ForNow] ?? { name: "Algo de estos días", use: "" }; return { text: name, use }; }
+  // Kept by a version after this one: it is shown, so it can be forgotten, and nothing else.
+  if (kind !== "affinity" || !(detail! in PART_LABEL)) return { text: "Algo que guardó otra versión de Nexto", use: "Esta no lo usa." };
   return { text: `${PART_LABEL[detail as DayPart].replace(/^p/, "P").replace(/^d/, "D")} sueles avanzar con cosas de ${value}`, use: "Da un pequeño empujón a esas tareas a esa hora." };
 }

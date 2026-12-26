@@ -1,5 +1,6 @@
 /** Browser side of the account. The password goes through here and is kept nowhere. */
-export type ReportKind = "fallo" | "lio" | "falta" | "lento" | "aspecto" | "idea";
+export const REPORT_KINDS = ["fallo", "lio", "ia", "falta", "lento", "aspecto", "idea", "bien"] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
 export type Asked =
   | { do: "enter" | "create"; email: string; password: string } | { do: "forgot"; email: string } | { do: "link"; kind: "signup" | "recovery" | "invite"; token: string }
   | { do: "password"; password: string; old?: string } | { do: "leave" } | { do: "delete"; password: string } | { do: "report"; kind: ReportKind; text: string; details?: Record<string, string> };

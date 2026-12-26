@@ -1,3 +1,5 @@
+import { dayOf } from "@/domain/dates";
+import { forNow, inUse } from "@/domain/for-now";
 import { isOpen } from "@/domain/progress";
 import { looksDuplicate } from "@/domain/text";
 import { tasteOf, type Situation } from "@/domain/next-move";
@@ -21,9 +23,10 @@ export const collectionOf = (type: ItemType) => (type === "task" ? "tasks" : typ
 
 /** Everything the engine needs besides tasks: what is true now, how the user likes it and what they let it use. */
 export function situationOf(state: Pick<AppState, "snapshot" | "situation">, now = new Date()): Situation {
-  const { snapshot, situation } = state, memories = Object.values(snapshot.memories);
+  const { snapshot, situation } = state, memories = Object.values(snapshot.memories), today = dayOf(now), days = forNow(snapshot, now);
   const daypart = snapshot.memories.daypart, last = situation.lastTaskId ? snapshot.tasks[situation.lastTaskId] : undefined;
-  return { ...situation, ignored: new Set(memories.filter((memory) => memory.status === "dismissed" || memory.off).map((memory) => memory.id)), bestDayPart: daypart?.status === "accepted" && !daypart.off ? (daypart.value as Situation["bestDayPart"]) : null, taste: tasteOf(preferencesOf(snapshot), now, last?.projectId ?? null) };
+  const taste = tasteOf(preferencesOf(snapshot), now, last?.projectId ?? null);
+  return { ...situation, obstacle: situation.obstacle ?? (days === "busy" ? "time" : null), ignored: new Set(memories.filter((memory) => memory.status === "dismissed" || memory.off).map((memory) => memory.id)), bestDayPart: inUse(daypart, today) ? (daypart.value as Situation["bestDayPart"]) : null, taste: days === "tired" ? { ...taste, light: true } : taste };
 }
 
 export function duplicateOf(snapshot: Snapshot, task: Task): Task | null {

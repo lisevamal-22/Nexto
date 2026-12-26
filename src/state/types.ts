@@ -4,6 +4,7 @@ import type { Account } from "./account";
 import type { Tools } from "@/domain/actions";
 import type { ChangeEntry, Changes } from "@/domain/changes";
 import type { Moment } from "@/domain/companion";
+import type { ForNow } from "@/domain/for-now";
 import type { Obstacle, Situation } from "@/domain/next-move";
 import type { Pattern } from "@/domain/patterns";
 import type { Insight } from "@/domain/analytics/insights";
@@ -94,6 +95,8 @@ export interface AppState {
   closeZoneReview(): void;
   /** Stops using something known, or uses it again. */
   useMemory(key: string, on: boolean): void;
+  /** What is true for a few days. Null takes it away. */
+  setForNow(value: ForNow | null, until?: string): void;
   forgetAll(): void;
   // Notices
   /** Stores those nobody has given yet and returns them. */

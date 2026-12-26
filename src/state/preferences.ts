@@ -1,12 +1,14 @@
-import { dayOf, isZone } from "@/domain/dates";
+import { addDays, dayOf, isDay, isZone } from "@/domain/dates";
+import { FOR_NOW, FOR_NOW_TEXT, MOST_DAYS, untilText } from "@/domain/for-now";
 import { memoryText } from "@/domain/patterns";
 import { zoneOf } from "@/domain/preferences";
+import { lowerFirst } from "@/domain/text";
 import type { Memory, Preferences } from "@/domain/types";
 import { preferencesOf } from "./selectors";
 import type { AppState, Core } from "./types";
 
 export const SKIPPED = "skipped-suggestions";
-type PreferencesPart = Pick<AppState, "setEnergy" | "setTone" | "configure" | "settle" | "setZone" | "zoneChanged" | "closeZoneReview" | "useMemory" | "forgetAll" | "acceptPattern" | "editMemory" | "forget" | "skip" | "clearSkipped" | "answerObstacle">;
+type PreferencesPart = Pick<AppState, "setEnergy" | "setTone" | "configure" | "settle" | "setZone" | "zoneChanged" | "closeZoneReview" | "useMemory" | "setForNow" | "forgetAll" | "acceptPattern" | "editMemory" | "forget" | "skip" | "clearSkipped" | "answerObstacle">;
 
 export function preferencesSlice({ set, get, uid, base, commit, event, savePreferences, whenSaved }: Core): PreferencesPart {
   return {
@@ -38,6 +40,12 @@ export function preferencesSlice({ set, get, uid, base, commit, event, savePrefe
     useMemory(key, on) {
       const memory = get().snapshot.memories[key];
       if (memory) commit({ memories: { [key]: { ...memory, off: !on } } }, { summary: `${on ? "Vuelvo a usar" : "Dejo de usar"}: ${memoryText(key, memory.value).text}`, why: "Lo cambiaste tú.", toast: on ? "Lo vuelvo a tener en cuenta." : "Guardado, pero ya no lo uso." });
+    },
+    setForNow(value, until) {
+      if (!value) { if (get().snapshot.memories[FOR_NOW]) commit({ memories: { [FOR_NOW]: null } }, { summary: "Quitaste lo de estos días", why: "Lo pediste tú.", toast: "Quitado. Todo como siempre." }); return; }
+      const today = dayOf(new Date());
+      if (!until || !isDay(until) || until < today || until > addDays(today, MOST_DAYS)) return get().notify(`Hace falta un día entre hoy y dentro de ${MOST_DAYS}.`);
+      commit({ memories: { [FOR_NOW]: { ...base(), id: FOR_NOW, status: "accepted", source: "said", value, until } } }, { summary: `Estos días: ${lowerFirst(FOR_NOW_TEXT[value].name)}`, why: "Lo elegiste tú. Se quita solo.", toast: `${untilText(until, today).replace(", incluido", "")}. Después se quita solo.` });
     },
     forgetAll() {
       const { snapshot } = get(), gone = Object.keys(snapshot.memories);

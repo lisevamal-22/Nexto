@@ -56,6 +56,7 @@ function Reply({ message, latest }: { message: Message; latest: boolean }) {
       {items.length > 0 && (latest ? <ul className="saved">{items.map((item) => <ItemCard key={item.record.id} item={item} />)}</ul> : <p className="block-line">{items.length === 1 ? "Guardado un elemento." : `Guardados ${items.length} elementos.`}</p>)}
       {entry && (entry.undone ? <p className="block-line">Deshecho.</p> : canUndo(snapshot, entry) && <button type="button" className="text-button" onClick={() => undo(entry.id)}>Deshacer</button>)}
       <BlockView message={message} latest={latest} />
+      {latest && (entry?.undone || message.block?.status === "dismissed") && <p className="block-line">¿No te he entendido bien? <Link href="/configuracion/datos?que=ia&de=desbloquear#contar">Contarlo</Link></p>}
       {latest && message.suggestions.length > 0 && <div className="suggestions">{message.suggestions.map((option) => <button key={option.label} type="button" className="button quiet" onClick={() => void choose(option, true)}>{option.label}</button>)}</div>}
     </>
   );

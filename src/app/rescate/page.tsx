@@ -9,6 +9,7 @@ import { DateField } from "@/components/fields";
 import { addDays, dayOf, relativeDay, shortDay } from "@/domain/dates";
 import { datePassed, worthReviewing } from "@/domain/next-move";
 import { isTreatment, pausedOn } from "@/domain/habits";
+import { count } from "@/data/usage";
 import type { Task } from "@/domain/types";
 import { useApp, type Decision } from "@/state/app-store";
 
@@ -38,6 +39,7 @@ function Rescue() {
   const [comingBack, setComingBack] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => setComingBack(location.search.includes("volver")), []);
+  useEffect(() => { if (!dated) count("rescue"); }, [dated]);
   useEffect(() => { heading.current?.focus(); scrollTo(0, 0); }, [stage, at]);
   const decided = tasks.filter((task) => decisions[task.id]);
   const changes = decided.filter((task) => decisions[task.id] !== "keep");

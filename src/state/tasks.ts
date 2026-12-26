@@ -6,6 +6,7 @@ import { applyChanges, mergeChanges, type ChangeEntry, type Changes } from "@/do
 import { addDays, dayOf, instantAt, isDay, isTime, longDay } from "@/domain/dates";
 import { allStepsDone, isOpen, taskProgress } from "@/domain/progress";
 import { withRelations, wouldLoop } from "@/domain/relations";
+import { areaFor } from "@/domain/corrections";
 import { currentStep, guessCategory, insertStep, shorterStep, smallerStep } from "@/domain/steps";
 import { capitalize } from "@/domain/text";
 import type { Task } from "@/domain/types";
@@ -87,7 +88,7 @@ export function tasksSlice({ set, get, uid, tools, base, commit, persist, event,
       if (!text) return null;
       if ((deadline && !isDay(deadline)) || (plan && (!isDay(plan.day) || (plan.start !== null && !isTime(plan.start))))) { get().notify("Falta el día."); return null; }
       const { snapshot } = get();
-      const category = projectId ? snapshot.projects[projectId]?.category ?? guessCategory(text) : guessCategory(text);
+      const guessed = areaFor(text, guessCategory(text), snapshot.memories), category = projectId ? snapshot.projects[projectId]?.category ?? guessed : guessed;
       const task = buildTask(text, category, { deadline, deadlineConfirmed: !!deadline, appointment: appointment && !!plan, projectId, status: inbox ? "inbox" : "todo", ...(appointment ? { microactions: [] } : {}) }, tools());
       const block = plan ? buildBlock(task.id, plan.day, plan.start, Math.min(task.estimateMin, 120), tools()) : null;
       commit({ tasks: { [task.id]: task }, ...(block ? { blocks: { [block.id]: block } } : {}), events: event("captured", null) }, { summary: `Creaste «${text}»`, why: "La escribiste tú.", toast: "Guardada." });

@@ -4,6 +4,7 @@ import { closeDoor, readDoor, sendCode } from "@/ai/client";
 import { askAccount } from "@/data/account";
 import { readCopy, writeCopy } from "@/data/backup";
 import { remote } from "@/data/sync";
+import { count } from "@/data/usage";
 import { exampleData } from "@/data/example-data";
 import { createBrowserStore, failureOf, type DataStore } from "@/data/store";
 import { base as newRecord, buildTask, eventFor, type Tools } from "@/domain/actions";
@@ -205,6 +206,7 @@ export const useApp = create<AppState>((set, get) => {
       const before = get().snapshot, result = entry && undoChange(before, entry);
       if (!result) return get().notify("Esto ha cambiado después. Deshaz primero lo más reciente.");
       set((state) => ({ snapshot: result.snapshot, log: state.log.map((item) => (item.id === id ? result.entry : item)) }));
+      if (entry.actor === "assistant") count("undone");
       if (get().news?.undo === id) set({ news: null });
       void persist(result.written, [result.entry], before).then((ok) => { if (ok) get().notify("Hecho, como estaba antes."); });
     },

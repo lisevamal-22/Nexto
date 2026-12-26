@@ -1,8 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import type { ReportKind } from "@/data/account";
-import { readErrors } from "@/data/errors";
 import { momentText } from "@/domain/dates";
 import { SYNC_WORDS } from "@/state/account";
 import { useApp } from "@/state/app-store";
@@ -46,18 +44,4 @@ function DeleteAccount({ onCancel }: { onCancel: () => void }) {
     <Field id="clave-borrar" label="Tu contraseña" type="password" auto="current-password" value={password} onChange={(value) => { setPassword(value); setProblem(""); }} />
     {problem && <p className="composer-error" role="alert">{problem}</p>}
     <div className="choices"><button type="button" className="button primary" onClick={onCancel}>Dejarla como está</button><button type="submit" className="button danger" disabled={busy}>Borrar mi cuenta</button></div></form>;
-}
-
-const KINDS: [ReportKind, string][] = [["fallo", "Algo no funciona"], ["lio", "No lo entiendo"], ["falta", "Echo algo en falta"], ["lento", "Va lento"], ["aspecto", "Se ve mal"], ["idea", "Una idea"]];
-/** Says what happens to whoever keeps this running. It takes one box, and shows what goes with it. */
-export function ReportSetting() {
-  const { account, report, notify } = useApp(), [kind, setKind] = useState<ReportKind>("fallo"), [text, setText] = useState(""), [technical, setTechnical] = useState(true), [problem, setProblem] = useState(""), [busy, setBusy] = useState(false);
-  if (account.status !== "on") return <Setting id="contar"><p>{account.status === "off" ? "Aquí no hay a quién enviarlo: esta instalación es tuya. Los últimos fallos están más abajo, por si los necesitas." : "Para enviarlo hace falta haber entrado en tu cuenta."}</p></Setting>;
-  const details = (): Record<string, string> => ({ pantalla: `${innerWidth}×${innerHeight}`, navegador: navigator.userAgent.slice(0, 200), ...Object.fromEntries(readErrors().slice(0, 5).map((item, index) => [`fallo ${index + 1}`, `${item.what} en ${item.where} ${item.at_line ?? ""}`.trim()])) });
-  return <Setting id="contar"><form className="account-form" onSubmit={async (event) => { event.preventDefault(); setBusy(true); const wrong = await report(kind, text.trim(), technical ? details() : {}); setBusy(false); if (wrong) return setProblem(wrong); setText(""); notify("Enviado. Gracias por contarlo."); }}>
-    <fieldset className="options"><legend className="sr-only">Qué pasa</legend>{KINDS.map(([value, name]) => <label key={value}><input type="radio" name="contar" checked={kind === value} onChange={() => setKind(value)} /><span><strong>{name}</strong></span></label>)}</fieldset>
-    <div className="account-field field"><label htmlFor="contar-texto">Cuéntalo con tus palabras</label><textarea id="contar-texto" rows={4} required maxLength={2000} value={text} onChange={(event) => { setText(event.target.value); setProblem(""); }} /></div>
-    <label className="check"><input type="checkbox" checked={technical} onChange={(event) => setTechnical(event.target.checked)} /> <span>Enviar también el tamaño de la pantalla, el navegador y los últimos fallos técnicos</span></label>
-    {problem && <p className="composer-error" role="alert">{problem}</p>}
-    <button type="submit" className="button" disabled={busy || !text.trim()}>{busy ? "Enviando…" : "Enviar"}</button><p className="hint">No va nada de tus tareas ni de tus hábitos.</p></form></Setting>;
 }
