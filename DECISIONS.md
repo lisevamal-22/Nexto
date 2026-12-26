@@ -239,6 +239,24 @@ Speed, phase 9 and phase 10 taking turns in one browser with the processor four 
 | Appointments are tinted glass with a deep edge, no longer solid blue | No large blocks of solid color. They are still told apart from plans without color |
 | Calm mode uses the quietest light everywhere | Fewer things in view |
 
+## Phase 14: improving without asking for more
+
+| Decision | Why |
+|---|---|
+| Use is counted only in the browser, in totals by week, and never sent unless the user attaches it to a comment | Phase 12 said no figures about what people do, and it stands. This answers "is it helping me", not "what are they doing" |
+| Not in the database but in `localStorage`, and out of copies and accounts | It is about the app and not part of the user's data. Being in `events` it would travel to the account |
+| No active users, time spent or days coming back | Improving those numbers is not improving anybody's day |
+| Corrections are worked out by comparing what was understood (`Message.guesses`) with how it is now | Nothing else is stored, and deleting the conversation deletes them |
+| Three equal changes and none against, then it asks. Only for the area | One correction can be about that day. The area is the only field where a word predicts it |
+| "Solo por estos días" always has an end, thirty days at most | Something temporary with no end is a preference nobody remembers setting |
+| It is offered when the user says it with its span, and never deduced from use | Guessing that someone is unwell would be watching them |
+| Comments without an account are kept here, with a file to download | There is nobody to send them to. Saying "sent" would be false |
+| The limits of `friccion` were written before measuring | Otherwise they would only describe what there is |
+| Validation is imported by name (`domain/zod.ts`) | Whole, it brought its messages in fifty languages to every page: 360 kB of 430 |
+| `dayOf` works out the day with a sum when the clock does not change that day | It is asked thousands of times on opening. A test compares it with the system in seven zones |
+
+`MEJORA.md` holds the cycle, the priorities and the maintenance calendar.
+
 ## Measuring the real AI
 
 `src/ai/eval/messages.ts` holds 99 messages with their expected result. `npm test` runs them against the demo rules. `npm run eval` also sends them to the real model: it needs `ANTHROPIC_API_KEY` in the environment, costs money and passes at 90 %. It has not been run yet.

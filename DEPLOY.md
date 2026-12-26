@@ -138,7 +138,7 @@ Empieza una semana solo contigo; después, con tres o cinco personas conocidas. 
 12. Usarlo en el móvil y en el ordenador
 13. Quedarse sin conexión un rato
 
-Lo que cuenten con «Contar un problema» se lee así:
+Lo que cuenten con «Contar algo de Nexto» se lee así (`ia` es que el asistente se ha equivocado, y `bien`, que algo ayuda; el resumen por apartado está en `MEJORA.md`):
 
 ```sql
 select id, at, kind, text, details, severity, state from private.reports order by at desc;

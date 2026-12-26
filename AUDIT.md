@@ -97,6 +97,18 @@ Las cifras se calculan en un solo sitio, `src/domain/analytics`. `recorridos` co
 | Copia cifrada y recuperación en otra base | Ensayado en local. En el Supabase de verdad, no |
 | Publicación, dominio, IA de verdad, correo propio, prueba con personas | **No hecho.** Necesita cuentas, claves y permiso |
 
+## Fase 14: mejorar
+
+| N.º | Gravedad | Problema | Estado |
+|---|---|---|---|
+| 29 | Medio | Todas las páginas cargaban una librería de validación entera, con mensajes en unos 50 idiomas: 360 de los 430 kB del archivo principal | Arreglado: 179 kB (`velocidad`) |
+| 30 | Bajo | Al abrir se calculaba el día de miles de registros con el formateador del sistema, que es lento | Arreglado, y comparado con el sistema en siete zonas horarias (`improve`) |
+| 31 | Bajo | Sin cuenta no se podía contar un problema | Arreglado: se guarda aquí y se descarga (`mejora`) |
+
+**Fricción.** Doce cosas de cada día, en el móvil y desde Inicio, con el límite puesto antes de medir. Las doce lo cumplen a la primera, así que no se ha cambiado ninguna (`friccion`). Mide toques, no si se entiende.
+
+**Tono.** Las respuestas del modo demo a los 99 mensajes, en los tres tonos: ninguna culpa ni mete prisa, y ninguna hace más de una pregunta (`improve`). La IA de verdad no se ha medido.
+
 ## Lo que sigue abierto
 
 **De las cuentas**
@@ -112,4 +124,4 @@ Las cifras se calculan en un solo sitio, `src/domain/analytics`. `recorridos` co
 | Medio | Sin cuenta, los datos viven en un solo navegador y no hay copias automáticas | Si se borran sus datos, se pierde todo lo que no esté en una copia | Cuentas (`DECISIONS.md`) |
 | Bajo | Sin cuentas, los límites de la IA se cuentan en la memoria del servidor | Reiniciar los pone a cero | Un límite de gasto en la web del proveedor |
 | Bajo | No se ha probado con un lector de pantalla de verdad, ni en un móvil o un Safari reales | Puede haber detalles que el navegador de pruebas no enseña | Media hora con un iPhone y VoiceOver |
-| Bajo | Abrir Inicio con 3.000 tareas en un procesador cuatro veces más lento tarda entre 1,9 y 2,9 s, según el momento, y el límite propio es 2 s | `rapidez` puede fallar en ese punto. Con la versión de la fase 9 pasa lo mismo, medidas alternadas | Repartir el arranque: no hay una causa única |
+| Bajo | Abrir Inicio con 3.000 tareas en un procesador cuatro veces más lento tarda entre 1,7 y 2,3 s, según el momento, y el límite propio es 2 s | `rapidez` puede fallar en ese punto. La fase 14 ha quitado lo que sobraba, y casi todo lo que queda es leer 27.000 registros del navegador | Cargar primero lo de ahora y después el historial (`MEJORA.md`) |

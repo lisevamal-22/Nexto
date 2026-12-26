@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.11.0, mejorar sin pedir más
+
+- **Solo por estos días**, en «Tu tiempo»: si vas con menos energía o tienes poco tiempo, dilo una vez y se quita solo. También si se lo cuentas al asistente, por ejemplo «esta semana estoy agotada».
+- Si cambias tres veces el área de lo mismo, Nexto te pregunta si es siempre así. Nunca lo decide por ti.
+- «Contar algo de Nexto» tiene dos opciones más: el asistente se ha equivocado y esto me ayuda. Sin cuenta, se guarda aquí y puedes descargarlo.
+- «Cómo te está sirviendo», en Privacidad y datos: una cuenta sobre la app, no sobre ti. No sale de tu navegador y se puede apagar.
+- El archivo principal de la app pesa menos de la mitad. La primera visita descarga menos.
+
+**Volver atrás:** las versiones 0.9 y 0.10 no entienden los recuerdos nuevos y su página del asistente fallaría. Antes de volver a ellas, quita «Solo por estos días» y olvida las áreas que hayas aceptado. La 0.8 y las anteriores dirán que los datos son de una más nueva, sin borrar nada.
+
 ## 0.10.0, de cristal
 
 - Toda la app cambia de aspecto: luz suave detrás, hojas de cristal y gotas de agua. El azul y el verde son los de siempre.

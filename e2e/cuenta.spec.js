@@ -153,7 +153,11 @@ test("la IA por persona, y contar un problema", async ({ browser }) => {
   sql(`update private.ai_usage set calls = 60 where user_id = '${id}'`); await box(page).fill("y otra cosa importante"); await btn(page, "Ordenar").click(); await page.locator(".composer-error").waitFor();
   check("al llegar al límite lo dice, y no se pierde lo escrito", /límite del día/.test(await page.locator(".composer-error").innerText()) && (await box(page).inputValue()) === "y otra cosa importante");
   await go(page, "/configuracion/datos"); await page.getByRole("radio", { name: "No lo entiendo" }).check(); await page.getByLabel("Cuéntalo con tus palabras").fill("No sé qué es una rutina"); await btn(page, "Enviar").click(); await page.getByText("Gracias por contarlo").waitFor();
-  check("llega", sql(`select kind || ':' || text from private.reports where user_id = '${id}'`) === "lio:No sé qué es una rutina"); await context.close();
+  check("llega", sql(`select kind || ':' || text from private.reports where user_id = '${id}'`) === "lio:No sé qué es una rutina");
+  const last = (what) => sql(`select ${what} from private.reports where user_id = '${id}' order by at desc limit 1`);
+  check("va la versión, y el uso solo si se marca", /^\d+\.\d+\.\d+$/.test(last("details->>'version'")) && !/uso/.test(last("details::text")), last("details::text"));
+  await go(page, "/configuracion/datos?que=ia&de=desbloquear"); await page.getByRole("checkbox", { name: /Cómo te está sirviendo/ }).check(); await page.getByLabel("Cuéntalo con tus palabras").fill("Lo puso en otra fecha"); await btn(page, "Enviar").click(); await page.getByText("Gracias por contarlo").waitFor();
+  check("lo del asistente llega con su apartado y el resumen", last("kind || details->>'apartado'") === "iadesbloquear" && /Contestó siempre, una vez/.test(last("details::text")), last("details::text")); await context.close();
 });
 
 for (const [name, options] of [["móvil", PHONE], ["ordenador", {}]]) test(`las pantallas de la cuenta se leen y se tocan en ${name}`, async ({ browser }) => {
