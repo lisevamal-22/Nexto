@@ -36,6 +36,7 @@ When two solutions compete, choose using these principles, in this order:
 | Task | Created, with category, estimate and a first microaction |
 | Project | Proposed as a project with its first tasks |
 | Vague intention | Kept as an intention; offer one concrete first step |
+| Said with detours: "ay, pues debería…", "necesito…", "tendría que…" | A task named after the thing itself ("Llamar al banco"), one for each duty (`domain/spoken.ts`). "Me gustaría" and "quiero" stay intentions, named clean too |
 | Concern | Acknowledged; not turned into a task unless the user wants that |
 | Information | Saved as a note; no action required |
 

@@ -1,6 +1,7 @@
 import type { ANALYSIS_QUESTIONS } from "@/domain/analytics/answers";
 import { addDays, nextWeekday, weekday } from "@/domain/dates";
 import { nextMonday } from "@/domain/actions";
+import { isOwed, splitDuties, withoutPauses } from "@/domain/spoken";
 import { capitalize, lowerFirst, mentioned, plain } from "@/domain/text";
 import type { Repeat, TaskIntent } from "@/domain/types";
 import { appItem } from "@/domain/converse-progress";
@@ -60,8 +61,10 @@ export function understandLocally({ text, today, tasks, projects = [], habits = 
 
   const world: HabitWorld = { habits, routines, tasks, today, add: (action) => { result.habit_actions.push(action); return true; } };
 
-  for (const [, raw, mark] of text.normalize("NFC").matchAll(/([^\n.!?…;]+(?:\.(?=\S)[^\n.!?…;]+)*)([.!?…;]*)/g)) {
-    const sentence = raw!.trim().replace(/^[¿¡]+/, "");
+  // Each duty goes on its own: one that sounds like a habit must not take the others with it.
+  const said = [...text.normalize("NFC").matchAll(/([^\n.!?…;]+(?:\.(?=\S)[^\n.!?…;]+)*)([.!?…;]*)/g)].flatMap(([, raw, mark]) => splitDuties(raw!.trim().replace(/^[¿¡]+/, "")).map((part) => [part, mark] as const));
+  for (const [raw, mark] of said) {
+    const sentence = withoutPauses(raw);
     const flat = plain(sentence);
     if (!flat) continue;
     const about = appQuestion(sentence, flat);
@@ -130,7 +133,7 @@ export function understandLocally({ text, today, tasks, projects = [], habits = 
       if (FEELING.test(said)) { result.emotion = "overwhelmed"; continue; }
       if (READY.test(said) && said.length < 25) { result.emotion = "ready"; result.wants_next = true; continue; }
       if (NOT_YET.test(said) && !PARTIAL.test(said) && act("still_open", idea)) continue;
-      if (PARTIAL.test(said) && /\b(he|hemos|llevo|tengo|esta)\b/.test(said) && act("progress", idea)) continue;
+      if (PARTIAL.test(said) && !isOwed(said) && /\b(he|hemos|llevo|tengo|esta)\b/.test(said) && act("progress", idea)) continue;
       const done = said.match(DONE);
       if ((done && !NOT_DONE_VERBS.test(done[1]!)) || DONE_SHORT.test(said)) { act("complete", idea); continue; }
       if (DROP.test(said) && known(idea)) { act("archive", idea); continue; }

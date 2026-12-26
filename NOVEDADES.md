@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.13.0, hablar con rodeos
+
+- Puedes hablar como hablas: «ay, pues debería llamar al banco» se guarda como «Llamar al banco». Vale para «tengo que», «necesito», «debería», «tendría que», «habría que», «creo que»…
+- Si hablas de seguido, sin pausas, cada cosa sale como una tarea aparte.
+- Lo que dices con «debería» o «tendría que» ahora es una tarea. «Me gustaría» y «quiero» siguen siendo ideas para algún día.
+- Arreglado: en una frase con varias cosas, si una sonaba a hábito se perdían las demás.
+- Arreglado: con los movimientos quitados, ya no se ve un instante de movimiento al abrir una página.
+
+**Volver atrás:** no cambia nada de lo guardado. Los nombres que ya tenías se quedan como están.
+
 ## 0.12.0, caricias
 
 - Pasa el ratón por encima del ajolote, o el dedo de lado a lado en el móvil: cierra los ojos, se inclina hacia tu mano y salen corazones. En cualquier sitio donde aparezca.

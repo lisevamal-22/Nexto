@@ -3,12 +3,14 @@ import { isDay, isTime } from "@/domain/dates";
 import { ANALYSIS_QUESTIONS } from "@/domain/analytics/answers";
 import { PERIODS, type PeriodKey } from "@/domain/analytics/periods";
 import { ruleOf } from "@/domain/habits";
+import { thingItself } from "@/domain/spoken";
+import { capitalize } from "@/domain/text";
 import { TASK_INTENTS } from "@/domain/types";
 
 /** What any assistant provider must return. It describes what was understood; the app decides what to do with it. */
 export const ItemSchema = z.object({
   type: z.enum(["task", "project", "intention", "concern", "info"]),
-  title: z.string().describe("Texto breve en español. En tareas, empieza por infinitivo y no incluye la fecha."),
+  title: z.string().describe("Texto breve en español. En tareas e intenciones, solo la cosa en sí: empieza por infinitivo, sin la fecha y sin muletillas ni rodeos como 'tengo que', 'debería' o 'necesito' ('ay, pues debería llamar al banco' es 'Llamar al banco')."),
   category: z.enum(["Casa", "Trabajo", "Salud", "Gestiones", "Estudio", "Personal"]),
   priority: z.number().int().describe("2 salvo que la persona diga que es urgente o importante (3) o que da igual (1)"),
   deadline: z.string().nullable().describe("Día del que habla: yyyy-mm-dd o null"),
@@ -134,7 +136,7 @@ export function normalize(result: Organized): Organized {
       const target = item.depends_on === null || item.depends_on === index ? undefined : position.get(item.depends_on);
       return {
         ...item,
-        title: item.title.trim().slice(0, 200),
+        title: (item.type === "task" ? capitalize(thingItself(item.title)) : item.title.trim()).slice(0, 200),
         priority: clamp(item.priority, 1, 3),
         // An appointment without a day and a time is just a date.
         date_kind: item.date_kind === "appointment" && !(isDay(item.deadline) && isTime(item.time)) ? "plan" as const : item.date_kind,

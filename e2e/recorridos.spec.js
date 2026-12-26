@@ -146,7 +146,7 @@ test.describe("Recorridos completos", () => {
     await go(page, `/tareas/${(await task(page, /Fregar/)).id}`); await btn(page, "Terminada").click(); await settled(page);
     const keep = async () => JSON.stringify([await db(page, "events"), await db(page, "rewards"), (await task(page, /Fregar/)).completedAt]), before = await keep();
     const preferences = (await db(page, "preferences"))[0];
-    await prefs(page, { hour12: true, points: false, animations: "none", tone: "direct", zones: [...(preferences.zones ?? []), { zone: "Atlantic/Canary", since: new Date(`${TODAY}T10:30:00Z`).toISOString() }], reminders: false });
+    await prefs(page, { hour12: true, points: false, motion: "none", tone: "direct", zones: [...(preferences.zones ?? []), { zone: "Atlantic/Canary", since: new Date(`${TODAY}T10:30:00Z`).toISOString() }], reminders: false });
     for (const path of ["/", "/calendario", "/habitos", "/analisis", "/ajolote", "/avisos"]) { await go(page, path); check(`${path} sin puntos`, !/\d+ puntos|Nivel \d/i.test(await text(page)), await text(page)); }
     check("el pasado no se reescribe", (await keep()) === before);
     await figures(page, "otra zona", [1, 0, 0, 0]);

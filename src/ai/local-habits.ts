@@ -1,3 +1,4 @@
+import { thingItself } from "@/domain/spoken";
 import { partIn } from "@/domain/habits";
 import { capitalize, mentioned, plain, roots, sharedRoots } from "@/domain/text";
 import type { Understood } from "./contract";
@@ -68,9 +69,9 @@ export function habitSentence(sentence: string, flat: string, { habits, routines
     if (REMIND.test(flat)) return add(blank("remind", { refs, time: readWhen(sentence, today).time }));
     if (SKIP.test(flat)) return add(blank("skip", { refs }));
   }
-  if (SHOULD.test(flat) && (PRACTICE.test(flat) || found.length) && !readFrequency(flat)) {
+  if (SHOULD.test(flat) && (PRACTICE.test(flat) || found.length) && !readFrequency(flat) && !/\bpara (?:el|la|un|una|mi|los) (?:examen|exam|prueba|oposicion|entrega|test)/.test(flat)) {
     const rest = sentence.slice(flat.match(new RegExp(`^.*?${SHOULD.source}`))![0].length).replace(/\b(más|mas|un poco|algo de|de vez en cuando|más a menudo)\b/gi, " ").replace(/\s+/g, " ").trim();
-    return add(blank("idea", { refs: refs.slice(0, 1), name: capitalize(rest) }));
+    return add(blank("idea", { refs: refs.slice(0, 1), name: capitalize(thingItself(rest)) }));
   }
   const past = /\b(?:he|hemos)\b/.test(flat) || !!readPastDay(flat, today) && /\bayer|anoche/.test(flat);
   const frequency = readFrequency(flat);

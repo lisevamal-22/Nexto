@@ -1,5 +1,6 @@
 import { addDays, nextWeekday } from "@/domain/dates";
 import { estimate, guessCategory } from "@/domain/steps";
+import { isOwed, splitDuties, thingItself, withoutPauses } from "@/domain/spoken";
 import { capitalize, plain } from "@/domain/text";
 import type { DateKind, ItemType, Tone } from "@/domain/types";
 import type { Organized, OrganizedItem } from "./contract";
@@ -21,7 +22,7 @@ const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", 
 export function splitIdeas(text: string): string[] {
   const source = text.normalize("NFC");
   const ideas: string[] = [];
-  for (const sentence of source.split(/\n+|[;!?]+|\.(?=\s|$)|…/)) {
+  for (const sentence of source.split(/\n+|[;!?]+|\.(?=\s|$)|…/).flatMap((part) => splitDuties(withoutPauses(part.trim())))) {
     const flat = plain(sentence);
     const cuts = [0];
     for (const match of flat.matchAll(/,\s*(?:y\s+)?|\s+y\s+|\s+(?:pero|ademas|tambien|luego)\s+|\s+porque\s+(?=tengo que|hay que|debo)/g)) {
@@ -29,8 +30,8 @@ export function splitIdeas(text: string): string[] {
     }
     cuts.forEach((from, index) => {
       const idea = sentence.slice(from, cuts[index + 1]).replace(/^[\s,¿¡\-–•*·]+(?!$)/, "").replace(/[\s,:]+$/, "");
-      const clean = stripLead(idea);
-      if (/[\p{L}\d]{2}/u.test(clean) && !/^(hola|buenas|buenos dias|gracias|vale|bueno|pues|nada|a ver)$/.test(plain(clean))) ideas.push(clean);
+      const clean = withoutPauses(stripLead(withoutPauses(idea)));
+      if (/[\p{L}\d]{2}/u.test(clean) && !/^(hola|buenas|buenos dias|gracias|vale|bueno|pues|nada|a ver|si|ay|ah|eh|uf|em+|eso|y nada|nada mas)$/.test(plain(clean))) ideas.push(clean);
     });
   }
   return ideas;
@@ -40,10 +41,10 @@ function stripLead(idea: string): string {
   return (match && !match[0].includes("hoy") ? idea.slice(match[0].length) : idea).trim();
 }
 function startsIdea(flat: string): boolean {
-  const rest = flat.replace(/^(?:(?:y|pero|ademas|tambien|luego|despues|que|no)\s+)+/, "");
+  const rest = withoutPauses(flat).replace(/^(?:(?:y|pero|ademas|tambien|luego|despues|que|no)\s+)+/, "");
   const head = rest.split(/\s+/).slice(0, 5).join(" ");
   const opens = (re: RegExp) => { const match = head.match(re); return !!match && match.index! <= 6; };
-  return /^(ya |tambien |por fin |todavia no |aun no |no )?(lo |la )?(he|hemos|sigo sin) /.test(flat) || /^(no consigo|me cuesta|igual |quiza)/.test(flat) || isInfinitive(rest.match(/^[a-z]+/)?.[0]) || opens(CONCERN) || opens(OBLIGATION) || opens(INTENTION) || /^(la |el |un |una |mi )?(mudanza|cita|reunion|dentista|medico)\b/.test(rest);
+  return /^(ya |tambien |por fin |todavia no |aun no |no )?(lo |la )?(he|hemos|sigo sin) /.test(flat) || /^(no consigo|me cuesta|igual |quiza)/.test(flat) || isInfinitive(rest.match(/^[a-z]+/)?.[0]) || opens(CONCERN) || opens(OBLIGATION) || isOwed(head) || opens(INTENTION) || /^(la |el |un |una |mi )?(mudanza|cita|reunion|dentista|medico)\b/.test(rest);
 }
 
 /** Things that happen at a fixed time, whatever the user does. */
@@ -103,13 +104,18 @@ function classify(idea: string, dated: boolean): ItemType {
   const flat = plain(idea);
   if (CONCERN.test(flat)) return "concern";
   if (PROJECT.test(flat)) return "project";
-  if (OBLIGATION.test(flat)) return "task";
+  if (/^(?:ya )?no (?:tengo que|tenemos que|hay que|necesito|debo)\b(?! olvid)|^no se si\b/.test(flat)) return "info";
+  if (OBLIGATION.test(flat) || (isOwed(flat) && isInfinitive(plain(thingItself(idea)).match(/^[a-z]+/)?.[0]))) return "task";
   if (INTENTION.test(flat)) return dated ? "task" : "intention";
   return dated || isInfinitive(flat.match(/^[a-z]+/)?.[0]) || /^(cita|reunion)\b/.test(flat) ? "task" : "info";
 }
 function taskTitle(idea: string): string {
-  const match = plain(idea).match(/^(?:hoy |hoy tambien )?(?:(?:y )?(?:tengo que|tenemos que|hay que|debo|necesito|me falta|me toca|quiero|quisiera|me gustaria|querria|voy a|acordarme de|recordar|que no se me olvide|pendiente:?)\s+)+/);
-  return capitalize((match && match[0].length < idea.length ? idea.slice(match[0].length) : idea).replace(/^[,\s]+|[,\s]+$/g, ""));
+  return capitalize(thingItself(idea).replace(/^[,\s]+|[,\s]+$/g, ""));
+}
+/** A wish that starts with a verb is kept as the thing itself. "Quiero más calma" stays as it was said. */
+function wishTitle(idea: string): string {
+  const thing = thingItself(idea);
+  return capitalize(isInfinitive(plain(thing).match(/^[a-z]+/)?.[0]) ? thing : idea);
 }
 function intentionStep(text: string): string {
   const flat = plain(text);
@@ -146,12 +152,12 @@ export function organizeLocally(text: string, today: string, tone: Tone): Organi
   const items = splitIdeas(text).map((idea): OrganizedItem => {
     const when = readWhen(idea, today);
     const type = classify(idea, !!when.day);
-    const title = type === "task" ? taskTitle(when.rest) || capitalize(idea) : type === "project" ? taskTitle(idea) || capitalize(idea) : capitalize(idea);
+    const title = type === "task" ? taskTitle(when.rest) || capitalize(idea) : type === "project" ? taskTitle(idea) || capitalize(idea) : type === "intention" ? wishTitle(idea) : capitalize(idea);
     const guess = estimate(title);
     return {
       type, title,
       category: guessCategory(title),
-      priority: /\b(urgente|importante|sin falta|cuanto antes)\b/.test(plain(idea)) ? 3 : 2,
+      priority: /\b(urgente|urgentemente|importante|sin falta|cuanto antes)\b/.test(plain(idea)) ? 3 : 2,
       deadline: type === "task" ? when.day : null,
       deadline_explicit: !!when.day,
       date_kind: dateKind(idea, title, when.time),
