@@ -585,6 +585,8 @@ async function miraTemas(b) {
   await go(p, "/", ".move h2");
   check("23 como el dispositivo", (await p.evaluate(() => document.documentElement.dataset.theme)) === "dark");
   await p.emulateMedia({ colorScheme: "light" });
+  // The browser tells the page a moment later.
+  await p.waitForFunction(() => document.documentElement.dataset.theme === "light", null, { timeout: 5000 }).catch(() => {});
   await settled(p);
   check("23 y lo sigue", (await p.evaluate(() => document.documentElement.dataset.theme)) === "light");
   await c.close();

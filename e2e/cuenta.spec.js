@@ -157,7 +157,7 @@ test("la IA por persona, y contar un problema", async ({ browser }) => {
   const last = (what) => sql(`select ${what} from private.reports where user_id = '${id}' order by at desc limit 1`);
   check("va la versión, y el uso solo si se marca", /^\d+\.\d+\.\d+$/.test(last("details->>'version'")) && !/uso/.test(last("details::text")), last("details::text"));
   await go(page, "/configuracion/datos?que=ia&de=desbloquear"); await page.getByRole("checkbox", { name: /Cómo te está sirviendo/ }).check(); await page.getByLabel("Cuéntalo con tus palabras").fill("Lo puso en otra fecha"); await btn(page, "Enviar").click(); await page.getByText("Gracias por contarlo").waitFor();
-  check("lo del asistente llega con su apartado y el resumen", last("kind || details->>'apartado'") === "iadesbloquear" && /Contestó siempre, una vez/.test(last("details::text")), last("details::text")); await context.close();
+  check("lo del asistente llega con su apartado y el resumen", last("kind || (details->>'apartado')") === "iadesbloquear" && /Contestó siempre, una vez/.test(last("details::text")), last("details::text")); await context.close();
 });
 
 for (const [name, options] of [["móvil", PHONE], ["ordenador", {}]]) test(`las pantallas de la cuenta se leen y se tocan en ${name}`, async ({ browser }) => {
