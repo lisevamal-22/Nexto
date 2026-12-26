@@ -14,12 +14,21 @@
 @keyframes blink { 0%, 11.6%, 12.8%, 39.2%, 40.4%, 42%, 43.2%, 78.6%, 79.8%, 100% { opacity: 0; } 12%, 12.5%, 39.600%, 40.1%, 42.4%, 42.9%, 79%, 79.5% { opacity: 1; } }
 @keyframes hop { 40% { transform: translateY(-7%) scale(.99, 1.02); } 80% { transform: scale(1.012, .985); } } @keyframes start { 35% { transform: translateY(-2.5%) scale(.99, 1.02); } } @keyframes lean { 0% { transform: rotate(-2deg); } } @keyframes walk { 45% { transform: translateY(-3.5%) scale(.99, 1.015); } 90% { transform: scale(1.01, .988); } }
 
+/* A caress: it closes its eyes, leans towards the hand and small hearts come out. Without movement they only appear and go. */
+.axolotl { touch-action: pan-y; } .ax-pose { transform-origin: 50% 90%; } .axolotl[data-stroked] .ax-lids { animation: none; opacity: 1; }
+.ax-heart { --drift: 0%; position: absolute; z-index: 2; overflow: visible; pointer-events: none; translate: -50% -70%; fill: #dd8f9a; stroke: #fff; stroke-width: 1.6; paint-order: stroke; } .ax-heart[data-tone="1"] { fill: #6fb5a8; } .ax-heart[data-tone="2"] { fill: #e9a9b0; }
+@media (prefers-reduced-motion: no-preference) {
+  .ax-heart { animation: heart 1.5s ease-out both; }
+  :root:not([data-motion="soft"], [data-motion="none"]) { .ax-pose { transition: opacity .4s var(--ease), transform .5s var(--ease); } .axolotl[data-stroked="left"] .ax-pose { transform: rotate(-3.5deg) scale(1.02, .985); } .axolotl[data-stroked="right"] .ax-pose { transform: rotate(3.5deg) scale(1.02, .985); } }
+}
+@keyframes heart { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: 1; transform: translate(0, -20%) scale(1.08); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift), -230%) scale(.9); } }
+
 /* Its home: one image for each thing, each with its shadow, in two compositions. */
 .room { position: relative; display: block; width: 100%; aspect-ratio: 1200 / 640; overflow: hidden; isolation: isolate; background: #d3e4ec; } .room[data-shape="tall"] { aspect-ratio: 640 / 800; }
 .rm-view, .rm-thing, .rm-all, .rm-beam, .rm-glow { position: absolute; } .rm-view, .rm-thing { max-width: none; user-select: none; pointer-events: none; } .rm-all, .rm-beam { inset: 0; }
 .rm-pet { position: absolute; left: 0; top: 0; } .rm-near { filter: blur(2px); } .rm-light { position: absolute; }
 .rm-beam { background: radial-gradient(ellipse 27% 17% at 50% 88%, #ffffffb0, #ffffff00 100%); mix-blend-mode: soft-light; } .room[data-part="night"] .rm-beam { background: radial-gradient(ellipse 34% 30% at 46% 78%, #dff0ffd0, #dff0ff00 100%); mix-blend-mode: screen; opacity: .3; }
-.rm-glow { opacity: 0; mix-blend-mode: soft-light; width: 116%; aspect-ratio: 1; transform: translate(-50%, -50%); background: radial-gradient(circle, #f2fffd, #e0f7fb00 60%); } .room[data-light="guirnalda"] .rm-glow { inset: 0; width: auto; aspect-ratio: auto; transform: none; background: linear-gradient(#f2fffd, #e0f7fb00 75%); } .room[data-part="dusk"] .rm-glow { opacity: .7; } .room[data-part="night"] .rm-glow { opacity: 1; }
+.rm-glow, .rm-beam { pointer-events: none; } .rm-glow { opacity: 0; mix-blend-mode: soft-light; width: 116%; aspect-ratio: 1; transform: translate(-50%, -50%); background: radial-gradient(circle, #f2fffd, #e0f7fb00 60%); } .room[data-light="guirnalda"] .rm-glow { inset: 0; width: auto; aspect-ratio: auto; transform: none; background: linear-gradient(#f2fffd, #e0f7fb00 75%); } .room[data-part="dusk"] .rm-glow { opacity: .7; } .room[data-part="night"] .rm-glow { opacity: 1; }
 .rm-toy { transform-origin: 50% 90%; } .rm-hang, .rm-lamp { transform-origin: 50% 0%; }
 @media (prefers-reduced-motion: no-preference) { .rm-hang { animation: rm-swing 8s ease-in-out infinite; } :root:not([data-motion="soft"]) { .rm-pet { transition: transform 2.6s cubic-bezier(.4, 0, .4, 1); } .rm-pet[data-spot="bed"] { transition: none; } .rm-played { animation: rm-nudge 1.8s ease-in-out .4s 3; } } }
 @keyframes rm-swing { 50% { transform: rotate(1.2deg); } } @keyframes rm-nudge { 25% { transform: translateX(7%) rotate(7deg); } 60% { transform: translateX(-2%) rotate(-2deg); } }

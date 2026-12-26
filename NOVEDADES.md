@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.12.0, caricias
+
+- Pasa el ratón por encima del ajolote, o el dedo de lado a lado en el móvil: cierra los ojos, se inclina hacia tu mano y salen corazones. En cualquier sitio donde aparezca.
+- No da puntos ni se apunta: es solo un mimo. Con los movimientos quitados, los corazones salen quietos.
+
+**Volver atrás:** no cambia nada de lo guardado.
+
 ## 0.11.0, mejorar sin pedir más
 
 - **Solo por estos días**, en «Tu tiempo»: si vas con menos energía o tienes poco tiempo, dilo una vez y se quita solo. También si se lo cuentas al asistente, por ejemplo «esta semana estoy agotada».

@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { add, at, btn, calm, check, clean, day, db, go, habit, last, logs, open, over, pts, seed, settled, small, talk, task, text, watch } from "./helpers";
+import { add, at, btn, calm, check, clean, day, db, go, habit, last, logs, open, over, PHONE, pts, seed, settled, small, talk, task, text, watch } from "./helpers";
 const out = (name) => test.info().outputPath(name);
 
 const gain = (n, day = "2026-12-01", id = "s") => {
@@ -523,7 +523,33 @@ async function volume(b) {
   await c.close();
 }
 
+/** Passing the mouse, or the finger, is a caress. It is a gesture and nothing else: no points, no records. */
+async function caress(browser, phone) {
+  const [c, p, e] = await open(browser, phone ? PHONE : {});
+  await calm(p);
+  const points = await pts(p), kept = JSON.stringify(await db(p, "events")), hearts = p.locator(".ax-heart");
+  for (const [path, pet] of [["/", ".pet .axolotl"], ["/ajolote", ".rm-pet .axolotl"]]) {
+    await go(p, path, pet);
+    const box = await p.locator(pet).boundingBox(), y = box.y + box.height * 0.6, x = (share) => box.x + box.width * share;
+    check(`${path}: quieto, sin corazones`, !(await hearts.count()));
+    if (phone) {
+      const cdp = await c.newCDPSession(p), touch = (type, at, h = y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: at, y: h }] });
+      await touch("touchStart", x(0.2)); for (let i = 1; i <= 12; i++) await touch("touchMove", x(0.2 + i * 0.05)); await hearts.first().waitFor(); await touch("touchEnd");
+    } else { await p.mouse.move(x(0.15), y); await p.mouse.move(x(0.85), y, { steps: 14 }); await hearts.first().waitFor(); }
+    check(`${path}: se inclina hacia la mano`, /left|right/.test((await p.locator(pet).getAttribute("data-stroked")) ?? ""));
+    await over(p, `caricia en ${path}`);
+    if (!phone) await p.mouse.move(5, 5);
+    await p.clock.runFor(2500);
+    check(`${path}: después todo vuelve a su sitio`, !(await hearts.count()) && (await p.locator(pet).getAttribute("data-stroked")) === null);
+  }
+  check("no da puntos ni se apunta", (await pts(p)) === points && JSON.stringify(await db(p, "events")) === kept);
+  check("sin errores", !e.length, e.join("\n"));
+  await c.close();
+}
+
 test.describe("Ajolote", () => {
+  test("una caricia con el ratón", ({ browser }) => caress(browser, false));
+  test("una caricia con el dedo", ({ browser }) => caress(browser, true));
   test("puntos, una sola vez y con deshacer", ({ browser }) => points(browser));
   test("un solo mensaje por acción", ({ browser }) => one(browser));
   test("una rutina a medias también suma", ({ browser }) => partial(browser));

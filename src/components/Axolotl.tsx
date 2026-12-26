@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Mood } from "@/domain/companion";
 import art from "./art.json";
+import { useStroke } from "./stroke";
 
 /** Each mood is an image of the same model. Sleeping has two, and it also walks to either side. */
 export type Pose = keyof typeof art.pet;
@@ -48,14 +49,15 @@ function Layers({ pose, sizes, onReady }: { pose: Pose; sizes: string; onReady?:
 
 /** The axolotl: images of one 3D model in layers, moved a little by the browser. A new pose waits until it has arrived whole; meanwhile the last one stays. */
 export function Axolotl({ mood = "calm", className = "", sizes = "146px", walk }: { mood?: Mood; className?: string; sizes?: string; walk?: Pose }) {
-  const ref = useOffscreenPause<HTMLSpanElement>(), wanted = usePose(mood, walk);
+  const ref = useOffscreenPause<HTMLSpanElement>(), wanted = usePose(mood, walk), { hearts, side, hand } = useStroke();
   const [shown, setShown] = useState<Pose>(wanted), [last, setLast] = useState<Pose | null>(null);
   const arrive = () => { setLast(moves() ? shown : null); setShown(wanted); };
   useEffect(() => { if (!last) return; const timer = setTimeout(() => setLast(null), FADE); return () => clearTimeout(timer); }, [last, shown]);
   const poses = [...new Set([last, shown, wanted])].filter((pose): pose is Pose => !!pose);
   return (
-    <span ref={ref} className={`axolotl ax-${mood} ${className}`} aria-hidden="true">
+    <span ref={ref} className={`axolotl ax-${mood} ${className}`} aria-hidden="true" data-stroked={side ?? undefined} {...hand}>
       {poses.map((pose) => <span key={pose} className="ax-pose" data-pose={pose} data-state={pose === shown ? "here" : pose === last ? "leaving" : "coming"}><span className="ax-act"><Layers pose={pose} sizes={sizes} onReady={pose === wanted && pose !== shown ? arrive : undefined} /></span></span>)}
+      {hearts.map(({ id, x, y, size, drift, tone }) => <svg key={id} className="ax-heart" data-tone={tone} viewBox="0 0 24 22" style={{ left: `${x}%`, top: `${y}%`, width: `${size}%`, "--drift": `${drift * 12}%` } as CSSProperties}><path d="M12 21C5 16 1 12 1 7a5.6 5.6 0 0 1 11-1.7A5.6 5.6 0 0 1 23 7c0 5-4 9-11 14Z" /></svg>)}
     </span>
   );
 }
