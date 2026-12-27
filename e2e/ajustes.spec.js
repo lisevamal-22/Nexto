@@ -155,7 +155,7 @@ async function miraAjustes(b) {
   await p.waitForSelector("h1");
   check("2 aguanta una recarga", await p.getByLabel("6:30 p. m.").isChecked());
   await go(p, "/", ".move h2");
-  check("1 saluda por el nombre", /Buenos días, Alex/.test(await text(p)));
+  check("1 Inicio dice el día, sin saludo", /^Jueves, 24\/12\/2026$/.test(await p.locator("main h1").innerText()) && !/buenos días/i.test(await text(p)), await p.locator("main h1").innerText());
   await go(p, "/tareas");
   await add(p, "Dentista mañana a las 17:30");
   let t = await text(p);

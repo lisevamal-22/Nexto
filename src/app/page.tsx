@@ -10,7 +10,7 @@ import { EnergyOfTheDay } from "@/components/EnergyCard";
 import { fitted } from "@/components/fitted";
 import { NextMove, useMoves } from "@/components/NextMove";
 import { useNow } from "@/components/useNow";
-import { dayOf, hourOf, longDay } from "@/domain/dates";
+import { dayOf, longDay } from "@/domain/dates";
 import { levelOf } from "@/domain/recognition";
 import { capitalize } from "@/domain/text";
 import { hasExamples, preferencesOf, useApp } from "@/state/app-store";
@@ -20,18 +20,16 @@ export default function Home() {
   const { snapshot, deleteExamples, returning, moment, greet } = useApp();
   const now = useNow();
   const resting = useMoves().length === 0;
-  const hour = hourOf(now), today = dayOf(now);
+  const today = dayOf(now);
   const pet = useCompanion("petHome"), writing = useWriting(), line = useLine(moment);
-  const { points, name, home, calm } = preferencesOf(snapshot);
+  const { points, home, calm } = preferencesOf(snapshot);
 
   if (returning) return <Welcome />;
-  const greeting = `${hour < 6 || hour >= 21 ? "Buenas noches" : hour < 14 ? "Buenos días" : "Buenas tardes"}${name && `, ${name}`}`;
+  const day = capitalize(longDay(today));
   return (
     <div className="page home">
       <EnergyOfTheDay />
-      <header className="home-head">
-        <div><p>{capitalize(longDay(today))}</p><h1 style={fitted(greeting)}>{greeting}</h1></div>
-      </header>
+      <h1 style={fitted(day)}>{day}</h1>
       <div className={pet ? "stage" : "stage stage-alone"}>
         {pet && <><button type="button" className="pet" aria-label="Saludar al ajolote" onClick={greet}><Companion place="petHome" moment={moment?.what ?? (writing ? "writing" : resting ? "empty" : "nothing")} /></button>
           <div className="pet-line"><p role="status">{line}</p><Link href="/ajolote">{points ? `Nivel ${levelOf(snapshot.rewards).level}, su cuarto` : "Su cuarto"}</Link></div></>}

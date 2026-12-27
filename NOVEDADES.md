@@ -1,5 +1,11 @@
 # Novedades
 
+## 0.17.1, sin saludo
+
+- Inicio ya no dice «Buenos días» ni «Buenas tardes»: arriba queda la fecha y todo lo demás sube.
+
+**Volver atrás:** no cambia nada guardado.
+
 ## 0.17.0, el móvil más recogido
 
 - Al entrar en Inicio, una vez al día, el ajolote te pregunta cuánta energía tienes: dormido, tranquilo o con ganas. Tocas una y desaparece. «Ahora no» también vale.

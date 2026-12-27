@@ -16,7 +16,7 @@ export interface Setting { section: Section; title: string; text: string; keys: 
 
 const at = (section: Section, title: string, text: string, keys: (keyof Preferences)[], words = "", more = false): Setting => ({ section, title, text, keys, words, more });
 export const SETTINGS = {
-  nombre: at("sobre-ti", "Tu nombre", "Lo uso para saludarte. La IA no lo recibe.", ["name"], "llamarme saludo apodo"),
+  nombre: at("sobre-ti", "Tu nombre", "Para la inicial de tu imagen. La IA no lo recibe.", ["name"], "llamarme apodo inicial"),
   imagen: at("sobre-ti", "Tu imagen", "Es la entrada a Configuración. La foto se reduce aquí mismo y pierde los datos del lugar donde se hizo.", ["picture", "photo"], "foto avatar inicial perfil"),
   zona: at("sobre-ti", "Zona horaria", "Los días y las horas siguen esta zona desde que la eliges. Lo anterior se queda en su día.", ["zones", "zoneRefused"], "pais viaje hora local reloj canarias mexico"),
   hora: at("sobre-ti", "Cómo escribo la hora", "Con 24 horas o con mañana y tarde.", ["hour12"], "formato am pm 12 24 reloj"),

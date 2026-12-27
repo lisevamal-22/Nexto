@@ -80,8 +80,6 @@ main:focus, h1:focus { outline: none; }
 
 /* Inicio */
 .home { padding-bottom: 13rem; }
-.home-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s5); flex-wrap: wrap; }
-.home-head p { color: var(--ink-soft); margin-bottom: var(--s2); font-weight: 600; }
 .energy legend { font-size: var(--step-small); margin-bottom: var(--s2); }
 .energy > div { display: flex; border: 1px solid var(--rim); border-radius: var(--r-pill); background: var(--pane-light); box-shadow: var(--shine), var(--e-subtle); padding: 4px; gap: 2px; }
 .energy label { position: relative; }
@@ -208,10 +206,10 @@ main:focus, h1:focus { outline: none; }
   .stage { padding-top: 142px; } .pet { width: 164px; top: -2px; right: 1%; } .pet-line { right: calc(1% + 172px); left: 0; top: 34px; font-size: var(--step-small); } .stage-alone { padding-top: var(--s4); }
   .move { --pad: var(--s4); } .move-main { min-height: 0; padding: var(--s5) var(--s4) var(--s3); } .move .move-label { margin: 0 8rem var(--s3) 0; }
   .move-reason { padding: 0 var(--s4); font-size: var(--step-body); } .move-actions { padding: var(--s4); display: grid; grid-template-columns: 1fr 1fr; } .move-actions .button { padding-inline: var(--s2); } .move-actions > .primary, .move-actions > .menu { grid-column: 1 / -1; } .menu > .button { width: 100%; } .menu ul { width: 100%; } .move-others { margin-inline: var(--s4); }
-  /* The first line of each page is the one with the bell and the picture. The greeting has its own, whole. */
-  .topbar { position: relative; z-index: 2; } .topbar + main > .page:not(.notice, .account-door, .welcome) { margin-top: -52px; } .home-head > div { width: 100%; } .home-head p { display: flex; align-items: center; min-height: 44px; margin: 0 6.5rem 0 0; }
+  /* The first line of each page is the one with the bell and the picture. */
+  .topbar { position: relative; z-index: 2; } .topbar + main > .page:not(.notice, .account-door, .welcome) { margin-top: -52px; }
   .page > h1:first-child, .page > .settings-head, .unload-title h1 { display: flex; align-items: center; min-height: 44px; margin-right: 6.5rem; } .page > h1:first-child, .unload-title h1 { font-size: 2rem; }
-  .page > .views:first-child { margin-top: 0; } .home-head h1 { font-size: clamp(1.25rem, calc((100vw - 2rem) / var(--chars, 13) * 1.75), 2.5rem); } .page.calendar > h1 { font-size: clamp(1.0625rem, calc((100vw - 8.75rem) / var(--chars, 13) * 2), 2rem); }
+  .page > .views:first-child { margin-top: 0; } .page:is(.home, .calendar) > h1 { font-size: clamp(1.0625rem, calc((100vw - 8.75rem) / var(--chars, 13) * 2), 2rem); }
   .move-empty .move-actions { grid-template-columns: 1fr; }
   /* With large text: no name is cut nor steps on another. */
    :root[data-text] .move-label { overflow-wrap: normal; } :root[data-text="larger"] .move-label::before { display: none; } :root[data-text="larger"] .move .move-label { margin-right: 7rem; }

@@ -90,14 +90,14 @@ async function asks(b) {
   check("sin errores", !errs.length, errs.join());
   await c.close();
 }
-/** On a phone the first line is shared with the bell, and the greeting has one line. */
+/** On a phone the first line is shared with the bell. */
 async function heads(b) {
   for (const width of [360, 390]) {
     const [c, p] = await open(b, { ...PHONE, viewport: { width, height: 780 } });
     const middle = (selector) => p.locator(selector).first().evaluate((item) => { const range = document.createRange(); range.selectNodeContents(item); const box = range.getBoundingClientRect(); return { y: box.top + box.height / 2, right: box.right, lines: new Set([...range.getClientRects()].map((part) => Math.round(part.top))).size }; });
     await go(p, "/", ".move h2");
-    for (const name of ["", "Lis", "Maximiliana"]) { await prefs(p, { name }); await go(p, "/", ".move h2"); check(`${width}: el saludo a «${name}» en un renglón`, (await middle(".home-head h1")).lines === 1); }
-    for (const path of ["/tareas", "/desbloquear", "/habitos", "/calendario", "/calendario?vista=semana", "/calendario?vista=mes", "/analisis", "/ajolote", "/avisos", "/configuracion"]) {
+    check(`${width}: Inicio no saluda, solo dice el día`, !/buen[oa]s (días|tardes|noches)/i.test(await p.locator("main").innerText()));
+    for (const path of ["/", "/tareas", "/desbloquear", "/habitos", "/calendario", "/calendario?vista=semana", "/calendario?vista=mes", "/analisis", "/ajolote", "/avisos", "/configuracion"]) {
       await go(p, path); const title = await middle("main h1"), bell = await p.locator(".topbar .bell").evaluate((item) => { const box = item.getBoundingClientRect(); return { y: box.top + box.height / 2, left: box.left }; });
       check(`${width}: ${path} a la altura de la campana`, Math.abs(title.y - bell.y) < 5 && title.right <= bell.left && title.lines === 1, JSON.stringify([title, bell])); await over(p, path);
     }
