@@ -1,5 +1,11 @@
 # Novedades
 
+## 0.17.2, sin enlace al cuarto en Inicio
+
+- Junto al ajolote ya no pone «Nivel 1, su cuarto». A su cuarto se entra por «Ajolote», en el menú.
+
+**Volver atrás:** no cambia nada guardado.
+
 ## 0.17.1, sin saludo
 
 - Inicio ya no dice «Buenos días» ni «Buenas tardes»: arriba queda la fecha y todo lo demás sube.

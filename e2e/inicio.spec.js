@@ -96,6 +96,7 @@ async function heads(b) {
     const [c, p] = await open(b, { ...PHONE, viewport: { width, height: 780 } });
     const middle = (selector) => p.locator(selector).first().evaluate((item) => { const range = document.createRange(); range.selectNodeContents(item); const box = range.getBoundingClientRect(); return { y: box.top + box.height / 2, right: box.right, lines: new Set([...range.getClientRects()].map((part) => Math.round(part.top))).size }; });
     await go(p, "/", ".move h2");
+    check(`${width}: junto al ajolote no hay enlaces`, (await p.locator(".home .stage a", { hasText: /cuarto|nivel/i }).count()) === 0);
     check(`${width}: Inicio no saluda, solo dice el día`, !/buen[oa]s (días|tardes|noches)/i.test(await p.locator("main").innerText()));
     for (const path of ["/", "/tareas", "/desbloquear", "/habitos", "/calendario", "/calendario?vista=semana", "/calendario?vista=mes", "/analisis", "/ajolote", "/avisos", "/configuracion"]) {
       await go(p, path); const title = await middle("main h1"), bell = await p.locator(".topbar .bell").evaluate((item) => { const box = item.getBoundingClientRect(); return { y: box.top + box.height / 2, left: box.left }; });

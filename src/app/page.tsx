@@ -11,7 +11,6 @@ import { fitted } from "@/components/fitted";
 import { NextMove, useMoves } from "@/components/NextMove";
 import { useNow } from "@/components/useNow";
 import { dayOf, longDay } from "@/domain/dates";
-import { levelOf } from "@/domain/recognition";
 import { capitalize } from "@/domain/text";
 import { hasExamples, preferencesOf, useApp } from "@/state/app-store";
 
@@ -22,7 +21,7 @@ export default function Home() {
   const resting = useMoves().length === 0;
   const today = dayOf(now);
   const pet = useCompanion("petHome"), writing = useWriting(), line = useLine(moment);
-  const { points, home, calm } = preferencesOf(snapshot);
+  const { home, calm } = preferencesOf(snapshot);
 
   if (returning) return <Welcome />;
   const day = capitalize(longDay(today));
@@ -32,7 +31,7 @@ export default function Home() {
       <h1 style={fitted(day)}>{day}</h1>
       <div className={pet ? "stage" : "stage stage-alone"}>
         {pet && <><button type="button" className="pet" aria-label="Saludar al ajolote" onClick={greet}><Companion place="petHome" moment={moment?.what ?? (writing ? "writing" : resting ? "empty" : "nothing")} /></button>
-          <div className="pet-line"><p role="status">{line}</p><Link href="/ajolote">{points ? `Nivel ${levelOf(snapshot.rewards).level}, su cuarto` : "Su cuarto"}</Link></div></>}
+          <p className="pet-line" role="status">{line}</p></>}
         <NextMove />
         {/* After the next step, so that it never pushes it down. Where there is room, it is drawn beside the axolotl. */}
         <HomeNotes now={now} />

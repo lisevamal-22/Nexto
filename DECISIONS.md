@@ -279,3 +279,4 @@ Speed, phase 9 and phase 10 taking turns in one browser with the processor four 
 - **The energy is asked, not shown.** One card a day on opening Inicio, then it is out of the way. Two taps to change it later instead of one: the first screen stays with a single thing on it. "Ahora no" is kept on the device, an answer is an event.
 - **On a phone the title shares the line of the bell.** A title that changes (the dates) shrinks to stay on one line (`fitted`).
 - **Inicio does not greet.** "Buenas tardes" said nothing useful and took a line. The title is the day.
+- **No link to the room on Inicio.** "Nivel 1, su cuarto" was one more thing to read beside the next step. The room is in the menu, and what the axolotl says stays.

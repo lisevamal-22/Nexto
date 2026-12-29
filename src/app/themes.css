@@ -123,7 +123,7 @@
 :root[data-text="large"] { font-size: 112.5%; } :root[data-text="larger"] { font-size: 131.25%; --step-hero: clamp(2rem, 1rem + 3.4vw, 3.5rem); --step-title: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem); }
 :root[data-compact] { --s4: .8rem; --s5: 1.1rem; --s6: 1.4rem; --s7: 2rem; --s8: 3rem; }
 /* Fewer things in view: Inicio folds the rest of the day, and secondary explanations go away. The ones that say why something is not working stay. */
-:root[data-calm] :is(.rescue-link + .day, .settings-list small, .pet-line a) { display: none; } :root[data-calm] { --light-azul: var(--light-calma); --light-agua: var(--light-calma); }
+:root[data-calm] :is(.rescue-link + .day, .settings-list small) { display: none; } :root[data-calm] { --light-azul: var(--light-calma); --light-agua: var(--light-calma); }
 /* A drop: glass with water inside, as much as --fill says. Defined where it is used, because each one has its own level. */
 :is(.drop, .move-time, .move-time strong) {
   --water: linear-gradient(180deg, rgb(111 169 210 / .62), rgb(111 181 168 / .6) 62%, rgb(127 170 146 / .66)); --water-top: rgb(214 233 243 / .85); --drop-glass: linear-gradient(145deg, rgb(255 255 255 / .82), rgb(255 255 255 / .34)); --glint: rgb(255 255 255 / .85);
